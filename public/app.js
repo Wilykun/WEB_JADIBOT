@@ -6048,6 +6048,58 @@ document.querySelectorAll('[data-mobile-info-menu]').forEach((button) => {
 });
 document.querySelector('[data-mobile-info-menu-back]')?.addEventListener('click', () => setMobileInfoView('menu'));
 
+// Deteksi perangkat dari browser ini (realtime, saat login) — User-Agent
+// header TIDAK bisa dipakai karena proxy Cloudflare menimpanya jadi
+// 'readsw-proxy/1.0' (itu sebabnya riwayat login selalu 'Tidak diketahui').
+// navigator.userAgentData (Chromium) paling akurat: merek browser asli
+// (termasuk Brave), platform, dan HP/desktop; kalau tidak ada, parse
+// navigator.userAgent dengan aturan yang sama seperti server.
+function detectDevice() {
+  const nav = typeof navigator !== 'undefined' ? navigator : {};
+  const ua = String(nav.userAgent || '');
+  const data = nav.userAgentData || null;
+  let category = 'Desktop';
+  if (/ipad|tablet|playbook|silk|kindle/i.test(ua) || (/android/i.test(ua) && !/mobile/i.test(ua))) category = 'Tablet';
+  else if (data?.mobile === true || /mobile|iphone|ipod|android.*mobile|blackberry|iemobile|opera mini/i.test(ua)) category = 'HP';
+  let os = 'Tidak diketahui';
+  let m;
+  const platform = String(data?.platform || '');
+  if (/android/i.test(ua) && (m = ua.match(/Android\s+([\d.]+)/i))) os = `Android ${m[1]}`;
+  else if (/iphone|ipad|ipod/i.test(ua) && (m = ua.match(/OS\s+([\d_]+)/i))) os = `iOS ${m[1].replace(/_/g, '.')}`;
+  else if ((m = ua.match(/Windows NT\s+([\d.]+)/i))) os = `Windows ${m[1]}`;
+  else if ((m = ua.match(/Mac OS X\s+([\d_]+)/i))) os = `macOS ${m[1].replace(/_/g, '.')}`;
+  else if (platform === 'Windows') os = 'Windows';
+  else if (platform === 'macOS') os = 'macOS';
+  else if (platform === 'Android') os = 'Android';
+  else if (platform === 'iOS') os = 'iOS';
+  else if (platform === 'Linux' || /linux/i.test(ua)) os = 'Linux';
+  let browser = 'Tidak diketahui';
+  const brands = Array.isArray(data?.brands) ? data.brands : [];
+  const brand = (name) => brands.find((item) => String(item?.brand || '').toLowerCase().includes(name));
+  const pick = (name, label) => {
+    const found = brand(name);
+    return found ? `${label} ${String(found.version || '')}`.trim() : null;
+  };
+  if ((m = ua.match(/Edg\/([\d.]+)/i))) browser = `Edge ${m[1]}`;
+  else if ((m = ua.match(/OPR\/([\d.]+)/i))) browser = `Opera ${m[1]}`;
+  else if ((m = ua.match(/SamsungBrowser\/([\d.]+)/i))) browser = `Samsung Internet ${m[1]}`;
+  else if ((m = ua.match(/Chrome\/([\d.]+)/i))) browser = `Chrome ${m[1]}`;
+  else if ((m = ua.match(/Firefox\/([\d.]+)/i))) browser = `Firefox ${m[1]}`;
+  else if ((m = ua.match(/Version\/([\d.]+).*Safari/i))) browser = `Safari ${m[1]}`;
+  // Merek asli dari userAgentData menimpa tebakan UA (Brave tidak ada di UA,
+  // tampilannya sama persis seperti Chrome; HeadlessChrome juga Chrome).
+  browser = pick('brave', 'Brave') || pick('microsoft edge', 'Edge') || pick('opera', 'Opera')
+    || pick('headlesschrome', 'Chrome') || pick('google chrome', 'Chrome') || pick('chromium', 'Chromium') || browser;
+  let model = null;
+  if (/iphone/i.test(ua)) model = 'iPhone';
+  else if (/ipad/i.test(ua)) model = 'iPad';
+  else if ((m = ua.match(/Android\s+[\d.]+;\s*([^;]+)/i))) {
+    const candidate = m[1].split(/\s+Build\//i)[0].trim();
+    if (candidate && !/^linux$/i.test(candidate)) model = candidate;
+  }
+  return { category, os, browser, model };
+}
+
 // RONDE 42: akun tersimpan per perangkat — pemilih akun di halaman Masuk
 // dan Lupa sandi. Daftar datang dari server (cookie perangkat), jadi hanya
 // akun browser ini yang tampil, lengkap dengan avatar dan waktu terakhir
@@ -6144,7 +6196,7 @@ function fillForgotEmail(account) {
 async function quickLoginSavedAccount(account, card) {
   card.disabled = true;
   try {
-    const result = await api('/api/auth/quick-login', { method: 'POST', body: JSON.stringify({ username: account.username }) });
+    const result = await api('/api/auth/quick-login', { method: 'POST', body: JSON.stringify({ username: account.username, device: detectDevice() }) });
     await showDashboard(result.user);
     maybeShowPasswordChangedToast(result.user);
   } catch (error) {
@@ -6237,6 +6289,7 @@ loginForm.addEventListener('submit', async (event) => {
   setAuthSubmitLoading(button, 'login', true);
   try {
     const data = Object.fromEntries(new FormData(loginForm));
+    data.device = detectDevice();
     const result = await waitForAuthAnimation(api('/api/auth/login', { method: 'POST', body: JSON.stringify(data) }));
     await showDashboard(result.user);
     maybeShowPasswordChangedToast(result.user);
@@ -6650,7 +6703,7 @@ verificationForm.addEventListener('submit', async (event) => {
     const data = Object.fromEntries(new FormData(verificationForm));
     const result = await waitForAuthAnimation(api('/api/auth/verify-registration', {
       method: 'POST',
-      body: JSON.stringify({ identifier: verificationIdentifier, code: data.code }),
+      body: JSON.stringify({ identifier: verificationIdentifier, code: data.code, device: detectDevice() }),
     }));
     if (result.needsAccessCode === true) {
       showAdminAccessForm(result.identifier || verificationIdentifier);
@@ -6678,7 +6731,7 @@ adminAccessForm?.addEventListener('submit', async (event) => {
     const data = Object.fromEntries(new FormData(adminAccessForm));
     const result = await waitForAuthAnimation(api('/api/auth/admin-access', {
       method: 'POST',
-      body: JSON.stringify({ identifier: verificationIdentifier, accessCode: data.accessCode }),
+      body: JSON.stringify({ identifier: verificationIdentifier, accessCode: data.accessCode, device: detectDevice() }),
     }));
     await showDashboard(result.user);
     showToast('Akun admin berhasil dibuat.');

@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-11-29T13:55:00+07:00",
+  "updatedAt": "2026-11-29T14:13:00+07:00",
   "updates": [
+    {
+      "day": "Minggu, 29 Nov 2026",
+      "time": "14.13 WIB",
+      "title": "Riwayat login kini menampilkan perangkat asli",
+      "tag": "Bug",
+      "description": "Perangkat di riwayat login kini terdeteksi langsung dari browser yang masuk, misalnya Desktop · Windows 10.0 · Brave 120 — sebelumnya selalu Tidak diketahui karena proxy mengganti User-Agent sebelum sampai ke panel. Entri lama tidak bisa diperbaiki karena info aslinya tidak pernah tersimpan, tapi setiap login baru sudah menampilkan perangkat asli secara realtime."
+    },
     {
       "day": "Minggu, 29 Nov 2026",
       "time": "13.55 WIB",

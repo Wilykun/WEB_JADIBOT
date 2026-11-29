@@ -233,20 +233,20 @@ test('server: /api/members mengembalikan waktu login terakhir tiap akun', () => 
 });
 
 test('versi aset baru terpasang supaya kedua halaman benar-benar sampai ke HP', () => {
-  assert.ok(html.includes('/app.js?v=login-buka-profil-20261129'), 'app.js harus memakai ?v=login-buka-profil-20261129');
-  assert.ok(html.includes('/style.css?v=login-buka-profil-20261129'), 'style.css harus memakai ?v=login-buka-profil-20261129');
+  assert.ok(html.includes('/app.js?v=riwayat-login-perangkat-asli-20261129'), 'app.js harus memakai ?v=riwayat-login-perangkat-asli-20261129');
+  assert.ok(html.includes('/style.css?v=riwayat-login-perangkat-asli-20261129'), 'style.css harus memakai ?v=riwayat-login-perangkat-asli-20261129');
 });
 
 test('entri Info Update status Rank Bot dan halaman Aktivitas Akun kini di posisi kedua puluh', () => {
   const data = JSON.parse(read('public/info-updates.json'));
-  assert.equal(data.updatedAt, '2026-11-29T13:55:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
-  assert.equal(data.updates.length, 146, 'daftar harus bertambah lima entri');
+  assert.equal(data.updatedAt, '2026-11-29T14:13:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
+  assert.equal(data.updates.length, 147, 'daftar harus bertambah lima entri');
   const newest = data.updates[0];
-  assert.equal(newest.title, 'Font menu kembali seperti sebelumnya dan login kini membuka Profil', 'entri terbaru harus soal batas 10 detik indikator mengetik');
+  assert.equal(newest.title, 'Riwayat login kini menampilkan perangkat asli', 'entri terbaru harus soal batas 10 detik indikator mengetik');
   assert.equal(newest.tag, 'Bug', 'entri terbaru harus bertag Perubahan');
   assert.equal(newest.day, 'Minggu, 29 Nov 2026', 'hari entri terbaru harus cocok');
-  assert.equal(newest.time, '13.55 WIB', 'waktu entri terbaru harus cocok');
-  const status = data.updates[79];
+  assert.equal(newest.time, '14.13 WIB', 'waktu entri terbaru harus cocok');
+  const status = data.updates[80];
   assert.equal(status.title, 'Status pemilik & bot di Rank Bot, plus halaman Aktivitas Akun', 'entri status Rank Bot kini di posisi kedua puluh');
   assert.equal(status.tag, 'Fitur baru', 'entri status Rank Bot harus bertag Bug');
   assert.equal(status.time, '19.46 WIB', 'waktu entri status Rank Bot harus cocok');

@@ -1027,10 +1027,35 @@ function deviceLabel(device) {
   return parts.join(' · ');
 }
 
+// Perangkat dari klien (browser) — dikirim di body login karena User-Agent
+// header SUDAH diganti proxy (Cloudflare Worker menimpa jadi
+// 'readsw-proxy/1.0'), jadi parse header selalu 'Tidak diketahui'. Hanya
+// 4 kolom yang dipakai, dipotong 64 karakter; yang tidak valid diabaikan
+// supaya parser header tetap jadi fallback.
+function sanitizeClientDevice(device) {
+  if (!device || typeof device !== 'object' || Array.isArray(device)) return null;
+  const clean = (value) => {
+    if (typeof value !== 'string') return null;
+    const text = value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 64);
+    return text || null;
+  };
+  const category = ['Desktop', 'Tablet', 'HP'].includes(device.category) ? device.category : null;
+  const out = { category, os: clean(device.os), browser: clean(device.browser), model: clean(device.model) };
+  if (!out.category && !out.os && !out.browser && !out.model) return null;
+  return out;
+}
+
 // Catat login berhasil: hanya IP + User-Agent + perangkat turunan. Kata sandi tidak pernah dicatat.
-async function recordLogin(userId, req, sid = null) {
+async function recordLogin(userId, req, sid = null, clientDevice = null) {
   const userAgent = String(req.headers['user-agent'] || '').slice(0, 512);
   const device = parseDevice(userAgent);
+  const fromClient = sanitizeClientDevice(clientDevice);
+  if (fromClient) {
+    if (fromClient.category) device.category = fromClient.category;
+    if (fromClient.os) device.os = fromClient.os;
+    if (fromClient.browser) device.browser = fromClient.browser;
+    if (fromClient.model) device.model = fromClient.model;
+  }
   await mutate((next) => {
     if (!Array.isArray(next.loginHistory)) next.loginHistory = [];
     next.loginHistory.push({
@@ -1983,7 +2008,7 @@ async function handleApi(req, res, url) {
     }
     if (isBannedAccount(verifiedUser)) return sendJson(res, 403, { error: BANNED_LOGIN_NOTICE, banned: true });
     const token = await createSession(verifiedUser.id);
-    await recordLogin(verifiedUser.id, req, token.split('.')[0]);
+    await recordLogin(verifiedUser.id, req, token.split('.')[0], body.device);
     const deviceId = ensureDeviceId(req);
     await recordDeviceAccount(deviceId, verifiedUser.id);
     return sendJson(res, 200, { user: publicUser(verifiedUser) }, { 'Set-Cookie': [cookieHeader(token, SESSION_TTL_MS / 1000, req), deviceCookieHeader(deviceId, DEVICE_COOKIE_TTL_SECONDS, req)] });
@@ -2064,7 +2089,7 @@ async function handleApi(req, res, url) {
     }
     if (isBannedAccount(verifiedUser)) return sendJson(res, 403, { error: BANNED_LOGIN_NOTICE, banned: true });
     const token = await createSession(verifiedUser.id);
-    await recordLogin(verifiedUser.id, req, token.split('.')[0]);
+    await recordLogin(verifiedUser.id, req, token.split('.')[0], body.device);
     const deviceId = ensureDeviceId(req);
     await recordDeviceAccount(deviceId, verifiedUser.id);
     return sendJson(res, 200, { user: publicUser(verifiedUser) }, { 'Set-Cookie': [cookieHeader(token, SESSION_TTL_MS / 1000, req), deviceCookieHeader(deviceId, DEVICE_COOKIE_TTL_SECONDS, req)] });
@@ -2170,7 +2195,7 @@ async function handleApi(req, res, url) {
     // sandi sementara, modal tetap harus muncul, sesuai ronde 39). Klien
     // memutuskan dari usedTempPassword di respons ini.
     const token = await createSession(user.id);
-    await recordLogin(user.id, req, token.split('.')[0]);
+    await recordLogin(user.id, req, token.split('.')[0], body.device);
     const deviceId = ensureDeviceId(req);
     await recordDeviceAccount(deviceId, user.id);
     return sendJson(res, 200, { user: publicUser(user), usedTempPassword: !usedMainPassword }, { 'Set-Cookie': [cookieHeader(token, SESSION_TTL_MS / 1000, req), deviceCookieHeader(deviceId, DEVICE_COOKIE_TTL_SECONDS, req)] });
@@ -2210,7 +2235,7 @@ async function handleApi(req, res, url) {
     if (!user) return sendError(res, 404, 'Akun tidak ditemukan.');
     if (isBannedAccount(user)) return sendJson(res, 403, { error: BANNED_LOGIN_NOTICE, banned: true, banReason: user.banReason || null });
     const token = await createSession(user.id);
-    await recordLogin(user.id, req, token.split('.')[0]);
+    await recordLogin(user.id, req, token.split('.')[0], body.device);
     await recordDeviceAccount(deviceId, user.id);
     return sendJson(res, 200, { user: publicUser(user) }, { 'Set-Cookie': [cookieHeader(token, SESSION_TTL_MS / 1000, req), deviceCookieHeader(deviceId, DEVICE_COOKIE_TTL_SECONDS, req)] });
   }
