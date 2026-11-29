@@ -11,8 +11,10 @@ test('profile gallery has twenty-four male and twenty-four female bundled WebP a
   const ids = [...html.matchAll(/data-avatar-preset="(avatar-\d+)"/g)].map((match) => match[1]);
   assert.equal(ids.length, 48);
   assert.equal(new Set(ids).size, 48);
-  const male = [...html.matchAll(/data-avatar-gender="male"/g)];
-  const female = [...html.matchAll(/data-avatar-gender="female"/g)];
+  // Hitungan gender hanya untuk 48 tombol gambar (webp) — 12 tombol GIF
+  // semuanya cewek dan dihitung terpisah di test/avatar-gif.test.js.
+  const male = [...html.matchAll(/data-avatar-preset="avatar-\d+" data-avatar-gender="male"/g)];
+  const female = [...html.matchAll(/data-avatar-preset="avatar-\d+" data-avatar-gender="female"/g)];
   assert.equal(male.length, 24);
   assert.equal(female.length, 24);
 

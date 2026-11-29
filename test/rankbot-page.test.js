@@ -85,6 +85,18 @@ test('setiap peringkat menampilkan nama, profil, mode, dan level rank', () => {
   assert.ok(css.includes('.rankbot-name-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}'), 'baris nama peringkat harus membungkus chip peran ke baris berikut bila sempit, jadi nama akun tidak terpotong menjadi "W..." di HP (bug 18 Nov 18.46)');
 });
 
+test('lencana Admin Utama di Rank Bot beranimasi listrik emas seperti di Obrolan', () => {
+  const js = read('public/app.js');
+  assert.ok(js.includes("roleChip.className = `rankbot-role${user.isMainAdmin ? ' is-main-admin' : user.role === 'admin' ? ' is-admin' : ''}`;"), 'lencana peran Rank Bot harus menandai Admin Utama dan admin biasa dengan kelas peran');
+  const css = read('public/style.css');
+  assert.ok(css.includes('.rankbot-role.is-main-admin{--chip-glow:#f5c542;'), 'lencana Admin Utama Rank Bot harus berwarna emas seperti di Obrolan');
+  assert.ok(css.includes('.rankbot-role.is-main-admin{--chip-glow:#f5c542;--chip-glow-light:#fff3bf;color:#f5c542;border-color:rgba(245,197,66,.6);background:linear-gradient(100deg,rgba(245,197,66,.10) 0%,rgba(245,197,66,.30) 50%,rgba(245,197,66,.10) 100%);background-size:200% 100%;animation:chat-chip-electric-gold 1.8s linear infinite}'), 'lencana Admin Utama Rank Bot harus beranimasi listrik emas seperti di Obrolan');
+  assert.ok(css.includes('.rankbot-role.is-admin::before,.rankbot-role.is-main-admin::before{content:"";position:absolute;inset:-2px;border-radius:999px;z-index:-1;pointer-events:none;background:conic-gradient(from var(--chip-angle),transparent 0deg,var(--chip-glow) 70deg,var(--chip-glow-light) 100deg,var(--chip-glow) 130deg,transparent 200deg,transparent 360deg);filter:blur(1.5px);animation:chat-chip-spin 1.5s linear infinite}'), 'lencana peran Rank Bot harus punya cincin cahaya berputar seperti di Obrolan');
+  assert.ok(css.includes('.rankbot-role.is-admin{--chip-glow:#3ee69a;--chip-glow-light:#c8ffe2;color:#3ee69a;border-color:rgba(62,230,154,.55);animation:chat-chip-electric-green 1.8s linear infinite}'), 'lencana admin biasa Rank Bot harus beranimasi listrik hijau seperti di Obrolan');
+  assert.ok(css.includes('.rankbot-item.is-main-admin{position:relative;isolation:isolate;--chip-glow:#f5c542;--chip-glow-light:#fff3bf;animation:chat-chip-electric-gold 1.8s linear infinite}'), 'kartu Admin Utama Rank Bot harus ikut berdenyut emas');
+  assert.ok(css.includes('.rankbot-item.is-main-admin::before{content:"";position:absolute;inset:-2px;border-radius:18px;z-index:-1;pointer-events:none;background:conic-gradient(from var(--chip-angle),transparent 0deg,var(--chip-glow) 70deg,var(--chip-glow-light) 100deg,var(--chip-glow) 130deg,transparent 200deg,transparent 360deg);filter:blur(1.5px);animation:chat-chip-spin 1.5s linear infinite}'), 'kartu Admin Utama Rank Bot harus punya cincin emas berputar di tepinya');
+});
+
 test('label mode Rank Bot dipersingkat dengan benar (fungsi asli dijalankan)', () => {
   const js = read('public/app.js');
   const match = js.match(/function rankModeShortLabel\(modeLabel\) \{[\s\S]*?\n\}/);
@@ -108,13 +120,13 @@ test('peringkat diperbarui realtime dan mengikuti pencarian serta pil kategori',
 test('entri Info Update terbaru dan halaman Rank Bot', () => {
   const data = JSON.parse(read('public/info-updates.json'));
   const html = read('public/index.html');
-  assert.equal(data.updatedAt, '2026-11-29T14:13:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
-  assert.equal(data.updates.length, 147, 'daftar harus bertambah lima entri');
+  assert.equal(data.updatedAt, '2026-11-29T15:09:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
+  assert.equal(data.updates.length, 153, 'daftar harus bertambah lima entri');
   const newest = data.updates[0];
-  assert.equal(newest.title, 'Riwayat login kini menampilkan perangkat asli', 'entri terbaru harus soal batas 10 detik indikator mengetik');
-  assert.equal(newest.tag, 'Bug', 'entri terbaru harus bertag Perubahan');
-  assert.equal(newest.time, '14.13 WIB', 'waktu entri terbaru harus cocok');
-  const rankbotEntry = data.updates[88];
+  assert.equal(newest.title, 'Kartu Admin Utama di Rank Bot kini beranimasi listrik emas', 'entri terbaru harus soal batas 10 detik indikator mengetik');
+  assert.equal(newest.tag, 'Tampilan', 'entri terbaru harus bertag Perubahan');
+  assert.equal(newest.time, '15.09 WIB', 'waktu entri terbaru harus cocok');
+  const rankbotEntry = data.updates[94];
   assert.equal(rankbotEntry.title, 'Halaman Rank Bot untuk melihat bot teraktif', 'entri Rank Bot kini di posisi kedua puluh tujuh');
   assert.equal(rankbotEntry.tag, 'Fitur baru', 'entri Rank Bot harus bertag Bug');
   assert.equal(rankbotEntry.time, '17.00 WIB', 'waktu entri Rank Bot harus cocok');

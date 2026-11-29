@@ -83,13 +83,17 @@ test('formatLastLoginAt: baru saja, menit, jam, hari, tanggal', async () => {
 test('savedAccountAvatarSrc: avatar upload, preset, dan preset tidak valid', async () => {
   const m = appJs.match(/function savedAccountAvatarSrc\(account\) \{[\s\S]*?\n\}/);
   assert.ok(m, 'fungsi savedAccountAvatarSrc harus bisa diekstrak');
+  const helper = appJs.match(/function avatarPresetSrc\(preset\) \{[\s\S]*?\n\}/);
+  assert.ok(helper, 'helper avatarPresetSrc harus bisa diekstrak bersama savedAccountAvatarSrc');
   const fn = m[0].replace('function savedAccountAvatarSrc', 'function f');
-  const out = await eval(`${fn}
-[f({ id: 'abc-123', avatar: 'uploaded' }), f({ id: 'abc-123', avatar: 'avatar-06' }), f({ id: 'abc-123', avatar: 'avatar-99' }), f({ id: 'abc-123', avatar: '' })]`);
+  const out = await eval(`${helper[0]}\n${fn}
+[f({ id: 'abc-123', avatar: 'uploaded' }), f({ id: 'abc-123', avatar: 'avatar-06' }), f({ id: 'abc-123', avatar: 'avatar-99' }), f({ id: 'abc-123', avatar: '' }), f({ id: 'abc-123', avatar: 'gif-03' }), f({ id: 'abc-123', avatar: 'none' })]`);
   assert.equal(out[0], '/api/auth/saved-accounts/avatar?userId=abc-123', 'avatar upload harus pakai endpoint publik akun tersimpan (ronde 48)');
   assert.equal(out[1], '/avatars/avatar-06.webp', 'preset harus pakai file webp');
   assert.equal(out[2], '/avatars/avatar-01.webp', 'preset tidak valid harus jatuh ke avatar-01');
   assert.equal(out[3], '/avatars/avatar-01.webp', 'avatar kosong harus jatuh ke avatar-01');
+  assert.equal(out[4], '/avatars/gif/gif-03.gif', 'preset GIF harus pakai file gif');
+  assert.equal(out[5], '/avatars/avatar-none.svg', 'avatar none harus pakai placeholder siluet');
 });
 
 function fixtureUser(username, email, role, password) {

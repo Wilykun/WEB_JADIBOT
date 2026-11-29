@@ -32,8 +32,13 @@ test('Info Update unread badge is stored per account on the server, never shared
   assert.ok(js.includes("count > 99 ? '99+'"), 'the badge must cap at 99+');
   assert.ok(js.includes('async function refreshInfoUpdateBadge(prefetchedUpdates)'), 'the client must refresh the badge from the server');
   assert.ok(js.includes("fetch('/api/info-updates/seen'"), 'the badge must read the per-account marker from the server');
-  assert.ok(js.includes('function markInfoUpdatesSeen(updates)'), 'opening the Info Update page must mark everything as read');
-  assert.ok(js.includes('void markInfoUpdatesSeen(updates);'), 'the mark-as-read must run after the update list renders');
+  assert.ok(js.includes('function markInfoUpdatesSeen(updates)'), 'the mark-as-read helper must still exist for the button and the modal');
+  const loadInfoUpdatesBody = js.slice(js.indexOf('async function loadInfoUpdates()'), js.indexOf('// Filter + pencarian Info Update'));
+  assert.ok(!loadInfoUpdatesBody.includes('markInfoUpdatesSeen'), 'opening the Info Update page must NOT mark everything as read — the badge stays until the user clears it');
+  const html = await fs.readFile(path.join(ROOT, 'public/index.html'), 'utf8');
+  assert.ok(html.includes('id="info-update-mark-read"'), 'the Pembaruan page must have a "Tandai sudah dibaca" button');
+  assert.ok(js.includes("document.querySelector('#info-update-mark-read')"), 'the mark-as-read button must be wired to markInfoUpdatesSeen');
+  assert.ok(js.includes("document.querySelector('#info-update-mark-read')?.classList.toggle('hidden'"), 'the mark-as-read button must hide when nothing is unread');
   assert.ok(js.includes("method: 'POST', credentials: 'same-origin'"), 'the mark-as-read must post the newest entry to the server');
   assert.ok(js.includes('void refreshInfoUpdateBadge();'), 'the badge must refresh after login and when navigating away from Info Update');
 
@@ -61,7 +66,7 @@ test('amandemen entri harus memunculkan badge lagi: jam baru tidak cocok dengan 
   // naik ke 19.46 harus terhitung belum dibaca, supaya tanda seru muncul lagi.
   const seenLama = { day: DAY_67, time: '15.45 WIB', title: TITLE_67 };
   assert.equal(count(updates, seenLama), 1, 'entri yang diamandemen (jam berubah) harus terhitung 1 belum dibaca');
-  // Setelah halaman Info Update dibuka, penanda ikut jam baru: badge hilang.
+  // Setelah pengguna menandai sudah dibaca, penanda ikut jam baru: badge hilang.
   const seenBaru = { day: DAY_67, time: '19.46 WIB', title: TITLE_67 };
   assert.equal(count(updates, seenBaru), 0, 'penanda yang cocok dengan jam baru harus berarti sudah dibaca');
   // Tanpa penanda sama sekali, semua entri terhitung belum dibaca.

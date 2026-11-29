@@ -3611,3 +3611,24 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .server-spoiler-icon{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex:none;border:1px solid rgba(82,226,146,.25);border-radius:8px;background:rgba(82,226,146,.08);color:#77e3a0}
 .server-spoiler-icon svg{display:block;width:15px;height:15px}
 
+
+/* Avatar GIF + tombol jenis avatar (Gambar/GIF) + kosongkan avatar */
+.avatar-kind-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%;max-width:540px;margin:0 auto 10px;padding:4px;border:1px solid rgba(130,190,150,.13);border-radius:13px;background:rgba(7,20,12,.48)}
+.avatar-kind-tab{display:flex;justify-content:center;align-items:center;gap:7px;min-height:38px;padding:7px 9px;border:1px solid transparent;border-radius:9px;color:#a5bdac;background:transparent;font:inherit;font-size:11px;font-weight:700;cursor:pointer;touch-action:manipulation}
+.avatar-kind-tab b{min-width:20px;padding:2px 5px;border-radius:99px;color:#91a99a;background:rgba(255,255,255,.07);font-size:9px}
+.avatar-kind-tab.is-active{color:#e7fff0;border-color:rgba(100,224,148,.3);background:linear-gradient(135deg,rgba(45,173,99,.24),rgba(39,126,77,.12));box-shadow:inset 0 0 0 1px rgba(89,218,139,.08)}
+.avatar-kind-tab.is-active b{color:#092211;background:#78e6a0}
+.avatar-picker-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.avatar-clear-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-height:32px;padding:6px 10px;border:1px solid rgba(191,230,208,.2);border-radius:9px;background:transparent;color:#a5bdac;font-size:9px;font-weight:700;cursor:pointer;transition:background .16s,border-color .16s,transform .16s}
+.avatar-clear-button:hover{border-color:rgba(240,160,160,.45);color:#f0a0a0;transform:translateY(-1px)}
+.avatar-empty{color:#7f9888;font-size:11px;line-height:1.5;text-align:center;margin:6px 0 0}
+.info-update-mark-read{margin-top:10px}
+
+/* Rank Bot: lencana peran Admin Utama beranimasi listrik emas seperti di Obrolan,
+   admin biasa beranimasi listrik hijau; kartu Admin Utama ikut bercincin emas berputar. */
+.rankbot-role.is-admin,.rankbot-role.is-main-admin{position:relative;isolation:isolate}
+.rankbot-role.is-admin{--chip-glow:#3ee69a;--chip-glow-light:#c8ffe2;color:#3ee69a;border-color:rgba(62,230,154,.55);animation:chat-chip-electric-green 1.8s linear infinite}
+.rankbot-role.is-main-admin{--chip-glow:#f5c542;--chip-glow-light:#fff3bf;color:#f5c542;border-color:rgba(245,197,66,.6);background:linear-gradient(100deg,rgba(245,197,66,.10) 0%,rgba(245,197,66,.30) 50%,rgba(245,197,66,.10) 100%);background-size:200% 100%;animation:chat-chip-electric-gold 1.8s linear infinite}
+.rankbot-role.is-admin::before,.rankbot-role.is-main-admin::before{content:"";position:absolute;inset:-2px;border-radius:999px;z-index:-1;pointer-events:none;background:conic-gradient(from var(--chip-angle),transparent 0deg,var(--chip-glow) 70deg,var(--chip-glow-light) 100deg,var(--chip-glow) 130deg,transparent 200deg,transparent 360deg);filter:blur(1.5px);animation:chat-chip-spin 1.5s linear infinite}
+.rankbot-item.is-main-admin{position:relative;isolation:isolate;--chip-glow:#f5c542;--chip-glow-light:#fff3bf;animation:chat-chip-electric-gold 1.8s linear infinite}
+.rankbot-item.is-main-admin::before{content:"";position:absolute;inset:-2px;border-radius:18px;z-index:-1;pointer-events:none;background:conic-gradient(from var(--chip-angle),transparent 0deg,var(--chip-glow) 70deg,var(--chip-glow-light) 100deg,var(--chip-glow) 130deg,transparent 200deg,transparent 360deg);filter:blur(1.5px);animation:chat-chip-spin 1.5s linear infinite}

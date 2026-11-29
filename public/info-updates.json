@@ -1,6 +1,48 @@
 {
-  "updatedAt": "2026-11-29T14:13:00+07:00",
+  "updatedAt": "2026-11-29T15:09:00+07:00",
   "updates": [
+    {
+      "day": "Minggu, 29 Nov 2026",
+      "time": "15.09 WIB",
+      "title": "Kartu Admin Utama di Rank Bot kini beranimasi listrik emas",
+      "tag": "Tampilan",
+      "description": "Kartu Admin Utama di halaman Rank Bot kini beranimasi listrik emas seperti di Obrolan: lencana ADMIN UTAMA berwarna emas dengan denyut cahaya dan cincin emas berputar, dan kartu barisnya ikut bercincin emas berputar. Admin biasa memakai animasi listrik hijau, member tetap polos."
+    },
+    {
+      "day": "Minggu, 29 Nov 2026",
+      "time": "15.02 WIB",
+      "title": "Pesan sendiri di Obrolan kembali tampil di kanan",
+      "tag": "Bug",
+      "description": "Pesan sendiri di Obrolan kini selalu tampil di kanan, walau baru saja ganti akun. Sebelumnya, setelah ganti akun lewat masuk cepat, pesan sendiri masih tampil di kiri seperti pesan orang lain sampai ada pesan baru yang masuk."
+    },
+    {
+      "day": "Minggu, 29 Nov 2026",
+      "time": "15.00 WIB",
+      "title": "Unggah avatar dipisah: Unggah Image dan Unggah GIF",
+      "tag": "Fitur baru",
+      "description": "Tombol unggah avatar kini dipisah menjadi Unggah Image untuk gambar diam dan Unggah GIF untuk GIF bergerak. GIF yang diunggah tetap bergerak dan maksimal 1 MB. Kalau salah tombol, muncul notifikasi lucu di layar yang memberi tahu tombol yang benar."
+    },
+    {
+      "day": "Minggu, 29 Nov 2026",
+      "time": "14.55 WIB",
+      "title": "Avatar GIF kini 48: 24 cowok dan 24 cewek",
+      "tag": "Fitur baru",
+      "description": "Pilihan avatar GIF kini 48, sama banyak dengan gambar: 24 cowok dan 24 cewek, semuanya anime 2D dan masing-masing maksimal 1 MB. Tab GIF di pemilih avatar kini menampilkan hitungan 48/24/24, dan GIF cowok maupun cewek bisa dipilih seperti gambar biasa."
+    },
+    {
+      "day": "Minggu, 29 Nov 2026",
+      "time": "14.32 WIB",
+      "title": "Badge Pembaruan tidak lagi hilang saat halamannya dibuka",
+      "tag": "Bug",
+      "description": "Angka notifikasi di menu Pembaruan kini tetap tampil walau halamannya dibuka — sebelumnya hilang begitu halaman dimuat, padahal belum tentu sudah dibaca. Badge baru hilang setelah menekan tombol Tandai sudah dibaca di halaman Pembaruan atau Tutup semua di modal Pembaruan baru."
+    },
+    {
+      "day": "Minggu, 29 Nov 2026",
+      "time": "14.30 WIB",
+      "title": "Avatar kini bisa GIF, akun baru tanpa foto",
+      "tag": "Fitur baru",
+      "description": "Pemilih avatar kini punya tombol Gambar/GIF: 12 GIF anime 2D cewek yang bergerak saat dipakai (6 kiriman Wily dan 6 dari Tenor, semuanya maks 1 MB), lengkap dengan filter cowok/cewek dan hitungan yang ikut berubah. Akun baru yang daftar kini langsung tanpa foto (placeholder kosong ala Facebook) sampai memilih avatar, dan avatar bisa dikosongkan lagi lewat tombol Kosongkan avatar."
+    },
     {
       "day": "Minggu, 29 Nov 2026",
       "time": "14.13 WIB",

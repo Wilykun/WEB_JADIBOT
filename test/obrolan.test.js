@@ -179,13 +179,13 @@ test('Obrolan: bar Balas kosong tidak boleh tampil dan kolom ketik harus selalu 
 
 test('Obrolan: scroll tidak macet — daftar hanya dirender ulang bila pesan berubah dan posisi scroll dipertahankan', () => {
   const src = extractFunction(appJs, 'chatMessagesSignature');
-  const { chatMessagesSignature } = new Function(`${src}; return { chatMessagesSignature };`)();
+  const { chatMessagesSignature } = new Function(`var currentUser = null;\n${src}; return { chatMessagesSignature };`)();
   const a = [{ id: '1', createdAt: '2026-11-20T10:00:00.000Z' }];
   const b = [{ id: '1', createdAt: '2026-11-20T10:00:00.000Z' }];
   const c = [...a, { id: '2', createdAt: '2026-11-20T10:01:00.000Z' }];
   assert.equal(chatMessagesSignature(a), chatMessagesSignature(b), 'pesan yang sama harus punya tanda yang sama');
   assert.notEqual(chatMessagesSignature(a), chatMessagesSignature(c), 'pesan baru harus mengubah tanda');
-  assert.equal(chatMessagesSignature([]), '0:none', 'daftar kosong harus punya tanda sendiri');
+  assert.equal(chatMessagesSignature([]), ':0:none', 'daftar kosong harus punya tanda sendiri (diawali id penonton, kosong bila belum login)');
   // Ganti avatar saja (tanpa pesan baru) harus mengubah tanda supaya daftar
   // dirender ulang dan foto baru tampil — kalau tidak, pesan lama tetap
   // memakai avatar lama di layar walau profilnya sudah berubah.
@@ -219,7 +219,7 @@ test('Obrolan: avatar pesan diambil dari data akun saat ini, bukan foto lama saa
   // avatar di Profil akun — kalau tidak, Obrolan tetap memakai avatar lama.
   const get = sliceBetween(serverJs, "if (route === 'GET /api/chat/messages') {", "if (route === 'POST /api/chat/messages') {");
   assert.ok(get.includes('store.users.find((item) => item.id === message.userId)'), 'GET pesan harus mencari pengirim di data akun saat ini');
-  assert.ok(get.includes("avatar: sender.avatar === 'uploaded' ? 'uploaded'"), 'GET pesan harus memakai avatar akun saat ini');
+  assert.ok(get.includes('avatar: sanitizeAvatar(sender.avatar),'), 'GET pesan harus memakai avatar akun saat ini lewat sanitizeAvatar');
   assert.ok(get.includes('displayName: sender.displayName || sender.username'), 'GET pesan harus memakai nama akun saat ini');
   // Tanda daftar harus ikut berubah saat avatar/nama berubah supaya poll
   // merender ulang daftarnya (kalau tidak, foto baru tidak tampil di layar
@@ -227,6 +227,27 @@ test('Obrolan: avatar pesan diambil dari data akun saat ini, bukan foto lama saa
   const signature = extractFunction(appJs, 'chatMessagesSignature');
   assert.ok(signature.includes('message.avatar'), 'tanda daftar harus menghitung avatar tiap pesan');
   assert.ok(signature.includes('message.displayName'), 'tanda daftar harus menghitung nama tiap pesan');
+});
+
+test('Obrolan: ganti akun harus memindahkan pesan sendiri ke kanan', () => {
+  // Pesan sendiri tampil di kanan, pesan orang lain di kiri (isOwn =
+  // message.userId === currentUser.id). Daftar hanya dirender ulang bila
+  // tandanya berubah — tanda yang tidak menghitung penonton membuat baris
+  // lama tetap memakai kiri/kanan akun sebelumnya setelah ganti akun,
+  // sampai ada pesan baru. Regresi: WILYKUN login, pesannya sendiri di kiri
+  // dan pesan bangwily di kanan.
+  const signature = extractFunction(appJs, 'chatMessagesSignature');
+  assert.ok(signature.includes('currentUser'), 'tanda daftar harus menghitung penonton (akun yang login)');
+  const messages = [
+    { id: 'm1', userId: 'u-wilykun', avatar: 'avatar-01', displayName: 'WILYKUN', createdAt: '2026-11-29T14:00:00.000Z' },
+    { id: 'm2', userId: 'u-bangwily', avatar: 'avatar-06', displayName: 'bangwily', createdAt: '2026-11-29T14:01:00.000Z' },
+  ];
+  const run = (viewerId) => eval(`var currentUser = ${JSON.stringify({ id: viewerId })};\n${signature}\nchatMessagesSignature(${JSON.stringify(messages)})`);
+  assert.notEqual(run('u-wilykun'), run('u-bangwily'), 'ganti akun harus mengubah tanda daftar supaya dirender ulang');
+  assert.equal(run('u-wilykun'), run('u-wilykun'), 'tanda harus stabil untuk penonton yang sama');
+  const dashboard = appJs.slice(appJs.indexOf('async function showDashboard(user)'), appJs.indexOf('async function showDashboard(user)') + 600);
+  assert.ok(dashboard.includes("chatLastRenderedSignature = '';"), 'login/ganti akun harus mengosongkan tanda render terakhir supaya Obrolan langsung dirender ulang');
+  assert.ok(appJs.includes("const isOwn = message.userId === currentUser?.id;"), 'baris pesan harus menentukan sendiri/orang lain dari id akun yang login');
 });
 
 test('Obrolan: bubble ala grup WA — nama warna, jam di dalam bubble kanan bawah', () => {
@@ -373,7 +394,7 @@ test('Obrolan: indikator mengetik menampilkan avatar + nama kecil, banyak orang 
   assert.ok(render.includes('bar.replaceChildren(avatars,'), 'avatar, nama, dan titik harus dirender bersamaan tiap poll supaya realtime');
   assert.ok(css.includes('.chat-typing{display:flex;align-items:center;gap:6px'), 'indikator mengetik harus sebaris kecil di bawah daftar');
   assert.ok(css.includes('.chat-typing-avatar{width:18px;height:18px;border-radius:50%'), 'avatar mengetik harus kecil dan bulat');
-  assert.ok(serverJs.includes("avatar: user.avatar === 'uploaded' ? 'uploaded' : (AVATAR_PRESETS.has(user.avatar) ? user.avatar : 'avatar-01')"), 'server harus menyimpan avatar orang yang mengetik');
+  assert.ok(serverJs.includes('avatar: sanitizeAvatar(user.avatar),'), 'server harus menyimpan avatar orang yang mengetik lewat sanitizeAvatar');
   assert.ok(serverJs.includes('displayName, avatar, role, isMainAdmin'), 'server harus mengirim avatar lewat daftar mengetik');
 });
 

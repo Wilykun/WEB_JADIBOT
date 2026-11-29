@@ -1748,8 +1748,7 @@ async function loadAdminUsers() {
           const version = encodeURIComponent(user.avatarUpdatedAt || '');
           avatarImage.src = `/api/admin/user-avatar?userId=${encodeURIComponent(userId)}&v=${version}`;
         } else {
-          const preset = /^avatar-(0[1-9]|[123][0-9]|4[0-8])$/.test(selectedAvatar) ? selectedAvatar : 'avatar-01';
-          avatarImage.src = `/avatars/${preset}.webp`;
+          avatarImage.src = avatarPresetSrc(selectedAvatar);
         }
         avatarImage.addEventListener('error', () => { avatarImage.src = '/avatars/avatar-01.webp'; }, { once: true });
         const avatarWrap = document.createElement('span');
@@ -2233,8 +2232,7 @@ function rankBotAvatarSrc(user) {
     const version = encodeURIComponent(user?.avatarUpdatedAt || '');
     return `/api/admin/user-avatar?userId=${encodeURIComponent(user?.id || '')}&v=${version}`;
   }
-  const preset = /^avatar-(0[1-9]|[123][0-9]|4[0-8])$/.test(selectedAvatar) ? selectedAvatar : 'avatar-01';
-  return `/avatars/${preset}.webp`;
+  return avatarPresetSrc(selectedAvatar);
 }
 // Mengisi kedua sisi (yang menyalip + yang kesalip) untuk layar salip:
 // avatar, nama, peringkat lama ke baru, dan skor total aktivitas.
@@ -2600,7 +2598,7 @@ function renderRankBot() {
     name.className = 'rankbot-name';
     name.textContent = displayName;
     const roleChip = document.createElement('span');
-    roleChip.className = 'rankbot-role';
+    roleChip.className = `rankbot-role${user.isMainAdmin ? ' is-main-admin' : user.role === 'admin' ? ' is-admin' : ''}`;
     roleChip.textContent = roleLabel;
     nameRow.append(name, roleChip);
     if (isSelf) {
@@ -2798,8 +2796,7 @@ function renderAccountActivity() {
       const version = encodeURIComponent(user.avatarUpdatedAt || '');
       avatarImage.src = `/api/admin/user-avatar?userId=${encodeURIComponent(user.id)}&v=${version}`;
     } else {
-      const preset = /^avatar-(0[1-9]|[123][0-9]|4[0-8])$/.test(selectedAvatar) ? selectedAvatar : 'avatar-01';
-      avatarImage.src = `/avatars/${preset}.webp`;
+      avatarImage.src = avatarPresetSrc(selectedAvatar);
     }
     avatarImage.addEventListener('error', () => { avatarImage.src = '/avatars/avatar-01.webp'; }, { once: true });
     avatarWrap.append(avatarImage);
@@ -3246,8 +3243,7 @@ function buildBotControlCard(user) {
     const version = encodeURIComponent(user.avatarUpdatedAt || '');
     avatarImage.src = `/api/admin/user-avatar?userId=${encodeURIComponent(userId)}&v=${version}`;
   } else {
-    const preset = /^avatar-(0[1-9]|[123][0-9]|4[0-8])$/.test(selectedAvatar) ? selectedAvatar : 'avatar-01';
-    avatarImage.src = `/avatars/${preset}.webp`;
+    avatarImage.src = avatarPresetSrc(selectedAvatar);
   }
   avatarImage.addEventListener('error', () => { avatarImage.src = '/avatars/avatar-01.webp'; }, { once: true });
   const identityText = document.createElement('span');
@@ -3444,7 +3440,7 @@ function dataAkunIcon(name) {
 }
 function dataAkunAvatarSrc(account) {
   if (account.avatar === 'uploaded') return `/api/admin/user-avatar?userId=${encodeURIComponent(account.id)}&v=${encodeURIComponent(account.avatarUpdatedAt || '')}`;
-  return `/avatars/${/^avatar-(0[1-9]|[123][0-9]|4[0-8])$/.test(account.avatar || '') ? account.avatar : 'avatar-01'}.webp`;
+  return avatarPresetSrc(account.avatar);
 }
 function dataAkunCopyButton(text, label) {
   const button = document.createElement('button');
@@ -5240,8 +5236,7 @@ function chatAvatarSrc(message) {
   if (message.avatar === 'uploaded') {
     return `/api/admin/user-avatar?userId=${encodeURIComponent(message.userId)}`;
   }
-  const preset = /^avatar-(0[1-9]|[123][0-9]|4[0-8])$/.test(message.avatar || '') ? message.avatar : 'avatar-01';
-  return `/avatars/${preset}.webp`;
+  return avatarPresetSrc(message.avatar);
 }
 function startChatPolling() {
   if (chatPollTimer) return;
@@ -5260,7 +5255,11 @@ function chatMessagesSignature(messages) {
   // daftarnya — kalau tidak, pesan lama tetap memakai avatar lama di layar
   // walau server sudah mengembalikan foto baru.
   const identities = messages.map((message) => `${message.userId || ''}:${message.avatar || ''}:${message.displayName || ''}`).join(',');
-  return `${messages.length}:${tail}${identities ? `:${identities}` : ''}`;
+  // Penonton ikut dihitung: pesan sendiri tampil di kanan, pesan orang lain
+  // di kiri — ganti akun tanpa ini membuat baris lama tetap memakai
+  // kiri/kanan akun sebelumnya sampai ada pesan baru.
+  const viewer = currentUser?.id || '';
+  return `${viewer}:${messages.length}:${tail}${identities ? `:${identities}` : ''}`;
 }
 async function loadChatMessages() {
   if (chatLoading || !currentUser) return;
@@ -5672,42 +5671,90 @@ async function loadPairingLogs() {
   }
 }
 
+// Filter pemilih avatar: jenis (Gambar/GIF) + gender (Semua/Cowok/Cewek).
+// Hitungan tab gender berubah mengikuti jenisnya (GIF baru ada yang cewek).
+let avatarKindFilter = 'img';
+let avatarGenderFilter = 'all';
+const AVATAR_KIND_COUNTS = { img: { all: 48, male: 24, female: 24 }, gif: { all: 48, male: 24, female: 24 } };
+function applyAvatarFilters() {
+  const counts = AVATAR_KIND_COUNTS[avatarKindFilter];
+  document.querySelectorAll('[data-avatar-preset]').forEach((card) => {
+    const kind = card.dataset.avatarKind || 'img';
+    card.hidden = kind !== avatarKindFilter || (avatarGenderFilter !== 'all' && card.dataset.avatarGender !== avatarGenderFilter);
+  });
+  document.querySelectorAll('[data-avatar-filter]').forEach((item) => {
+    const count = item.querySelector('b');
+    if (count) count.textContent = String(counts[item.dataset.avatarFilter] ?? 0);
+  });
+  const visible = [...document.querySelectorAll('[data-avatar-preset]')].some((card) => !card.hidden);
+  document.querySelector('#avatar-empty')?.classList.toggle('hidden', visible);
+}
+document.querySelector('.avatar-kind-tabs')?.addEventListener('click', (event) => {
+  const tab = event.target.closest('[data-avatar-kind]');
+  if (!tab) return;
+  avatarKindFilter = tab.dataset.avatarKind;
+  document.querySelectorAll('.avatar-kind-tabs [data-avatar-kind]').forEach((item) => {
+    const active = item === tab;
+    item.classList.toggle('is-active', active);
+    item.setAttribute('aria-selected', String(active));
+  });
+  applyAvatarFilters();
+});
 document.querySelector('.avatar-tabs')?.addEventListener('click', (event) => {
   const tab = event.target.closest('[data-avatar-filter]');
   if (!tab) return;
-  const filter = tab.dataset.avatarFilter;
+  avatarGenderFilter = tab.dataset.avatarFilter;
   document.querySelectorAll('[data-avatar-filter]').forEach((item) => {
     const active = item === tab;
     item.classList.toggle('is-active', active);
     item.setAttribute('aria-selected', String(active));
   });
-  document.querySelectorAll('[data-avatar-preset]').forEach((card) => {
-    card.hidden = filter !== 'all' && card.dataset.avatarGender !== filter;
-  });
+  applyAvatarFilters();
 });
+applyAvatarFilters();
+
+// Avatar bawaan: gambar (avatar-01..48, .webp) dan GIF bergerak (gif-01..12,
+// di public/avatars/gif/). Satu tempat supaya semua tampilan (profil, menu,
+// member, Rank Bot, Obrolan, Data Akun, pemilih akun) memakai aturan yang sama.
+function isAvatarPreset(value) {
+  return value === 'none' || /^avatar-(0[1-9]|[123][0-9]|4[0-8])$/.test(value || '') || /^gif-(0[1-9]|[123][0-9]|4[0-8])$/.test(value || '');
+}
+function avatarPresetSrc(preset) {
+  if (preset === 'none') return '/avatars/avatar-none.svg';
+  if (/^gif-(0[1-9]|[123][0-9]|4[0-8])$/.test(preset || '')) return `/avatars/gif/${preset}.gif`;
+  if (/^avatar-(0[1-9]|[123][0-9]|4[0-8])$/.test(preset || '')) return `/avatars/${preset}.webp`;
+  return '/avatars/avatar-01.webp';
+}
 
 function applyAvatar(user) {
-  const preset = /^avatar-(0[1-9]|[123][0-9]|4[0-8])$/.test(user.avatar || '') ? user.avatar : 'avatar-01';
+  const preset = isAvatarPreset(user.avatar) ? user.avatar : 'avatar-01';
   const src = user.avatar === 'uploaded'
     ? `/api/me/avatar?u=${encodeURIComponent(user.id)}&v=${encodeURIComponent(user.avatarUpdatedAt || Date.now())}`
-    : `/avatars/${preset}.webp`;
+    : avatarPresetSrc(preset);
   for (const image of [document.querySelector('#avatar-initials'), document.querySelector('#profile-avatar-image')]) {
     if (!image) continue;
     image.src = src;
     image.alt = `${user.displayName || user.username} avatar`;
-    image.onerror = () => { image.onerror = null; image.src = '/avatars/avatar-01.webp'; };
+    image.onerror = () => { image.onerror = null; image.src = user.avatar === 'none' ? '/avatars/avatar-none.svg' : '/avatars/avatar-01.webp'; };
   }
   document.querySelectorAll('[data-avatar-preset]').forEach((button) => {
     button.setAttribute('aria-pressed', String(user.avatar === button.dataset.avatarPreset || (!user.avatar && button.dataset.avatarPreset === 'avatar-01')));
   });
   const selectedCard = user.avatar === 'uploaded' ? null : [...document.querySelectorAll('[data-avatar-preset]')].find((button) => button.dataset.avatarPreset === preset);
-  const selectedName = selectedCard?.querySelector('.avatar-choice-name')?.textContent || (user.avatar === 'uploaded' ? 'Unggahan pribadi' : 'Avatar pilihan');
+  const selectedName = user.avatar === 'none' ? 'Belum ada avatar'
+    : selectedCard?.querySelector('.avatar-choice-name')?.textContent || (user.avatar === 'uploaded' ? 'Unggahan pribadi' : 'Avatar pilihan');
   const selectionNote = document.querySelector('#avatar-selection-note');
-  if (selectionNote) selectionNote.textContent = `Avatar aktif: ${selectedName}. Pilihan ini tersimpan khusus untuk akunmu.`;
+  if (selectionNote) selectionNote.textContent = user.avatar === 'none'
+    ? 'Belum ada avatar. Pilih salah satu di bawah atau unggah fotomu.'
+    : `Avatar aktif: ${selectedName}. Pilihan ini tersimpan khusus untuk akunmu.`;
 }
 
 async function showDashboard(user) {
   currentUser = user;
+  // Akun yang login berubah: daftar Obrolan yang dirender untuk akun lama
+  // sudah tidak berlaku (pesan sendiri harus pindah ke kanan) — paksa render
+  // ulang di poll berikutnya dengan mengosongkan tanda render terakhir.
+  chatLastRenderedSignature = '';
   const isAdmin = user.role === 'admin';
   document.querySelector('#admin-nav')?.classList.remove('hidden');
   document.querySelector('#admin')?.classList.remove('hidden');
@@ -6113,8 +6160,7 @@ function savedAccountAvatarSrc(account) {
   if (account.avatar === 'uploaded') {
     return `/api/auth/saved-accounts/avatar?userId=${encodeURIComponent(account.id)}`;
   }
-  const preset = /^avatar-(0[1-9]|[123][0-9]|4[0-8])$/.test(account.avatar || '') ? account.avatar : 'avatar-01';
-  return `/avatars/${preset}.webp`;
+  return avatarPresetSrc(account.avatar);
 }
 
 function formatLastLoginAt(iso) {
@@ -6333,7 +6379,7 @@ forgotForm?.addEventListener('submit', async (event) => {
       if (avatar) {
         avatar.src = account.avatar === 'uploaded'
           ? `/api/admin/user-avatar?userId=${encodeURIComponent(account.id)}`
-          : `/avatars/${/^avatar-(0[1-9]|[123][0-9]|4[0-8])$/.test(account.avatar || '') ? account.avatar : 'avatar-01'}.webp`;
+          : avatarPresetSrc(account.avatar);
         avatar.alt = account.displayName || account.username || '';
       }
       document.querySelector('#forgot-account-name').textContent = account.displayName || account.username || '';
@@ -7387,54 +7433,97 @@ document.querySelector('#avatar-random')?.addEventListener('click', () => {
   if (!visible.length) return;
   visible[Math.floor(Math.random() * visible.length)].click();
 });
+document.querySelector('#avatar-clear')?.addEventListener('click', async () => {
+  if (!currentUser) return showAuth();
+  if (currentUser.avatar === 'none') return;
+  document.querySelectorAll('[data-avatar-preset]').forEach((item) => { item.disabled = true; });
+  setAvatarFeedback('Mengosongkan avatar…');
+  try {
+    const result = await api('/api/me', { method: 'PATCH', body: JSON.stringify({ avatar: 'none' }) });
+    currentUser = result.user;
+    applyAvatar(currentUser);
+    setAvatarFeedback('Avatar dikosongkan. Foto profilmu kini kosong seperti Facebook.', 'success');
+  } catch (error) {
+    if (error.status === 401) showAuth();
+    else setAvatarFeedback(error.message, 'error');
+  } finally {
+    document.querySelectorAll('[data-avatar-preset]').forEach((item) => { item.disabled = false; });
+  }
+});
 
 const MAX_AVATAR_SOURCE_BYTES = 8 * 1024 * 1024;
 const MAX_AVATAR_UPLOAD_BYTES = 100 * 1024;
-const AVATAR_INPUT_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif']);
+const MAX_AVATAR_GIF_BYTES = 1 * 1024 * 1024;
+const AVATAR_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/avif']);
 
-async function encodeAvatarCanvas(image) {
-  const cropSize = Math.min(image.naturalWidth, image.naturalHeight);
-  for (const outputSize of [512, 384, 256]) {
-    for (const mime of ['image/webp', 'image/jpeg']) {
-      const canvas = document.createElement('canvas');
-      canvas.width = outputSize;
-      canvas.height = outputSize;
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('Browser tidak dapat memproses gambar. Coba browser lain atau avatar bawaan.');
-      if (mime === 'image/jpeg') {
-        context.fillStyle = '#eaf2ed';
-        context.fillRect(0, 0, outputSize, outputSize);
-      }
-      context.drawImage(image,
-        (image.naturalWidth - cropSize) / 2,
-        (image.naturalHeight - cropSize) / 2,
-        cropSize, cropSize, 0, 0, outputSize, outputSize);
-      for (const quality of [0.84, 0.74, 0.64, 0.54, 0.44]) {
-        const blob = await new Promise((resolve) => canvas.toBlob(resolve, mime, quality));
-        if (!blob || blob.type !== mime) continue;
-        if (blob.size <= MAX_AVATAR_UPLOAD_BYTES) return blob;
-      }
-    }
-  }
-  throw new Error('Gambar masih terlalu besar setelah dikompres. Coba gambar yang lebih sederhana.');
+// Jenis file avatar dari isi aslinya (magic bytes), bukan dari nama atau
+// klaim browser — file .png yang diganti nama jadi .gif tetap ketahuan.
+async function detectAvatarFileType(file) {
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const ascii = (from, length) => String.fromCharCode(...head.slice(from, from + length));
+  if (ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a') return 'image/gif';
+  if (head[0] === 0x89 && ascii(1, 3) === 'PNG') return 'image/png';
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg';
+  if (ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP') return 'image/webp';
+  if (ascii(4, 4) === 'ftyp' && ascii(8, 4) === 'avif') return 'image/avif';
+  return null;
 }
 
-document.querySelector('#avatar-upload').addEventListener('change', async (event) => {
-  const input = event.currentTarget;
-  const file = input.files?.[0];
+// Unggah avatar dipisah: Unggah Image (gambar diam, dikompres ke webp/jpeg
+// maks 100 KB seperti sebelumnya) dan Unggah GIF (file GIF asli maks 1 MB,
+// animasinya tetap bergerak). Salah tombol = notifikasi lucu di tengah layar.
+async function handleAvatarUpload(file, kind) {
   if (!file) return;
-  const extension = file.name?.split('.').pop()?.toLowerCase();
-  const extensionMime = ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif' })[extension];
-  const inputMime = ({ 'image/jpg': 'image/jpeg', 'image/pjpeg': 'image/jpeg', 'image/x-png': 'image/png' })[file.type.toLowerCase()] || file.type.toLowerCase();
-  const sourceMime = AVATAR_INPUT_MIMES.has(inputMime) ? inputMime : extensionMime || null;
-  if (!sourceMime) {
-    setAvatarFeedback('Format belum didukung. Pilih gambar PNG, JPG, WebP, GIF, atau AVIF.', 'error');
-    input.value = '';
+  const type = await detectAvatarFileType(file);
+  if (kind === 'gif' && type !== 'image/gif') {
+    showNoticeOverlay({
+      title: 'Eh, itu bukan GIF!',
+      text: 'Itu gambar diam, bukan GIF — GIF itu yang bergerak-gerak. Pakai tombol Unggah Image buat gambar diam ya, yang ini khusus buat GIF yang joget-joget.',
+      icon: '!',
+      addLabel: null,
+    });
+    setAvatarFeedback('Itu gambar diam, bukan GIF. Pakai tombol Unggah Image.', 'error');
+    return;
+  }
+  if (kind === 'image' && type === 'image/gif') {
+    showNoticeOverlay({
+      title: 'Eh, itu GIF!',
+      text: 'Itu GIF bergerak, bukan gambar diam. Jangan dipaksa diam — kasihan, dia maunya joget. Pakai tombol Unggah GIF ya biar animasinya tetap hidup.',
+      icon: '!',
+      addLabel: null,
+    });
+    setAvatarFeedback('Itu GIF bergerak. Pakai tombol Unggah GIF.', 'error');
+    return;
+  }
+  if (!type || (kind === 'image' && !AVATAR_IMAGE_MIMES.has(type))) {
+    setAvatarFeedback('Format belum didukung. Pilih gambar PNG, JPG, WebP, atau AVIF.', 'error');
+    return;
+  }
+  if (kind === 'gif') {
+    if (file.size > MAX_AVATAR_GIF_BYTES) {
+      showNoticeOverlay({
+        title: 'GIF-nya kegedean!',
+        text: `GIF maksimal 1 MB ya — yang ini ${(file.size / 1024 / 1024).toFixed(2)} MB. Coba GIF lain yang lebih ringan atau dikompres dulu.`,
+        icon: '!',
+        addLabel: null,
+      });
+      setAvatarFeedback('GIF maksimal 1 MB.', 'error');
+      return;
+    }
+    setAvatarFeedback('Mengunggah GIF…');
+    try {
+      const result = await api('/api/me/avatar', { method: 'POST', body: file, headers: { 'Content-Type': 'image/gif' } });
+      currentUser = result.user;
+      applyAvatar(currentUser);
+      setAvatarFeedback('GIF berhasil diunggah dan animasinya tetap bergerak.', 'success');
+    } catch (error) {
+      if (error.status === 401) showAuth();
+      else setAvatarFeedback(error.message || 'GIF belum bisa diunggah. Coba GIF lain di bawah 1 MB.', 'error');
+    }
     return;
   }
   if (file.size > MAX_AVATAR_SOURCE_BYTES) {
     setAvatarFeedback('Ukuran file sumber maksimal 8 MB. Gambar akan dipotong dan dikompres otomatis.', 'error');
-    input.value = '';
     return;
   }
   let objectUrl;
@@ -7456,11 +7545,22 @@ document.querySelector('#avatar-upload').addEventListener('change', async (event
     setAvatarFeedback('Avatar berhasil diunggah dan kini terlihat oleh semua akun yang login.', 'success');
   } catch (error) {
     if (error.status === 401) showAuth();
-    else setAvatarFeedback(error.message || 'Avatar belum bisa diproses. Coba PNG, JPG, WebP, GIF, atau AVIF.', 'error');
+    else setAvatarFeedback(error.message || 'Avatar belum bisa diproses. Coba PNG, JPG, WebP, atau AVIF.', 'error');
   } finally {
     if (objectUrl) URL.revokeObjectURL(objectUrl);
-    input.value = '';
   }
+}
+document.querySelector('#avatar-upload-image')?.addEventListener('change', (event) => {
+  const input = event.currentTarget;
+  const file = input.files?.[0];
+  input.value = '';
+  void handleAvatarUpload(file, 'image');
+});
+document.querySelector('#avatar-upload-gif')?.addEventListener('change', (event) => {
+  const input = event.currentTarget;
+  const file = input.files?.[0];
+  input.value = '';
+  void handleAvatarUpload(file, 'gif');
 });
 document.querySelector('#save-profile').addEventListener('click', async () => {
   const button = document.querySelector('#save-profile');
@@ -7573,7 +7673,9 @@ async function loadInfoUpdates() {
     if (!updates.length) throw new Error('empty');
     list.innerHTML = '';
     updates.forEach((update) => list.append(createInfoUpdateItem(update)));
-    void markInfoUpdatesSeen(updates);
+    // Badge TIDAK dihapus di sini: membuka halaman Pembaruan bukan berarti
+    // sudah dibaca — badge baru hilang kalau pengguna menekan "Tandai sudah
+    // dibaca" di halaman ini atau "Tutup semua" di modal Pembaruan baru.
   } catch { /* Biarkan daftar statis di halaman bila file belum bisa dibaca. */ }
   updateInfoUpdateFilterCounts();
   applyInfoUpdateFilter({ resetPage: false });
@@ -7667,6 +7769,7 @@ function updateMenuToggleAlert() {
 function renderInfoUpdateBadge(count) {
   infoUpdateUnreadCount = count > 0 ? count : 0;
   updateMenuToggleAlert();
+  document.querySelector('#info-update-mark-read')?.classList.toggle('hidden', !(count > 0));
   const item = document.querySelector('.side-nav .nav-item[href="#infoupdate"]');
   if (!item) return;
   let badge = item.querySelector('.nav-badge');
@@ -7835,6 +7938,24 @@ async function markInfoUpdatesSeen(updates) {
     if (response.ok) renderInfoUpdateBadge(0);
   } catch { /* Penanda gagal disimpan: badge tetap tampil sampai berhasil. */ }
 }
+
+// Tombol "Tandai sudah dibaca" di halaman Pembaruan: satu-satunya cara
+// menghapus badge dari halaman (selain "Tutup semua" di modal Pembaruan
+// baru) — membuka halaman saja tidak menghapusnya.
+document.querySelector('#info-update-mark-read')?.addEventListener('click', async () => {
+  const button = document.querySelector('#info-update-mark-read');
+  if (button) button.disabled = true;
+  try {
+    const response = await fetch('/info-updates.json', { cache: 'no-store' });
+    const data = await response.json();
+    const updates = Array.isArray(data?.updates) ? data.updates : [];
+    if (updates.length) await markInfoUpdatesSeen(updates);
+    void refreshInfoUpdateBadge(updates.length ? updates : undefined);
+  } catch { /* Gagal menandai: badge tetap, coba lagi nanti. */ }
+  finally {
+    if (button) button.disabled = false;
+  }
+});
 
 // Badge Member: angka akun baru (member maupun admin) yang belum dilihat.
 // Penanda disimpan per akun di server, jadi admin dan member melihat angka

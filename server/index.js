@@ -78,6 +78,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 16 * 1024;
 const MAX_AVATAR_BYTES = 100 * 1024;
+const MAX_AVATAR_GIF_BYTES = 1 * 1024 * 1024;
 const MAX_BACKUP_UPLOAD_BYTES = MAX_ARCHIVE_BYTES;
 const MAX_BACKUP_DATA_BYTES = MAX_PLAINTEXT_BYTES;
 const PASSWORD_MIN = 12;
@@ -85,7 +86,20 @@ const PENDING_REGISTRATION_TTL_MS = 24 * 60 * 60 * 1000;
 const ADMIN_ACCESS_CODE = String(process.env.ADMIN_ACCESS_CODE || '').trim();
 const ADMIN_ACCESS_MAX_ATTEMPTS = 5;
 const plans = new Set(['readonly', 'readonly_readsw', 'online24']);
-const AVATAR_PRESETS = new Set(Array.from({ length: 48 }, (_, index) => `avatar-${String(index + 1).padStart(2, '0')}`));
+const AVATAR_PRESETS = new Set([
+  ...Array.from({ length: 48 }, (_, index) => `avatar-${String(index + 1).padStart(2, '0')}`),
+  // GIF bawaan (24 cowok + 24 cewek, di public/avatars/gif/) — dipakai sebagai avatar bergerak.
+  ...Array.from({ length: 48 }, (_, index) => `gif-${String(index + 1).padStart(2, '0')}`),
+]);
+
+// Avatar akun: 'uploaded' (unggahan), 'none' (kosong ala Facebook — akun baru
+// daftar langsung tanpa foto), preset bawaan, atau jatuh ke avatar-01 bila
+// nilainya tidak dikenal.
+function sanitizeAvatar(value) {
+  if (value === 'uploaded') return 'uploaded';
+  if (value === 'none') return 'none';
+  return AVATAR_PRESETS.has(value) ? value : 'avatar-01';
+}
 const MAX_STORY_EMOJIS = 30;
 const emojiGraphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });
 
@@ -128,7 +142,7 @@ function publicUser(user) {
     username: user.username,
     email: user.email,
     displayName: user.displayName,
-    avatar: user.avatar === 'uploaded' ? 'uploaded' : AVATAR_PRESETS.has(user.avatar) ? user.avatar : 'avatar-01',
+    avatar: sanitizeAvatar(user.avatar),
     avatarUpdatedAt: user.avatarUpdatedAt || null,
     avatarMime: user.avatar === 'uploaded' ? (user.avatarMime || null) : null,
     role: user.role,
@@ -554,7 +568,7 @@ function buildAccountFiles(snapshot, user) {
       username: user.username,
       email: user.email,
       displayName: user.displayName,
-      avatar: user.avatar === 'uploaded' ? 'uploaded' : AVATAR_PRESETS.has(user.avatar) ? user.avatar : 'avatar-01',
+      avatar: sanitizeAvatar(user.avatar),
       avatarUpdatedAt: user.avatarUpdatedAt || null,
       role: user.role,
       verified: user.verified !== false,
@@ -825,7 +839,7 @@ async function bootstrapAdmin() {
   await mutate((next) => {
     if (next.users.some((u) => u.email === email || u.username === username)) return;
       next.users.push({
-        id: randomUUID(), username, email, displayName, avatar: 'avatar-01', role: 'admin', salt, passwordHash,
+        id: randomUUID(), username, email, displayName, avatar: 'none', role: 'admin', salt, passwordHash,
         createdAt: new Date().toISOString(), verified: true,
       });
   });
@@ -1862,7 +1876,7 @@ async function handleApi(req, res, url) {
         const verification = createVerificationChallenge();
         const created = {
           id: randomUUID(), username: input.username, email: input.email,
-          displayName: input.displayName, avatar: 'avatar-01', role: input.role, salt, passwordHash,
+          displayName: input.displayName, avatar: 'none', role: input.role, salt, passwordHash,
           verified: false, verification, pendingExpiresAt: Date.now() + PENDING_REGISTRATION_TTL_MS,
           needsAccessCode: input.role === 'admin',
           createdAt: new Date().toISOString(),
@@ -2266,7 +2280,7 @@ async function handleApi(req, res, url) {
     const dir = accountFolder(target.username);
     if (!dir) return sendError(res, 404, 'Data akun tidak ditemukan.');
     try {
-      const mime = ['image/png', 'image/jpeg', 'image/webp'].includes(target.avatarMime) ? target.avatarMime : 'image/webp';
+      const mime = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(target.avatarMime) ? target.avatarMime : 'image/webp';
       const imagePath = target.avatarMime ? path.join(dir, 'avatar.upload') : path.join(dir, 'avatar.webp');
       const image = await fs.readFile(imagePath);
       setHeaders(res, true);
@@ -2817,7 +2831,7 @@ async function handleApi(req, res, url) {
       return {
         ...message,
         displayName: sender.displayName || sender.username,
-        avatar: sender.avatar === 'uploaded' ? 'uploaded' : (AVATAR_PRESETS.has(sender.avatar) ? sender.avatar : 'avatar-01'),
+        avatar: sanitizeAvatar(sender.avatar),
         role: sender.role,
         isMainAdmin: isMainAdmin(sender),
       };
@@ -2853,7 +2867,7 @@ async function handleApi(req, res, url) {
       userId: freshUser.id,
       username: freshUser.username,
       displayName: freshUser.displayName || freshUser.username,
-      avatar: freshUser.avatar === 'uploaded' ? 'uploaded' : (AVATAR_PRESETS.has(freshUser.avatar) ? freshUser.avatar : 'avatar-01'),
+      avatar: sanitizeAvatar(freshUser.avatar),
       role: freshUser.role,
       isMainAdmin: isMainAdmin(freshUser),
       text,
@@ -2890,7 +2904,7 @@ async function handleApi(req, res, url) {
       // Tiap ketikan memperbarui jendela ini, jadi indikator tampil realtime
       // selama orang mengetik tanpa batas durasi dari mulai mengetik.
       const now = Date.now();
-      chatTyping.set(user.id, { userId: user.id, username: user.username, displayName: user.displayName || user.username, avatar: user.avatar === 'uploaded' ? 'uploaded' : (AVATAR_PRESETS.has(user.avatar) ? user.avatar : 'avatar-01'), role: user.role, isMainAdmin: isMainAdmin(user), until: now + CHAT_TYPING_WINDOW_MS });
+      chatTyping.set(user.id, { userId: user.id, username: user.username, displayName: user.displayName || user.username, avatar: sanitizeAvatar(user.avatar), role: user.role, isMainAdmin: isMainAdmin(user), until: now + CHAT_TYPING_WINDOW_MS });
     } else {
       chatTyping.delete(user.id);
     }
@@ -2933,7 +2947,7 @@ async function handleApi(req, res, url) {
     const dir = accountFolder(user.username);
     if (!dir) return sendError(res, 404, 'Data akun tidak ditemukan.');
     try {
-      const mime = ['image/png', 'image/jpeg', 'image/webp'].includes(user.avatarMime) ? user.avatarMime : 'image/webp';
+      const mime = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(user.avatarMime) ? user.avatarMime : 'image/webp';
       const imagePath = user.avatarMime ? path.join(dir, 'avatar.upload') : path.join(dir, 'avatar.webp');
       const image = await fs.readFile(imagePath);
       setHeaders(res, true);
@@ -2948,7 +2962,7 @@ async function handleApi(req, res, url) {
   if (route === 'POST /api/me/avatar') {
     if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
     if (!allowRateLimit(`avatar:${user.id}`, 12, 60 * 60 * 1000)) return sendError(res, 429, 'Terlalu banyak mengganti avatar. Coba lagi nanti.');
-    const upload = await readAvatarUpload(req, MAX_AVATAR_BYTES);
+    const upload = await readAvatarUpload(req, String(req.headers['content-type'] || '').toLowerCase().startsWith('image/gif') ? MAX_AVATAR_GIF_BYTES : MAX_AVATAR_BYTES);
     const dir = accountFolder(user.username);
     if (!dir) return sendError(res, 400, 'Nama folder akun tidak valid.');
     await fs.mkdir(dir, { recursive: true, mode: 0o700 });
@@ -2993,7 +3007,7 @@ async function handleApi(req, res, url) {
     const displayName = body.displayName === undefined ? user.displayName : String(body.displayName || '').trim();
     if (displayName.length < 2 || displayName.length > 40) return sendError(res, 400, 'Nama tampilan harus 2–40 karakter.');
     const avatar = body.avatar === undefined ? (user.avatar || 'avatar-01') : String(body.avatar);
-    if (body.avatar !== undefined && !AVATAR_PRESETS.has(avatar)) return sendError(res, 400, 'Pilih salah satu avatar bawaan yang tersedia.');
+    if (body.avatar !== undefined && avatar !== 'none' && !AVATAR_PRESETS.has(avatar)) return sendError(res, 400, 'Pilih salah satu avatar bawaan yang tersedia.');
     const updated = await mutate((next) => {
       const record = next.users.find((item) => item.id === user.id);
       if (!record) return null;
@@ -3063,7 +3077,7 @@ async function handleApi(req, res, url) {
     const dir = accountFolder(target.username);
     if (!dir) return sendError(res, 404, 'Data akun tidak ditemukan.');
     try {
-      const mime = ['image/png', 'image/jpeg', 'image/webp'].includes(target.avatarMime) ? target.avatarMime : 'image/webp';
+      const mime = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(target.avatarMime) ? target.avatarMime : 'image/webp';
       const imagePath = target.avatarMime ? path.join(dir, 'avatar.upload') : path.join(dir, 'avatar.webp');
       const image = await fs.readFile(imagePath);
       setHeaders(res, true);
@@ -3355,7 +3369,7 @@ async function handleApi(req, res, url) {
       return {
         id: item.id, username: item.username, email: maskedEmail(item.email),
         displayName: item.displayName, role: item.role, verified: item.verified !== false, createdAt: item.createdAt,
-        avatar: item.avatar === 'uploaded' ? 'uploaded' : AVATAR_PRESETS.has(item.avatar) ? item.avatar : 'avatar-01',
+        avatar: sanitizeAvatar(item.avatar),
         avatarUpdatedAt: item.avatarUpdatedAt || null,
         hasBotProfile: (store.bots || []).some((bot) => bot.userId === item.id),
         panelActive: Boolean(activeSession), lastSeen,
@@ -3396,7 +3410,7 @@ async function handleApi(req, res, url) {
       return {
         id: item.id, username: item.username, displayName: item.displayName,
         email: item.email, role: item.role, createdAt: item.createdAt,
-        avatar: item.avatar === 'uploaded' ? 'uploaded' : AVATAR_PRESETS.has(item.avatar) ? item.avatar : 'avatar-01',
+        avatar: sanitizeAvatar(item.avatar),
         avatarUpdatedAt: item.avatarUpdatedAt || null,
         isMainAdmin: isMainAdmin(item),
         mustChangePassword: item.mustChangePassword === true,
@@ -3432,7 +3446,7 @@ async function handleApi(req, res, url) {
         isMainAdmin: isMainAdmin(item),
         verified: item.verified !== false,
         createdAt: item.createdAt,
-        avatar: item.avatar === 'uploaded' ? 'uploaded' : AVATAR_PRESETS.has(item.avatar) ? item.avatar : 'avatar-01',
+        avatar: sanitizeAvatar(item.avatar),
         avatarUpdatedAt: item.avatarUpdatedAt || null,
         panelActive: Boolean(activeSession),
         lastSeen: latestPanelSession?.lastSeen || null,
@@ -3475,6 +3489,13 @@ const assets = new Map([
   ...Array.from({ length: 43 }, (_, index) => {
     const id = `avatar-${String(index + 6).padStart(2, '0')}`;
     return [`/avatars/${id}.webp`, [`avatars/${id}.webp`, 'image/webp']];
+  }),
+  // Placeholder avatar kosong (akun baru, ala Facebook).
+  ['/avatars/avatar-none.svg', ['avatars/avatar-none.svg', 'image/svg+xml; charset=utf-8']],
+  // GIF avatar bawaan (24 cowok + 24 cewek, gif-01..gif-48).
+  ...Array.from({ length: 48 }, (_, index) => {
+    const id = `gif-${String(index + 1).padStart(2, '0')}`;
+    return [`/avatars/gif/${id}.gif`, [`avatars/gif/${id}.gif`, 'image/gif']];
   }),
 ]);
 
