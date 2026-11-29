@@ -18,9 +18,12 @@
   <meta name="twitter:image" content="https://readsw.my.id/og-image.png?v=2">
   <title>ReactionSw</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="/style.css?v=scroll-menu-samping-enteng-20261128">
+  <link rel="stylesheet" href="/style.css?v=menu-server-baru-20261129">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
   <script src="/footer.js" defer=""></script>
-  <script src="/app.js?v=scroll-menu-samping-enteng-20261128" defer=""></script>
+  <script src="/app.js?v=menu-server-baru-20261129" defer=""></script>
 </head>
 <body>
   <div id="boot-screen" class="boot-screen" role="status" aria-live="polite" aria-label="Memulihkan sesi">
@@ -96,7 +99,7 @@
             <button class="mobile-info-menu-card" type="button" data-mobile-info-menu="developer"><span>⌘</span><strong>Developer</strong><small>Tentang pembuat panel</small></button>
             <button class="mobile-info-menu-card" type="button" data-mobile-info-menu="server"><span>◫</span><strong>Server</strong><small>Status realtime server</small></button>
             <button class="mobile-info-menu-card" type="button" data-mobile-info-menu="bots"><span>✳</span><strong>List Bot</strong><small>Mode dan statistik bot</small></button>
-            <button class="mobile-info-menu-card mobile-info-menu-card--wide" type="button" data-mobile-info-menu="infoupdate"><span>✦</span><span class="mobile-info-menu-card-text"><strong>Info Update</strong><small>Perubahan dan perbaikan terbaru panel</small></span></button>
+            <button class="mobile-info-menu-card mobile-info-menu-card--wide" type="button" data-mobile-info-menu="infoupdate"><span>✦</span><span class="mobile-info-menu-card-text"><strong>Pembaruan</strong><small>Perubahan dan perbaikan terbaru panel</small></span></button>
           </div>
         </div>
         <nav class="mobile-info-tabs" role="tablist" aria-label="Halaman informasi" hidden="">
@@ -105,7 +108,7 @@
           <button class="mobile-info-tab" type="button" role="tab" aria-selected="false" data-mobile-info-tab="developer">Developer</button>
           <button class="mobile-info-tab" type="button" role="tab" aria-selected="false" data-mobile-info-tab="server">Server</button>
           <button class="mobile-info-tab" type="button" role="tab" aria-selected="false" data-mobile-info-tab="bots">List Bot</button>
-          <button class="mobile-info-tab" type="button" role="tab" aria-selected="false" data-mobile-info-tab="infoupdate">Info Update</button>
+          <button class="mobile-info-tab" type="button" role="tab" aria-selected="false" data-mobile-info-tab="infoupdate">Pembaruan</button>
         </nav>
         <section class="mobile-info-panel" data-mobile-info-panel="developer" role="tabpanel" hidden="">
           <!-- Cadangan tanpa JavaScript: isinya diganti saat halaman dimuat dengan salinan halaman Developer di dalam panel (syncMobileInfoDeveloperPanel). -->
@@ -154,11 +157,11 @@
           </section>
         </section>
         <section class="mobile-info-panel" data-mobile-info-panel="infoupdate" role="tabpanel" hidden="">
-          <span class="eyebrow">INFO UPDATE</span>
-          <h2>Info Update</h2>
+          <span class="eyebrow">PEMBAruAN</span>
+          <h2>Pembaruan</h2>
           <p>Perubahan, fitur baru, dan perbaikan terbaru di panel ini — sama dengan yang tampil di dalam panel setelah login.</p>
           <ul class="mobile-info-update-list" id="mobile-info-update-list"><li class="mobile-info-update-loading">Memuat pembaruan…</li></ul>
-          <nav id="mobile-info-update-pagination" class="info-update-pagination" aria-label="Navigasi halaman Info Update"></nav>
+          <nav id="mobile-info-update-pagination" class="info-update-pagination" aria-label="Navigasi halaman Pembaruan"></nav>
           <small>Login untuk menandai pembaruan sudah dibaca.</small>
         </section>
       </section>
@@ -353,10 +356,10 @@
         <span class="side-nav-divider" aria-hidden="true"></span>
         <span class="side-nav-label" aria-hidden="true">Info</span>
         <a id="developer-nav" class="nav-item" href="#developer"><span class="nav-icon">⌘</span>Developer</a>
-        <a class="nav-item" href="#infoupdate"><span class="nav-icon">✦</span>Info Update</a>
+        <a class="nav-item" href="#infoupdate"><span class="nav-icon">✦</span>Pembaruan</a>
         <a class="nav-item" href="#server"><span class="nav-icon">◫</span>Server</a>
         <a class="nav-item" href="#bots"><span class="nav-icon">✳</span>List Bot</a>
-        <a id="admin-nav" class="nav-item hidden" href="#admin"><span class="nav-icon">⋮</span>Member</a>
+        <a id="admin-nav" class="nav-item hidden" href="#admin"><span class="nav-icon">⋮</span>List Pengguna</a>
         <span class="side-nav-divider" aria-hidden="true"></span>
         <span class="side-nav-label" aria-hidden="true">Admin</span>
       <a id="backup-nav" class="nav-item hidden" href="#backup"><span class="nav-icon">⤓</span>Backup<span class="nav-lock" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Terkunci</span></a>
@@ -869,8 +872,8 @@
         <section id="infoupdate" class="profile-section developer-section" data-page-view="infoupdate" aria-labelledby="infoupdate-title">
           <div class="section-heading compact developer-hero-heading">
             <div>
-              <div class="eyebrow">INFO UPDATE · REACTIONSW</div>
-              <h2 id="infoupdate-title">Info Update</h2>
+              <div class="eyebrow">PEMBAruAN · REACTIONSW</div>
+              <h2 id="infoupdate-title">Pembaruan</h2>
               <p>Catatan pembaruan panel — fitur baru, perbaikan bug, dan perubahan tampilan. Bisa dibuka semua akun, admin maupun member.</p>
               <p class="info-update-clock">Waktu sekarang: <time class="live-clock" data-live-clock datetime="2026-11-14T14:22:00+07:00">Sabtu, 14 November 2026 · 14.22.00 WIB</time></p>
             </div>
@@ -896,7 +899,8 @@
                 </div></div>
               </div>
               <ul class="info-update-list">
-                                                                                                    <li class="info-update-item" data-tag="bug"><div class="info-update-poster"><span class="info-update-poster-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="7" width="8" height="12" rx="4"/><path d="M12 7V4M8.5 4.5 10 7M15.5 4.5 14 7M8 11H3M8 15H3M21 11h-5M21 15h-5M9 19l-2 2M15 19l2 2"/></svg></span></div><div class="info-update-body"><h4>Scroll menu samping kini enteng, tombol Keluar selalu terlihat</h4><p class="info-update-meta">Sabtu, 28 Nov 2026 · 18.15 WIB</p><span class="info-update-tag">Bug</span><div class="info-update-desc"><p>Menu samping (taskbar) di HP susah di-scroll ke bawah sampai tombol Keluar. Penyebabnya: tinggi panel memakai 100vh yang lebih tinggi dari layar saat bilah alamat browser tampil, jadi tombol Keluar jatuh di bawah layar dan tidak bisa diraih; ditambah gesekan di menu diteruskan ke halaman di belakang. Kini panel memakai tinggi layar yang terlihat, gesekan berhenti di dalam panel, dan tombol Keluar menempel di bawah panel jadi selalu terlihat tanpa perlu scroll.</p></div></div></li>
+                                                                                                    <li class="info-update-item" data-tag="tampilan"><div class="info-update-poster"><span class="info-update-poster-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span></div><div class="info-update-body"><h4>Tampilan menu samping dan halaman Server diperbarui</h4><p class="info-update-meta">Minggu, 29 Nov 2026 · 13.25 WIB</p><span class="info-update-tag">Tampilan</span><div class="info-update-desc"><p>Tombol Keluar di menu samping kini selalu menempel di bawah karena daftar menu yang di-scroll sendiri, jadi Keluar tidak ikut naik-turun lagi di PC maupun HP. Label kategori menu seperti WORKSPACE, UTAMA, BOT, INFO, dan ADMIN kini memakai font Chakra Petch yang unik dan tegas. Nama menu Member berubah jadi List Pengguna dan Info Update jadi Pembaruan, termasuk judul halamannya. Di halaman List Pengguna, badge Admin Utama kini beranimasi listrik emas seperti di Obrolan, sedangkan admin biasa memakai animasi denyut ungu yang berbeda. Halaman Server tampil baru dengan teks rata tengah dan ikon server: uptime panel ditulis lengkap seperti 1 hari 21 jam 23 mnt, RAM sistem menampilkan totalnya dalam GB beserta persen bebas dan terpakai, dan grup CPU, Memori, Disk, serta Waktu server kini berupa spoiler supaya halaman lebih rapi. Alamat IP server tetap tidak ditampilkan.</p></div></div></li>
+<li class="info-update-item" data-tag="bug"><div class="info-update-poster"><span class="info-update-poster-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="7" width="8" height="12" rx="4"/><path d="M12 7V4M8.5 4.5 10 7M15.5 4.5 14 7M8 11H3M8 15H3M21 11h-5M21 15h-5M9 19l-2 2M15 19l2 2"/></svg></span></div><div class="info-update-body"><h4>Scroll menu samping kini enteng, tombol Keluar selalu terlihat</h4><p class="info-update-meta">Sabtu, 28 Nov 2026 · 18.15 WIB</p><span class="info-update-tag">Bug</span><div class="info-update-desc"><p>Menu samping (taskbar) di HP susah di-scroll ke bawah sampai tombol Keluar. Penyebabnya: tinggi panel memakai 100vh yang lebih tinggi dari layar saat bilah alamat browser tampil, jadi tombol Keluar jatuh di bawah layar dan tidak bisa diraih; ditambah gesekan di menu diteruskan ke halaman di belakang. Kini panel memakai tinggi layar yang terlihat, gesekan berhenti di dalam panel, dan tombol Keluar menempel di bawah panel jadi selalu terlihat tanpa perlu scroll.</p></div></div></li>
 <li class="info-update-item" data-tag="bug"><div class="info-update-poster"><span class="info-update-poster-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="7" width="8" height="12" rx="4"/><path d="M12 7V4M8.5 4.5 10 7M15.5 4.5 14 7M8 11H3M8 15H3M21 11h-5M21 15h-5M9 19l-2 2M15 19l2 2"/></svg></span></div><div class="info-update-body"><h4>Masuk dan Lupa sandi tidak lagi terpental ke Pilih akun</h4><p class="info-update-meta">Sabtu, 28 Nov 2026 · 15.52 WIB</p><span class="info-update-tag">Bug</span><div class="info-update-desc"><p>Halaman Masuk dan Lupa sandi tiba-tiba berubah sendiri kembali ke Pilih akun beberapa detik setelah dibuka. Penyebabnya: timer pantau salip Rank Bot yang jalan tiap 15 detik tidak pernah berhenti setelah keluar, lalu data peringkat menjawab tidak ada sesi dan halaman auth ditampilkan ulang dari awal. Kini timer itu dimatikan saat keluar, dan pengambilan data peringkat tidak jalan kalau tidak ada akun yang masuk.</p></div></div></li>
 <li class="info-update-item" data-tag="bug"><div class="info-update-poster"><span class="info-update-poster-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="7" width="8" height="12" rx="4"/><path d="M12 7V4M8.5 4.5 10 7M15.5 4.5 14 7M8 11H3M8 15H3M21 11h-5M21 15h-5M9 19l-2 2M15 19l2 2"/></svg></span></div><div class="info-update-body"><h4>Menu Data Akun terkunci kini menampilkan notifikasi untuk member</h4><p class="info-update-meta">Sabtu, 28 Nov 2026 · 15.00 WIB</p><span class="info-update-tag">Bug</span><div class="info-update-desc"><p>Member yang mengetuk menu Data Akun yang terkunci tidak melihat apa-apa - handler klik menu hanya punya cabang Backup dan Kontrol Bot, sedangkan Data Akun jatuh ke cabang biasa yang diam karena halamannya tersembunyi. Kini ada cabang khusus Data Akun: notifikasi Data Akun hanya untuk admin muncul di tengah layar, sama seperti Backup dan Kontrol Bot.</p></div></div></li>
 <li class="info-update-item" data-tag="tampilan"><div class="info-update-poster"><span class="info-update-poster-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span></div><div class="info-update-body"><h4>Kartu Data Akun kini lebih rapi di desktop dan HP</h4><p class="info-update-meta">Sabtu, 28 Nov 2026 · 14.48 WIB</p><span class="info-update-tag">Tampilan</span><div class="info-update-desc"><p>Lencana peran di kepala kartu sempat melayang di tengah kartu karena dua elemen sama-sama memakai margin otomatis - kini nama mengisi ruang kosong sehingga lencana dan panah menempel jadi satu grup di kanan, di desktop maupun HP. Di HP nama panjang terpotong rapi dengan titik-titik dan kartu tidak lagi membungkus ke baris baru, jadi tampilannya sejajar dan tidak meluber.</p></div></div></li>
@@ -1019,7 +1023,7 @@
             <span class="section-counter developer-live-badge"><i aria-hidden="true"></i> LIVE</span>
           </div>
           <div class="workspace-info-panel">
-            <div class="workspace-server-heading"><span><span class="eyebrow">SERVER INDONESIA</span><h3>Status server realtime</h3></span><span class="workspace-server-live"><i></i> LIVE</span></div>
+            <div class="workspace-server-heading"><span class="workspace-server-hero-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h.01M11 16.5h.01"/></svg></span><span><span class="eyebrow">SERVER INDONESIA</span><h3>Status server realtime</h3></span><span class="workspace-server-live"><i></i> LIVE</span></div>
             <div class="workspace-server-grid">
               <div><span class="server-cell-label"><span class="server-cell-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg></span>Status</span><strong id="workspace-server-status-value">Memeriksa…</strong></div>
               <div><span class="server-cell-label"><span class="server-cell-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Uptime panel</span><strong id="workspace-server-uptime-value">—</strong></div>
@@ -1028,30 +1032,30 @@
               <div><span class="server-cell-label"><span class="server-cell-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8.5 4.9v9.8L12 21.5l-8.5-4.8V6.9z"/><circle cx="12" cy="12" r="2.5"/></svg></span>Node.js</span><strong id="workspace-server-node-value">—</strong></div>
               <div><span class="server-cell-label"><span class="server-cell-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-5.5"/><path d="M2 15h2M20 15h2"/></svg></span>CPU / load</span><strong id="workspace-server-cpu-value">—</strong></div>
             </div>
-            <h4 class="workspace-server-subhead">CPU</h4>
+            <details class="workspace-server-spoiler" open><summary class="workspace-server-subhead">CPU</summary>
             <div class="workspace-server-grid">
               <div class="is-wide"><span class="server-cell-label"><span class="server-cell-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg></span>Model CPU</span><strong id="workspace-server-cpu-model-value">—</strong></div>
               <div><span class="server-cell-label"><span class="server-cell-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></span>Core</span><strong id="workspace-server-cpu-cores-value">—</strong></div>
               <div><span class="server-cell-label"><span class="server-cell-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></span>Load 1 / 5 / 15 mnt</span><strong id="workspace-server-cpu-load-value">—</strong></div>
-            </div>
-            <h4 class="workspace-server-subhead">Memori</h4>
+            </div></details>
+            <details class="workspace-server-spoiler" open><summary class="workspace-server-subhead">Memori</summary>
             <div class="workspace-server-grid">
               <div><span class="server-cell-label"><span class="server-cell-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8.5 12.5L12 16l3.5-3.5"/></svg></span>RAM sistem bebas</span><strong id="workspace-server-ram-free-value">—</strong></div>
               <div><span class="server-cell-label"><span class="server-cell-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16V8M8.5 11.5L12 8l3.5 3.5"/></svg></span>RAM sistem terpakai</span><strong id="workspace-server-ram-used-value">—</strong></div>
               <div><span class="server-cell-label"><span class="server-cell-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l10 5-10 5L2 7z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/></svg></span>Heap proses (pakai / total)</span><strong id="workspace-server-heap-value">—</strong></div>
-            </div>
-            <h4 class="workspace-server-subhead">Disk</h4>
+            </div></details>
+            <details class="workspace-server-spoiler"><summary class="workspace-server-subhead">Disk</summary>
             <div class="workspace-server-grid">
               <div><span class="server-cell-label"><span class="server-cell-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12H2"/><path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/><path d="M6 16h.01M10 16h.01"/></svg></span>Total</span><strong id="workspace-server-disk-total-value">—</strong></div>
               <div><span class="server-cell-label"><span class="server-cell-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.2 15.9A10 10 0 1 1 8 2.8"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg></span>Terpakai</span><strong id="workspace-server-disk-used-value">—</strong></div>
               <div><span class="server-cell-label"><span class="server-cell-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg></span>Bebas</span><strong id="workspace-server-disk-free-value">—</strong></div>
-            </div>
-            <h4 class="workspace-server-subhead">Waktu server</h4>
+            </div></details>
+            <details class="workspace-server-spoiler"><summary class="workspace-server-subhead">Waktu server</summary>
             <div class="workspace-server-grid">
               <div class="is-wide"><span class="server-cell-label"><span class="server-cell-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></span>Server mulai</span><strong id="workspace-server-started-value">—</strong></div>
               <div><span class="server-cell-label"><span class="server-cell-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4"/><path d="M12 2v3"/><circle cx="12" cy="14" r="8"/><path d="M12 10v4l2.5 2.5"/></svg></span>Uptime sistem</span><strong id="workspace-server-system-uptime-value">—</strong></div>
               <div><span class="server-cell-label"><span class="server-cell-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M12 3a15 15 0 0 0 0 18"/></svg></span>Jam server</span><strong id="workspace-server-clock-value">—</strong></div>
-            </div>
+            </div></details>
             <p id="workspace-server-status-detail" class="workspace-server-detail">Mengambil data langsung dari server panel.</p>
             <small id="workspace-server-status-updated">Belum diperbarui</small>
           </div>

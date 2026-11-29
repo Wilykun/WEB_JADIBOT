@@ -4136,7 +4136,7 @@ function renderBotWorkerUi(workerStatus, connectionStatus, workerStartedAt = nul
   if (running) logPollTimer = setInterval(() => { void loadPairingLogs(); }, 4000);
 }
 
-const workspacePageTitles = { dashboard: 'Panel', mode: 'Fitur Bot', activity: 'Log Bot', profile: 'Profil akun', pairing: 'Pairing WhatsApp', developer: 'Developer', infoupdate: 'Info Update', server: 'Server', bots: 'List Bot', admin: 'Member', backup: 'Backup & pemulihan', 'data-akun': 'Data Akun', botcontrol: 'Kontrol Bot', rankbot: 'Rank Bot', accountactivity: 'Aktivitas Akun', chat: 'Obrolan' };
+const workspacePageTitles = { dashboard: 'Panel', mode: 'Fitur Bot', activity: 'Log Bot', profile: 'Profil akun', pairing: 'Pairing WhatsApp', developer: 'Developer', infoupdate: 'Pembaruan', server: 'Server', bots: 'List Bot', admin: 'List Pengguna', backup: 'Backup & pemulihan', 'data-akun': 'Data Akun', botcontrol: 'Kontrol Bot', rankbot: 'Rank Bot', accountactivity: 'Aktivitas Akun', chat: 'Obrolan' };
 let activeWorkspacePage = null;
 let privateLogAutoRefreshTimer = null;
 let privateLogScrollOnNextRender = false;
@@ -5924,9 +5924,10 @@ function formatServerUptime(value) {
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  if (days) return `${days}h ${hours}j`;
-  if (hours) return `${hours}j ${minutes}m`;
-  return `${minutes}m ${seconds % 60}dtk`;
+  if (days) return `${days} hari ${hours} jam ${minutes} mnt`;
+  if (hours) return `${hours} jam ${minutes} mnt`;
+  if (minutes) return `${minutes} mnt ${seconds % 60}dtk`;
+  return `${seconds % 60}dtk`;
 }
 
 function formatServerSize(value) {
@@ -5966,14 +5967,15 @@ async function refreshWorkspaceServerStatus() {
     document.querySelector('#workspace-server-status-value').textContent = status.status === 'online' ? 'Online' : 'Gangguan';
     document.querySelector('#workspace-server-uptime-value').textContent = formatServerUptime(status.uptimeSeconds);
     document.querySelector('#workspace-server-process-memory-value').textContent = formatServerBytes(status.processMemoryBytes);
-    document.querySelector('#workspace-server-system-memory-value').textContent = `${formatServerBytes(status.systemTotalMemoryBytes)} · ${status.systemUsedPercent}% terpakai`;
+    document.querySelector('#workspace-server-system-memory-value').textContent = formatServerSize(status.systemTotalMemoryBytes);
     document.querySelector('#workspace-server-node-value').textContent = status.nodeVersion || '—';
     document.querySelector('#workspace-server-cpu-value').textContent = `${status.cpuCount || '—'} core · ${status.loadAverage1m ?? '—'}`;
     document.querySelector('#workspace-server-cpu-model-value').textContent = status.cpuModel || '—';
     document.querySelector('#workspace-server-cpu-cores-value').textContent = status.cpuCount ? `${status.cpuCount} core` : '—';
     document.querySelector('#workspace-server-cpu-load-value').textContent = [status.loadAverage1m, status.loadAverage5m, status.loadAverage15m].map((value) => (typeof value === 'number' ? value.toFixed(2) : '—')).join(' / ');
-    document.querySelector('#workspace-server-ram-free-value').textContent = formatServerBytes(status.systemFreeMemoryBytes);
-    document.querySelector('#workspace-server-ram-used-value').textContent = formatServerBytes((status.systemTotalMemoryBytes || 0) - (status.systemFreeMemoryBytes || 0));
+    const systemFreePercent = status.systemTotalMemoryBytes ? Math.max(0, Number((100 - (status.systemUsedPercent || 0)).toFixed(1))) : 0;
+    document.querySelector('#workspace-server-ram-free-value').textContent = `${formatServerBytes(status.systemFreeMemoryBytes)} · ${systemFreePercent}% bebas`;
+    document.querySelector('#workspace-server-ram-used-value').textContent = `${formatServerBytes((status.systemTotalMemoryBytes || 0) - (status.systemFreeMemoryBytes || 0))} · ${status.systemUsedPercent}% terpakai`;
     document.querySelector('#workspace-server-heap-value').textContent = `${formatServerBytes(status.processHeapUsedBytes)} / ${formatServerBytes(status.processHeapTotalBytes)}`;
     document.querySelector('#workspace-server-disk-total-value').textContent = formatServerSize(status.diskTotalBytes);
     document.querySelector('#workspace-server-disk-used-value').textContent = status.diskTotalBytes ? `${formatServerSize(status.diskTotalBytes - status.diskFreeBytes)} · ${status.diskUsedPercent}%` : '—';

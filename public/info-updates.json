@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-11-28T18:15:00+07:00",
+  "updatedAt": "2026-11-29T13:25:00+07:00",
   "updates": [
+    {
+      "day": "Minggu, 29 Nov 2026",
+      "time": "13.25 WIB",
+      "title": "Tampilan menu samping dan halaman Server diperbarui",
+      "tag": "Tampilan",
+      "description": "Tombol Keluar di menu samping kini selalu menempel di bawah karena daftar menu yang di-scroll sendiri, jadi Keluar tidak ikut naik-turun lagi di PC maupun HP. Label kategori menu seperti WORKSPACE, UTAMA, BOT, INFO, dan ADMIN kini memakai font Chakra Petch yang unik dan tegas. Nama menu Member berubah jadi List Pengguna dan Info Update jadi Pembaruan, termasuk judul halamannya. Di halaman List Pengguna, badge Admin Utama kini beranimasi listrik emas seperti di Obrolan, sedangkan admin biasa memakai animasi denyut ungu yang berbeda. Halaman Server tampil baru dengan teks rata tengah dan ikon server: uptime panel ditulis lengkap seperti 1 hari 21 jam 23 mnt, RAM sistem menampilkan totalnya dalam GB beserta persen bebas dan terpakai, dan grup CPU, Memori, Disk, serta Waktu server kini berupa spoiler supaya halaman lebih rapi. Alamat IP server tetap tidak ditampilkan."
+    },
     {
       "day": "Sabtu, 28 Nov 2026",
       "time": "18.15 WIB",

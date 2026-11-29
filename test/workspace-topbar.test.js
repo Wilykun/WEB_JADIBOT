@@ -38,7 +38,10 @@ test('menu garis tiga muncul di viewport saat diketuk setelah scroll (bukan di a
   assert.doesNotMatch(rule, /position:\s*absolute/, 'menu dropdown tidak boleh absolute — itu yang bikin menu muncul di atas halaman dan tidak kelihatan setelah scroll');
   assert.match(rule, /top:\s*76px/, 'menu dropdown tetap 76px dari atas viewport, tepat di bawah topbar yang nempel');
   assert.match(rule, /max-height:\s*calc\(100vh - 92px\)/, 'menu dropdown tetap dibatasi tingginya supaya muat di layar');
-  assert.match(rule, /overflow:\s*auto/, 'menu dropdown tetap bisa di-scroll sendiri bila isinya lebih tinggi dari layar');
+  assert.doesNotMatch(rule, /overflow:\s*auto/, 'panel menu sendiri tidak boleh scroll — yang scroll hanya daftar menunya supaya Keluar tetap di bawah');
+  const nav = css.match(/\.side-nav\{[^}]*\}/);
+  assert.ok(nav, 'style.css must have a base .side-nav rule');
+  assert.match(nav[0], /overflow-y:\s*auto/, 'daftar menu tetap bisa di-scroll sendiri bila isinya lebih tinggi dari layar');
   const zIndex = Number(rule.match(/z-index:\s*(\d+)/)?.[1]);
   assert.ok(Number.isFinite(zIndex) && zIndex > 25, `menu dropdown z-index (${zIndex}) must stay above the sticky topbar (25)`);
 });

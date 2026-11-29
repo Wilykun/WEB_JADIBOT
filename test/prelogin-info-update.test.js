@@ -13,8 +13,8 @@ const styleCss = await fs.readFile(path.join(ROOT, 'public', 'style.css'), 'utf8
 test('info update sebelum login: kartu menu + tab + panel tersedia', () => {
   assert.match(indexHtml, /data-mobile-info-menu="infoupdate"/);
   assert.match(indexHtml, /mobile-info-menu-card--wide/);
-  assert.match(indexHtml, /<strong>Info Update<\/strong>/);
-  assert.match(indexHtml, /data-mobile-info-tab="infoupdate">Info Update</);
+  assert.match(indexHtml, /<strong>Pembaruan<\/strong>/);
+  assert.match(indexHtml, /data-mobile-info-tab="infoupdate">Pembaruan</);
   assert.match(indexHtml, /data-mobile-info-panel="infoupdate"/);
   assert.match(indexHtml, /id="mobile-info-update-list"/);
   assert.match(indexHtml, /id="mobile-info-update-pagination"/);
