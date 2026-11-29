@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-11-29T15:09:00+07:00",
+  "updatedAt": "2026-11-29T15:14:00+07:00",
   "updates": [
+    {
+      "day": "Minggu, 29 Nov 2026",
+      "time": "15.14 WIB",
+      "title": "Animasi Rank Bot kini hanya di lencana Admin Utama",
+      "tag": "Bug",
+      "description": "Animasi listrik emas di Rank Bot kini hanya di lencana ADMIN UTAMA saja, seperti di Obrolan. Sebelumnya seluruh kartu baris ikut menyala kuning sampai teks tidak terbaca — animasi dan cincin emas di kartu sudah dihapus, lencana Admin Utama tetap beranimasi emas dan admin biasa tetap beranimasi hijau."
+    },
     {
       "day": "Minggu, 29 Nov 2026",
       "time": "15.09 WIB",
