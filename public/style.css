@@ -3611,5 +3611,3 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .server-spoiler-icon{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex:none;border:1px solid rgba(82,226,146,.25);border-radius:8px;background:rgba(82,226,146,.08);color:#77e3a0}
 .server-spoiler-icon svg{display:block;width:15px;height:15px}
 
-.nav-item{font-family:'Chakra Petch','Inter',system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:600}
-.logout-button{font-family:'Chakra Petch','Inter',system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:600}

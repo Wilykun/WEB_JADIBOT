@@ -4349,7 +4349,7 @@ function restoreWorkspacePageBeforePairing() {
     ? requestedPage
     : rememberedNav && !rememberedNav.classList.contains('hidden')
       ? rememberedPage
-      : !requestedPage && !rememberedPage && currentUser ? 'admin' : null;
+      : !requestedPage && !rememberedPage && currentUser ? 'profile' : null;
   if (!initialPage) return;
   setWorkspacePage(initialPage, false, { markLogSeen: false, markChatSeen: false });
 }
@@ -4417,7 +4417,7 @@ function renderLinkGate(pairing) {
       : rememberedNav && !rememberedNav.classList.contains('hidden')
         ? rememberedPage
         : adminVisible
-          ? 'admin'
+          ? 'profile'
           : hasLinkedSession ? 'dashboard' : 'pairing';
     setWorkspacePage(initialPage, false, { markLogSeen: false, markChatSeen: false });
   } else if (hasLinkedSession && activeWorkspacePage === 'pairing') {

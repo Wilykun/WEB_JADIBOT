@@ -30,14 +30,9 @@ test('menu samping: label kategori memakai font unik Chakra Petch', () => {
   assert.ok(labels[0].includes("font-family:'Chakra Petch'"), 'label kategori (WORKSPACE, UTAMA, BOT, INFO, ADMIN) harus memakai Chakra Petch');
 });
 
-test('menu samping: teks nama menu dan tombol Keluar memakai font Chakra Petch yang tegas', () => {
-  const nav = css.match(/\.nav-item\{font-family:'Chakra Petch'[^}]*\}/);
-  assert.ok(nav, 'harus ada aturan font untuk teks nama menu (Server, List Bot, List Pengguna, Pembaruan, dan lainnya)');
-  assert.ok(nav[0].includes("font-family:'Chakra Petch'"), 'nama menu harus memakai Chakra Petch');
-  assert.ok(nav[0].includes('font-weight:600'), 'nama menu harus tebal (600) supaya tampil unik dan tegas');
-  const keluar = css.match(/\.logout-button\{font-family:'Chakra Petch'[^}]*\}/);
-  assert.ok(keluar, 'tombol Keluar harus memakai font yang sama dengan nama menu');
-  assert.ok(keluar[0].includes('font-weight:600'), 'tombol Keluar harus tebal seperti nama menu');
+test('menu samping: teks nama menu dan tombol Keluar kembali memakai font bawaan panel', () => {
+  assert.ok(!css.includes(".nav-item{font-family:'Chakra Petch'"), 'nama menu tidak boleh lagi memakai font Chakra Petch (kembali ke font bawaan)');
+  assert.ok(!css.includes(".logout-button{font-family:'Chakra Petch'"), 'tombol Keluar tidak boleh lagi memakai font Chakra Petch (kembali ke font bawaan)');
 });
 
 test('menu samping: Member jadi List Pengguna, Info Update jadi Pembaruan', () => {

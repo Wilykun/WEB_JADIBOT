@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-11-29T13:40:00+07:00",
+  "updatedAt": "2026-11-29T13:55:00+07:00",
   "updates": [
+    {
+      "day": "Minggu, 29 Nov 2026",
+      "time": "13.55 WIB",
+      "title": "Font menu kembali seperti sebelumnya dan login kini membuka Profil",
+      "tag": "Bug",
+      "description": "Teks nama menu dan tombol Keluar di menu samping kembali memakai font bawaan panel seperti sebelumnya, sedangkan label kategori tetap memakai font Chakra Petch. Setelah masuk ke web, panel kini langsung membuka halaman Profil, bukan lagi List Pengguna. Halaman terakhir yang sedang dibuka tetap dipulihkan saat refresh, dan tautan dengan alamat halaman tetap diikuti seperti biasa."
+    },
     {
       "day": "Minggu, 29 Nov 2026",
       "time": "13.40 WIB",
