@@ -3358,7 +3358,7 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .chat-reply-quote strong{display:block;font-size:12.8px;color:var(--green2)}
 .chat-reply-quote span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft)}
 .chat-bubble-text{margin:0;font-size:14.2px;line-height:1.35;white-space:pre-wrap;color:#e9edef}
-.chat-bubble-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px}
+.chat-bubble-meta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:2px}
 .chat-bubble-time{font-size:11px;color:#8696a0;white-space:nowrap}
 .chat-ticks{font-size:11px;color:#8696a0;margin-left:3px;letter-spacing:-1px}
 .chat-reply-btn{flex:none;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:12px;line-height:1;padding:2px 4px;border-radius:6px}
@@ -3366,6 +3366,16 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .chat-bubble-actions{display:flex;align-items:center;gap:2px}
 .chat-delete-btn{flex:none;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:12px;line-height:1;padding:2px 4px;border-radius:6px}
 .chat-delete-btn:hover{color:#f87171;background:rgba(248,113,113,.12)}
+.chat-edit-btn{flex:none;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:12px;line-height:1;padding:2px 4px;border-radius:6px}
+.chat-edit-btn:hover{color:var(--text);background:rgba(255,255,255,.08)}
+.chat-edited{font-size:10px;color:#8696a0;margin-left:3px}
+.chat-edit-box{margin-top:2px}
+.chat-edit-textarea{display:block;width:100%;box-sizing:border-box;resize:vertical;min-height:64px;border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:8px 10px;background:rgba(0,0,0,.25);color:#e9edef;font:inherit;font-size:14px;line-height:1.45}
+.chat-edit-textarea:focus{outline:2px solid #00a884;outline-offset:1px}
+.chat-edit-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:6px}
+.chat-edit-save{border:0;border-radius:8px;padding:6px 12px;background:#25d366;color:#06281a;font-weight:600;cursor:pointer;font-size:12px;line-height:1}
+.chat-edit-save:disabled{opacity:.6;cursor:wait}
+.chat-edit-cancel{border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:6px 12px;background:transparent;color:#e9edef;cursor:pointer;font-size:12px;line-height:1}
 .chat-typing{display:flex;align-items:center;gap:6px;min-height:18px;padding:2px 14px;font-size:12px;font-style:italic;color:#00a884}
 .chat-typing-avatars{display:inline-flex;flex:none}
 .chat-typing-avatar{width:18px;height:18px;border-radius:50%;object-fit:cover;border:1px solid var(--panel);margin-left:-5px}

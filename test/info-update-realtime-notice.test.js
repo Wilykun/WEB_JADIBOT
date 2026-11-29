@@ -10,15 +10,23 @@ async function read(file) {
   return fs.readFile(path.join(ROOT, file), 'utf8');
 }
 
-test('panel memeriksa Info Update tiap 60 detik dan memberi notifikasi saat ada entri baru', async () => {
+test('panel memeriksa Info Update tiap 15 detik dan memberi notifikasi saat ada entri baru', async () => {
   const js = await read('public/app.js');
   assert.ok(js.includes('function startInfoUpdateNoticePolling()'), 'pemeriksa notifikasi harus ada');
-  assert.ok(js.includes('infoUpdateNoticeTimer = window.setInterval(() => { void checkInfoUpdateNotice(); }, 60000);'), 'pemeriksa harus jalan tiap 60 detik');
+  assert.ok(js.includes('infoUpdateNoticeTimer = window.setInterval(() => { void checkInfoUpdateNotice(); }, 15000);'), 'pemeriksa harus jalan tiap 15 detik supaya modal muncul cepat');
   assert.ok(js.includes('if (infoUpdateNoticeTimer) return;'), 'pemeriksa tidak boleh jalan ganda');
   assert.ok(js.includes('startInfoUpdateNoticePolling();'), 'pemeriksa harus dimulai setelah login');
   assert.ok(js.includes("fetch('/info-updates.json', { cache: 'no-store' })"), 'pemeriksa harus membaca daftar terbaru tanpa cache');
   assert.ok(js.includes('void refreshInfoUpdateBadge(updates);'), 'pemeriksa harus memperbarui badge dari data yang sama tanpa unduh ulang');
   assert.ok(js.includes("fetch('/api/info-updates/seen', { credentials: 'same-origin' })"), 'pemeriksa harus membaca penanda dibaca supaya tahu update mana yang belum dibaca');
+});
+
+test('kembali ke tab atau jendela langsung memeriksa Info Update tanpa menunggu interval', async () => {
+  const js = await read('public/app.js');
+  assert.ok(js.includes('function checkInfoUpdateNoticeOnReturn()'), 'harus ada pemeriksa saat kembali ke tab');
+  assert.ok(js.includes("document.addEventListener('visibilitychange', () => {\n  if (document.visibilityState === 'visible') checkInfoUpdateNoticeOnReturn();\n});"), 'kembali ke tab harus langsung memeriksa');
+  assert.ok(js.includes("window.addEventListener('focus', checkInfoUpdateNoticeOnReturn);"), 'jendela kembali fokus harus langsung memeriksa');
+  assert.ok(js.includes('if (!currentUser) return;\n  void checkInfoUpdateNotice();'), 'pemeriksa saat kembali harus diam kalau belum masuk');
 });
 
 test('satu entri Info Update baru hanya memunculkan modal sekali, dengan semua update yang belum dibaca', async () => {

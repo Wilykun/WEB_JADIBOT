@@ -481,6 +481,9 @@ test('Obrolan: hapus pesan — sendiri boleh, orang lain hanya Admin Utama', () 
   assert.ok(row.includes("deleteButton.className = 'chat-delete-btn'"), 'tombol hapus harus ada di baris pesan');
   assert.ok(row.includes("await showConfirm({ title: 'Hapus pesan ini?'"), 'hapus pesan harus minta konfirmasi dulu');
   assert.ok(row.includes("api('/api/chat/messages/delete', { method: 'POST'"), 'hapus pesan harus POST ke /api/chat/messages/delete');
+  // Body harus JSON.stringify: objek mentah diubah fetch jadi "[object Object]"
+  // sehingga server menolaknya 400 dan pesan tidak terhapus di browser.
+  assert.ok(row.includes('body: JSON.stringify({ id: message.id })'), 'hapus harus mengirim body sebagai JSON, bukan objek mentah');
   assert.ok(row.includes("if (chatReplyTo?.id === message.id) setChatReply(null);"), 'balasan ke pesan yang dihapus harus dibersihkan');
   assert.ok(css.includes('.chat-bubble-actions{display:flex;align-items:center;gap:2px}'), 'tombol Balas dan Hapus harus sebaris di kanan meta');
   assert.ok(css.includes('.chat-delete-btn{'), 'tombol hapus harus punya gaya sendiri');
@@ -489,6 +492,52 @@ test('Obrolan: hapus pesan — sendiri boleh, orang lain hanya Admin Utama', () 
   assert.ok(!css.includes('.chat-bubble-actions{opacity:0'), 'tombol Balas dan Hapus tidak boleh disembunyikan dengan opacity 0');
   assert.ok(!css.includes('is-actions-open'), 'CSS tidak boleh lagi memakai kelas is-actions-open');
   assert.ok(!appJs.includes('is-actions-open'), 'klik bubble tidak boleh lagi menyembunyikan/menampilkan tombol Balas dan Hapus');
+});
+
+test('Obrolan: edit pesan — hanya pemilik, realtime, ada label diedit', () => {
+  const row = appJs.slice(appJs.indexOf('function buildChatMessageRow'));
+  // Tombol Edit hanya di pesan sendiri, sejajar Balas/Hapus.
+  assert.ok(row.includes("editButton.className = 'chat-edit-btn'"), 'tombol edit harus ada di baris pesan');
+  assert.ok(row.includes("textContent = '✏️ Edit'"), 'tombol edit harus berlabel Edit');
+  assert.ok(row.includes("if (isOwn) {\n    const editButton"), 'tombol edit hanya untuk pesan sendiri, bukan untuk Admin Utama');
+  assert.ok(appJs.includes("await api('/api/chat/messages/edit', { method: 'POST'"), 'simpan edit harus POST ke /api/chat/messages/edit');
+  // Body harus JSON.stringify: objek mentah diubah fetch jadi "[object Object]"
+  // sehingga server menolaknya 400 — pola yang sama sempat merusak tombol Hapus.
+  assert.ok(appJs.includes('body: JSON.stringify({ id: message.id, text: next })'), 'edit harus mengirim body sebagai JSON, bukan objek mentah');
+  assert.ok(row.includes("textarea.className = 'chat-edit-textarea'"), 'edit harus membuka textarea di dalam bubble');
+  assert.ok(row.includes("saveButton.textContent = 'Simpan'"), 'editor harus punya tombol Simpan');
+  assert.ok(row.includes("cancelButton.textContent = 'Batal'"), 'editor harus punya tombol Batal');
+  assert.ok(row.includes("event.key === 'Enter' && !event.shiftKey"), 'Enter harus menyimpan edit');
+  assert.ok(row.includes("event.key === 'Escape'"), 'Esc harus membatalkan edit');
+  assert.ok(row.includes("edited.className = 'chat-edited'"), 'pesan yang diedit harus punya label');
+  assert.ok(row.includes("textContent = '(diedit)'"), 'label edit harus bertuliskan (diedit)');
+  assert.ok(row.includes('if (message.edited)'), 'label hanya muncul di pesan yang pernah diedit');
+  // CSS tombol edit + editor + label.
+  assert.ok(css.includes('.chat-edit-btn{'), 'tombol edit harus punya gaya sendiri');
+  assert.ok(css.includes('.chat-edit-textarea{'), 'textarea edit harus punya gaya sendiri');
+  assert.ok(css.includes('.chat-edited{'), 'label diedit harus punya gaya sendiri');
+  // Tanda daftar harus berubah saat pesan diedit supaya poll merender ulang
+  // realtime di semua layar tanpa menunggu pesan baru.
+  const signature = extractFunction(appJs, 'chatMessagesSignature');
+  assert.ok(signature.includes('message.text'), 'tanda daftar harus menghitung isi teks tiap pesan');
+  assert.ok(signature.includes('message.editedAt'), 'tanda daftar harus menghitung penanda edit tiap pesan');
+  const { chatMessagesSignature } = new Function(`var currentUser = null;\n${signature}; return { chatMessagesSignature };`)();
+  const before = [{ id: '1', userId: 'u1', avatar: 'avatar-01', displayName: 'A', text: 'Halo', createdAt: '2026-11-20T10:00:00.000Z' }];
+  const after = [{ id: '1', userId: 'u1', avatar: 'avatar-01', displayName: 'A', text: 'Halo semua', edited: true, editedAt: '2026-11-20T10:05:00.000Z', createdAt: '2026-11-20T10:00:00.000Z' }];
+  assert.notEqual(chatMessagesSignature(before), chatMessagesSignature(after), 'edit pesan harus mengubah tanda supaya daftar dirender ulang realtime');
+  assert.equal(chatMessagesSignature(before), chatMessagesSignature(before), 'tanda harus stabil bila tidak ada perubahan');
+  assert.equal(chatMessagesSignature([]), ':0:none', 'daftar kosong harus tetap punya tanda sendiri');
+  // Server: hanya pemilik yang boleh edit (Admin Utama pun tidak).
+  const edit = sliceBetween(serverJs, "if (route === 'POST /api/chat/messages/edit') {", "if (route === 'POST /api/chat/typing') {");
+  assert.ok(edit.includes("if (target.userId !== user.id) return sendError(res, 403,"), 'edit pesan orang lain harus ditolak 403');
+  assert.ok(edit.includes("if (!text) return sendError(res, 400, 'Tulis pesan dulu.');"), 'edit kosong harus ditolak');
+  assert.ok(edit.includes("if (text.length > 1000) return sendError(res, 400, 'Pesan maksimal 1000 karakter.');"), 'edit di atas 1000 karakter harus ditolak');
+  assert.ok(edit.includes('target.edited = true;'), 'edit harus menandai pesan sudah diedit');
+  assert.ok(edit.includes('target.editedAt = new Date().toISOString();'), 'edit harus menyimpan waktu edit');
+  assert.ok(edit.includes('await saveChatMessages();'), 'edit harus tersimpan ke Obrolan.json');
+  // Saat sedang mengedit, poll tidak boleh merender ulang daftar.
+  const load = sliceBetween(appJs, 'async function loadChatMessages() {', '\nfunction buildChatMessageRow(');
+  assert.ok(load.includes('if (!chatEditingId) {'), 'poll harus menahan render ulang saat sedang mengedit');
 });
 
 test('Info Update: kategori Bug dan Fitur Error terdaftar dengan warna sendiri', () => {
@@ -690,6 +739,42 @@ test('server Obrolan: kirim + baca + balas + mengetik + batas, hanya untuk yang 
     assert.equal(afterDelete.payload.messages.length, 2, 'dua pesan yang dihapus harus hilang dari daftar');
     assert.equal(afterDelete.payload.messages[0].text, 'Halo juga!', 'balasan yang mengutip pesan terhapus harus tetap ada');
 
+    // Edit pesan: hanya pemilik yang boleh — Admin Utama pun tidak boleh
+    // mengedit pesan orang lain (beda dengan hapus); edit tampil realtime
+    // di layar akun lain lewat GET berikutnya.
+    const toEdit = await jsonRequest(base, '/api/chat/messages', { method: 'POST', body: { text: 'Pesan untuk diedit' }, cookie: memberCookie });
+    assert.equal(toEdit.status, 200, 'member harus bisa mengirim pesan untuk diedit');
+    const editNoAuth = await jsonRequest(base, '/api/chat/messages/edit', { method: 'POST', body: { id: toEdit.payload.message.id, text: 'x' } });
+    assert.equal(editNoAuth.status, 401, 'edit pesan tanpa login harus 401');
+    const editMissing = await jsonRequest(base, '/api/chat/messages/edit', { method: 'POST', body: { id: 'tidak-ada', text: 'x' }, cookie: memberCookie });
+    assert.equal(editMissing.status, 404, 'edit pesan yang tidak ada harus 404');
+    const editOtherByMember = await jsonRequest(base, '/api/chat/messages/edit', { method: 'POST', body: { id: afterWait.payload.message.id, text: 'diubah member' }, cookie: memberCookie });
+    assert.equal(editOtherByMember.status, 403, 'member tidak boleh mengedit pesan admin');
+    const editOtherByAdmin = await jsonRequest(base, '/api/chat/messages/edit', { method: 'POST', body: { id: toEdit.payload.message.id, text: 'diubah admin' }, cookie: adminCookie });
+    assert.equal(editOtherByAdmin.status, 403, 'Admin Utama tidak boleh mengedit pesan member');
+    const editEmpty = await jsonRequest(base, '/api/chat/messages/edit', { method: 'POST', body: { id: toEdit.payload.message.id, text: '   ' }, cookie: memberCookie });
+    assert.equal(editEmpty.status, 400, 'edit kosong harus ditolak');
+    const editLong = await jsonRequest(base, '/api/chat/messages/edit', { method: 'POST', body: { id: toEdit.payload.message.id, text: 'x'.repeat(1001) }, cookie: memberCookie });
+    assert.equal(editLong.status, 400, 'edit di atas 1000 karakter harus ditolak');
+    // Kutipan balasan menyimpan snapshot teks: balasan dibuat dulu (kutipan
+    // 'Pesan untuk diedit'), lalu pesan asli diedit — kutipan lama tidak ikut
+    // berubah, pesan aslinya berubah.
+    await wait(1100);
+    const replyBeforeEdit = await jsonRequest(base, '/api/chat/messages', { method: 'POST', body: { text: 'Balasan ke pesan edit', replyToId: toEdit.payload.message.id }, cookie: adminCookie });
+    assert.equal(replyBeforeEdit.status, 200, 'admin harus bisa membalas pesan yang akan diedit');
+    assert.equal(replyBeforeEdit.payload.message.replyTo.text, 'Pesan untuk diedit', 'kutipan harus menyimpan teks saat balasan dibuat');
+    const edited = await jsonRequest(base, '/api/chat/messages/edit', { method: 'POST', body: { id: toEdit.payload.message.id, text: 'Pesan sudah diedit' }, cookie: memberCookie });
+    assert.equal(edited.status, 200, 'pemilik harus bisa mengedit pesannya sendiri');
+    assert.equal(edited.payload.message.text, 'Pesan sudah diedit', 'teks baru harus tersimpan');
+    assert.equal(edited.payload.message.edited, true, 'pesan harus ditandai sudah diedit');
+    assert.ok(edited.payload.message.editedAt, 'edit harus menyimpan waktu edit');
+    const seenEdited = await jsonRequest(base, '/api/chat/messages', { method: 'GET', cookie: adminCookie });
+    const editedSeen = seenEdited.payload.messages.find((item) => item.id === toEdit.payload.message.id);
+    assert.equal(editedSeen.text, 'Pesan sudah diedit', 'akun lain harus langsung melihat teks yang diedit');
+    assert.equal(editedSeen.edited, true, 'akun lain harus melihat penanda diedit');
+    const replyAfterEdit = seenEdited.payload.messages.find((item) => item.id === replyBeforeEdit.payload.message.id);
+    assert.equal(replyAfterEdit.replyTo.text, 'Pesan untuk diedit', 'kutipan balasan lama tidak ikut berubah saat pesan asli diedit');
+
     // Hapus pesan tidak boleh merusak typing: setelah hapus, mengetik tetap muncul.
     const typingAfterDelete = await jsonRequest(base, '/api/chat/typing', { method: 'POST', body: { typing: true }, cookie: memberCookie });
     assert.equal(typingAfterDelete.status, 200);
@@ -697,11 +782,15 @@ test('server Obrolan: kirim + baca + balas + mengetik + batas, hanya untuk yang 
     assert.equal(typingSeenAfterDelete.payload.typing.length, 1, 'typing harus tetap muncul setelah hapus pesan');
 
     const all = await jsonRequest(base, '/api/chat/messages', { method: 'GET', cookie: memberCookie });
-    assert.equal(all.payload.messages.length, 2, 'semua pesan harus tersimpan berurutan');
+    assert.equal(all.payload.messages.length, 4, 'semua pesan harus tersimpan berurutan');
     assert.equal(all.payload.messages[1].text, 'sudah boleh lagi');
+    assert.equal(all.payload.messages[2].text, 'Pesan sudah diedit');
+    assert.equal(all.payload.messages[3].text, 'Balasan ke pesan edit');
     const chatFileFinal = JSON.parse(await readFile(path.join(dataDir, 'Obrolan.json'), 'utf8'));
-    assert.equal(chatFileFinal.messages.length, 2, 'Obrolan.json di disk harus berisi semua pesan');
+    assert.equal(chatFileFinal.messages.length, 4, 'Obrolan.json di disk harus berisi semua pesan');
     assert.equal(chatFileFinal.messages[1].text, 'sudah boleh lagi');
+    assert.equal(chatFileFinal.messages[2].text, 'Pesan sudah diedit');
+    assert.equal(chatFileFinal.messages[2].edited, true, 'Obrolan.json harus menyimpan penanda diedit');
   } finally {
     if (child && child.exitCode === null) child.kill('SIGTERM');
     await rm(temp, { recursive: true, force: true });

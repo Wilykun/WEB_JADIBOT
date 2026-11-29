@@ -1,6 +1,27 @@
 {
-  "updatedAt": "2026-11-29T15:55:00+07:00",
+  "updatedAt": "2026-11-29T16:58:00+07:00",
   "updates": [
+    {
+      "day": "Minggu, 29 Nov 2026",
+      "time": "16.58 WIB",
+      "title": "Tombol Hapus pesan Obrolan kini berfungsi",
+      "tag": "Bug",
+      "description": "Tombol Hapus di Obrolan kini benar-benar menghapus pesan. Sebelumnya datanya terkirim sebagai \"[object Object]\" karena body tidak dijadikan JSON, sehingga server menolaknya dan pesan tidak terhapus. Ditemukan saat membuat fitur edit pesan yang memakai pola yang sama — keduanya kini mengirim JSON."
+    },
+    {
+      "day": "Minggu, 29 Nov 2026",
+      "time": "16.57 WIB",
+      "title": "Pesan Obrolan kini bisa diedit pemiliknya",
+      "tag": "Fitur baru",
+      "description": "Pesan sendiri di Obrolan kini bisa diedit: ketuk Edit di pesanmu, ubah teksnya, lalu Simpan — pesan yang sudah diedit tampil dengan label (diedit) dan langsung berubah di layar semua akun tanpa menunggu pesan baru. Hanya pemilik pesan yang bisa mengeditnya. Catatan: kutipan balasan menyimpan teks saat balasan dibuat, jadi mengedit pesan asli tidak mengubah kutipan balasan yang sudah ada."
+    },
+    {
+      "day": "Minggu, 29 Nov 2026",
+      "time": "16.03 WIB",
+      "title": "Modal Pembaruan baru kini muncul cepat dan realtime",
+      "tag": "Bug",
+      "description": "Pemeriksa Pembaruan baru kini jalan tiap 15 detik (sebelumnya 60 detik) dan langsung memeriksa begitu tab kembali dibuka atau jendela kembali fokus — jadi modal muncul cepat saat ada update baru, bukan telat sampai bermenit-menit."
+    },
     {
       "day": "Minggu, 29 Nov 2026",
       "time": "15.55 WIB",

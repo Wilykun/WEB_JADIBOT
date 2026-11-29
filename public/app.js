@@ -4169,6 +4169,9 @@ let chatRestoredSession = false;
 let chatReplyTo = null;
 let chatLastTypingSentAt = 0;
 let chatLastRenderedSignature = '';
+// Id pesan yang sedang diedit (null bila tidak ada): selama mengedit, poll
+// tidak merender ulang daftar supaya textarea tidak hilang saat diketik.
+let chatEditingId = null;
 // True bila Enter terakhir ditekan bersama Shift (baris baru sengaja, bukan kirim).
 let chatEnterWasShifted = false;
 
@@ -5254,7 +5257,10 @@ function chatMessagesSignature(messages) {
   // Identitas pengirim ikut dihitung: ganti avatar/nama harus merender ulang
   // daftarnya — kalau tidak, pesan lama tetap memakai avatar lama di layar
   // walau server sudah mengembalikan foto baru.
-  const identities = messages.map((message) => `${message.userId || ''}:${message.avatar || ''}:${message.displayName || ''}`).join(',');
+  // Isi pesan dan penanda edit ikut dihitung: edit pesan harus merender ulang
+  // daftar di semua layar (pengirim dan penerima) tanpa menunggu pesan baru —
+  // kalau tidak, teks baru tidak tampil sampai ada yang mengirim lagi.
+  const identities = messages.map((message) => `${message.userId || ''}:${message.avatar || ''}:${message.displayName || ''}:${message.text || ''}:${message.editedAt || ''}`).join(',');
   // Penonton ikut dihitung: pesan sendiri tampil di kanan, pesan orang lain
   // di kiri — ganti akun tanpa ini membuat baris lama tetap memakai
   // kiri/kanan akun sebelumnya sampai ada pesan baru.
@@ -5293,8 +5299,15 @@ async function loadChatMessages() {
       // Daftar hanya dirender ulang bila pesannya berubah: poll tiap 5 detik
       // yang membangun ulang seluruh daftar mematikan scroll yang sedang jalan.
       if (signature !== chatLastRenderedSignature) {
-        renderChatMessages();
-        chatLastRenderedSignature = signature;
+        // Saat sedang mengedit, daftar tidak dirender ulang: poll yang
+        // membangun ulang daftar akan menghapus textarea yang sedang diketik.
+        // Datanya tetap diperbarui (chatMessages); render menyusul setelah
+        // Simpan/Batal, dan tanda terakhir sengaja tidak diperbarui supaya
+        // poll berikutnya langsung merender ulang.
+        if (!chatEditingId) {
+          renderChatMessages();
+          chatLastRenderedSignature = signature;
+        }
       }
       renderChatTyping(Array.isArray(result.typing) ? result.typing : []);
       // Pesan yang tampil di layar dianggap dibaca — kecuali sesi yang
@@ -5319,6 +5332,45 @@ async function loadChatMessages() {
     // Poll gagal (misalnya sesi habis): badge dan pesan lama tetap tampil.
   } finally {
     chatLoading = false;
+  }
+}
+// Edit pesan sendiri: klik Edit membuka textarea di dalam bubble (bukan
+// kolom ketik bawah) supaya konteks pesannya tetap terlihat; Enter menyimpan,
+// Esc batal. Hanya pemilik pesan yang bisa mengedit — tombolnya tidak tampil
+// di pesan orang lain, dan server menolak edit dari siapa pun selain pemilik
+// (termasuk Admin Utama).
+function startChatEdit(message) {
+  if (!message || message.userId !== currentUser?.id) return;
+  chatEditingId = message.id;
+  renderChatMessages();
+  const row = document.querySelector(`.chat-row[data-message-id="${message.id}"]`);
+  const textarea = row?.querySelector('.chat-edit-textarea');
+  if (textarea) {
+    textarea.focus();
+    textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+  }
+}
+function cancelChatEdit() {
+  if (!chatEditingId) return;
+  chatEditingId = null;
+  renderChatMessages();
+}
+async function saveChatEdit(message, textarea, saveButton) {
+  const next = String(textarea?.value || '').trim();
+  if (!next) { showToast('Tulis pesan dulu.'); return; }
+  if (next.length > 1000) { showToast('Pesan maksimal 1000 karakter.'); return; }
+  if (next === message.text) { cancelChatEdit(); return; }
+  if (saveButton) saveButton.disabled = true;
+  try {
+    await api('/api/chat/messages/edit', { method: 'POST', body: JSON.stringify({ id: message.id, text: next }) });
+    chatEditingId = null;
+    // Paksa render ulang walau tandanya kebetulan sama: editor harus hilang
+    // dan teks baru langsung tampil tanpa menunggu poll berikutnya.
+    chatLastRenderedSignature = '';
+    await loadChatMessages();
+  } catch (error) {
+    if (saveButton) saveButton.disabled = false;
+    showToast(error.message || 'Pesan belum diubah.');
   }
 }
 function buildChatMessageRow(message, isFirstInGroup = true) {
@@ -5365,14 +5417,48 @@ function buildChatMessageRow(message, isFirstInGroup = true) {
     });
     bubble.append(quote);
   }
-  const text = document.createElement('p');
-  text.className = 'chat-bubble-text';
-  text.textContent = message.text;
-  bubble.append(text);
+  const isEditing = chatEditingId === message.id;
+  if (isEditing) {
+    const editor = document.createElement('div');
+    editor.className = 'chat-edit-box';
+    const textarea = document.createElement('textarea');
+    textarea.className = 'chat-edit-textarea';
+    textarea.value = message.text;
+    textarea.maxLength = 1000;
+    textarea.rows = 3;
+    textarea.setAttribute('aria-label', 'Edit pesan');
+    const editActions = document.createElement('div');
+    editActions.className = 'chat-edit-actions';
+    const saveButton = document.createElement('button');
+    saveButton.className = 'chat-edit-save';
+    saveButton.type = 'button';
+    saveButton.textContent = 'Simpan';
+    saveButton.addEventListener('click', () => { void saveChatEdit(message, textarea, saveButton); });
+    const cancelButton = document.createElement('button');
+    cancelButton.className = 'chat-edit-cancel';
+    cancelButton.type = 'button';
+    cancelButton.textContent = 'Batal';
+    cancelButton.addEventListener('click', cancelChatEdit);
+    editActions.append(saveButton, cancelButton);
+    textarea.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void saveChatEdit(message, textarea, saveButton); }
+      else if (event.key === 'Escape') { event.preventDefault(); cancelChatEdit(); }
+    });
+    editor.append(textarea, editActions);
+    bubble.append(editor);
+  } else {
+    const text = document.createElement('p');
+    text.className = 'chat-bubble-text';
+    text.textContent = message.text;
+    bubble.append(text);
+  }
   const meta = document.createElement('div');
   meta.className = 'chat-bubble-meta';
   const actions = document.createElement('div');
   actions.className = 'chat-bubble-actions';
+  // Saat sedang mengedit, tombol aksi baris ini disembunyikan: editor sudah
+  // punya Simpan/Batal sendiri, dan Balas/Hapus di tengah edit membingungkan.
+  if (!isEditing) {
   const replyButton = document.createElement('button');
   replyButton.className = 'chat-reply-btn';
   replyButton.type = 'button';
@@ -5380,6 +5466,17 @@ function buildChatMessageRow(message, isFirstInGroup = true) {
   replyButton.setAttribute('aria-label', `Balas pesan ${message.displayName || message.username}`);
   replyButton.addEventListener('click', () => setChatReply(message));
   actions.append(replyButton);
+  // Edit hanya untuk pesan sendiri — Admin Utama tidak bisa mengedit pesan
+  // orang lain (beda dengan hapus), jadi tombolnya tidak tampil di sana.
+  if (isOwn) {
+    const editButton = document.createElement('button');
+    editButton.className = 'chat-edit-btn';
+    editButton.type = 'button';
+    editButton.textContent = '✏️ Edit';
+    editButton.setAttribute('aria-label', `Edit pesan ${message.displayName || message.username}`);
+    editButton.addEventListener('click', () => startChatEdit(message));
+    actions.append(editButton);
+  }
   // Pesan sendiri bisa dihapus siapa pun; pesan orang lain hanya Admin Utama.
   if (isOwn || currentUser?.isMainAdmin) {
     const deleteButton = document.createElement('button');
@@ -5391,7 +5488,7 @@ function buildChatMessageRow(message, isFirstInGroup = true) {
       const approved = await showConfirm({ title: 'Hapus pesan ini?', message: 'Pesan akan hilang untuk semua akun dan tidak bisa dikembalikan.', confirmLabel: 'Hapus', danger: true });
       if (!approved) return;
       try {
-        await api('/api/chat/messages/delete', { method: 'POST', body: { id: message.id } });
+        await api('/api/chat/messages/delete', { method: 'POST', body: JSON.stringify({ id: message.id }) });
         if (chatReplyTo?.id === message.id) setChatReply(null);
         await loadChatMessages();
       } catch (error) {
@@ -5400,9 +5497,16 @@ function buildChatMessageRow(message, isFirstInGroup = true) {
     });
     actions.append(deleteButton);
   }
+  }
   const time = document.createElement('span');
   time.className = 'chat-bubble-time';
   time.textContent = formatChatTime(message.createdAt);
+  if (message.edited) {
+    const edited = document.createElement('span');
+    edited.className = 'chat-edited';
+    edited.textContent = '(diedit)';
+    time.append(edited);
+  }
   if (isOwn) {
     const ticks = document.createElement('span');
     ticks.className = 'chat-ticks';
@@ -7816,11 +7920,11 @@ async function refreshInfoUpdateBadge(prefetchedUpdates) {
   } catch { /* Badge gagal dimuat: biarkan menu tanpa angka. */ }
 }
 
-// Notifikasi realtime Info Update: tiap 60 detik panel memeriksa entri
-// terbaru; kalau ada entri baru sejak terakhir diperiksa, muncul toast
-// dan badge menu diperbarui — tanpa menunggu pengguna pindah halaman atau
-// memuat ulang. Satu entri hanya diberitahukan sekali; entri yang sudah
-// ada saat panel dibuka tidak memicu toast.
+// Notifikasi realtime Info Update: tiap 15 detik panel memeriksa entri
+// terbaru; kalau ada entri baru sejak terakhir diperiksa, muncul modal
+// Pembaruan baru dan badge menu diperbarui — tanpa menunggu pengguna pindah
+// halaman atau memuat ulang. Satu entri hanya diberitahukan sekali; entri
+// yang sudah ada saat panel dibuka tidak memicu modal.
 let lastNotifiedInfoUpdateMarker = null;
 let infoUpdateNoticeTimer = null;
 function infoUpdateMarker(update) {
@@ -7928,8 +8032,23 @@ async function checkInfoUpdateNotice() {
 function startInfoUpdateNoticePolling() {
   if (infoUpdateNoticeTimer) return;
   void checkInfoUpdateNotice();
-  infoUpdateNoticeTimer = window.setInterval(() => { void checkInfoUpdateNotice(); }, 60000);
+  infoUpdateNoticeTimer = window.setInterval(() => { void checkInfoUpdateNotice(); }, 15000);
 }
+
+// Interval 60 detik terlalu lambat untuk "realtime": entri baru bisa telat
+// sampai 1 menit di tab yang sedang dibuka, dan jauh lebih lama di tab yang
+// sedang ditinggal — browser menunda timer tab latar. Karena itu pemeriksa
+// jalan tiap 15 detik, dan langsung diperiksa lagi begitu tab kembali dibuka
+// atau jendela kembali fokus — tanpa menunggu giliran interval berikutnya.
+function checkInfoUpdateNoticeOnReturn() {
+  if (!currentUser) return;
+  void checkInfoUpdateNotice();
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') checkInfoUpdateNoticeOnReturn();
+});
+window.addEventListener('focus', checkInfoUpdateNoticeOnReturn);
 
 async function markInfoUpdatesSeen(updates) {
   const newest = Array.isArray(updates) ? updates[0] : null;

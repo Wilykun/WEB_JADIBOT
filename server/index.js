@@ -2893,6 +2893,25 @@ async function handleApi(req, res, url) {
     await saveChatMessages();
     return sendJson(res, 200, { ok: true });
   }
+  if (route === 'POST /api/chat/messages/edit') {
+    if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
+    const body = await readJson(req);
+    const id = String(body.id || '');
+    const index = chatStore.messages.findIndex((item) => item.id === id);
+    if (index === -1) return sendError(res, 404, 'Pesan tidak ditemukan.');
+    const target = chatStore.messages[index];
+    // Edit hanya untuk pemilik pesan: Admin Utama pun tidak boleh mengedit
+    // pesan orang lain (beda dengan hapus) — "edit pesan masing-masing".
+    if (target.userId !== user.id) return sendError(res, 403, 'Hanya pemilik pesan yang bisa mengedit pesan ini.');
+    const text = String(body.text || '').trim();
+    if (!text) return sendError(res, 400, 'Tulis pesan dulu.');
+    if (text.length > 1000) return sendError(res, 400, 'Pesan maksimal 1000 karakter.');
+    target.text = text;
+    target.edited = true;
+    target.editedAt = new Date().toISOString();
+    await saveChatMessages();
+    return sendJson(res, 200, { message: target });
+  }
   if (route === 'POST /api/chat/typing') {
     if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
     const body = await readJson(req);
