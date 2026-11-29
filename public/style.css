@@ -3602,7 +3602,14 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .workspace-server-grid strong{font-family:'Chakra Petch','Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
 .workspace-server-subhead{font-family:'Chakra Petch','Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
 .workspace-server-spoiler{margin:0}
-.workspace-server-spoiler summary.workspace-server-subhead{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}
+.workspace-server-spoiler summary.workspace-server-subhead{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;padding:11px 14px;margin:18px 0 0;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02);font-size:11px;transition:border-color .2s,background .2s}
+.workspace-server-spoiler summary.workspace-server-subhead:hover{border-color:rgba(82,226,146,.35);background:rgba(82,226,146,.05)}
+.workspace-server-spoiler[open] summary.workspace-server-subhead{border-color:rgba(82,226,146,.35);background:rgba(82,226,146,.06)}
 .workspace-server-spoiler summary.workspace-server-subhead::-webkit-details-marker{display:none}
-.workspace-server-spoiler summary.workspace-server-subhead::after{content:"";flex:none;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-left:auto;transition:transform .2s}
+.workspace-server-spoiler summary.workspace-server-subhead::after{content:"";flex:none;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-left:auto;transition:transform .2s}
 .workspace-server-spoiler[open] summary.workspace-server-subhead::after{transform:rotate(-135deg)}
+.server-spoiler-icon{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex:none;border:1px solid rgba(82,226,146,.25);border-radius:8px;background:rgba(82,226,146,.08);color:#77e3a0}
+.server-spoiler-icon svg{display:block;width:15px;height:15px}
+
+.nav-item{font-family:'Chakra Petch','Inter',system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:600}
+.logout-button{font-family:'Chakra Petch','Inter',system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:600}

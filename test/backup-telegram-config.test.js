@@ -283,8 +283,8 @@ test('gaya tutorial Telegram dan anti-potong status ada dan muat di HP', () => {
 });
 
 test('versi aset baru terpasang supaya form ini benar-benar sampai ke HP', () => {
-  assert.ok(html.includes('/app.js?v=menu-server-baru-20261129'), 'app.js harus memakai ?v=menu-server-baru-20261129');
-  assert.ok(html.includes('/style.css?v=menu-server-baru-20261129'), 'style.css harus memakai ?v=menu-server-baru-20261129');
+  assert.ok(html.includes('/app.js?v=font-menu-spoiler-server-20261129'), 'app.js harus memakai ?v=font-menu-spoiler-server-20261129');
+  assert.ok(html.includes('/style.css?v=font-menu-spoiler-server-20261129'), 'style.css harus memakai ?v=font-menu-spoiler-server-20261129');
 });
 
 test('server: endpoint PUT telegram-config terdaftar dengan batas rate dan auth admin', () => {

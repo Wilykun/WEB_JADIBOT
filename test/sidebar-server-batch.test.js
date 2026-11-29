@@ -30,6 +30,16 @@ test('menu samping: label kategori memakai font unik Chakra Petch', () => {
   assert.ok(labels[0].includes("font-family:'Chakra Petch'"), 'label kategori (WORKSPACE, UTAMA, BOT, INFO, ADMIN) harus memakai Chakra Petch');
 });
 
+test('menu samping: teks nama menu dan tombol Keluar memakai font Chakra Petch yang tegas', () => {
+  const nav = css.match(/\.nav-item\{font-family:'Chakra Petch'[^}]*\}/);
+  assert.ok(nav, 'harus ada aturan font untuk teks nama menu (Server, List Bot, List Pengguna, Pembaruan, dan lainnya)');
+  assert.ok(nav[0].includes("font-family:'Chakra Petch'"), 'nama menu harus memakai Chakra Petch');
+  assert.ok(nav[0].includes('font-weight:600'), 'nama menu harus tebal (600) supaya tampil unik dan tegas');
+  const keluar = css.match(/\.logout-button\{font-family:'Chakra Petch'[^}]*\}/);
+  assert.ok(keluar, 'tombol Keluar harus memakai font yang sama dengan nama menu');
+  assert.ok(keluar[0].includes('font-weight:600'), 'tombol Keluar harus tebal seperti nama menu');
+});
+
 test('menu samping: Member jadi List Pengguna, Info Update jadi Pembaruan', () => {
   assert.ok(html.includes('id="admin-nav" class="nav-item hidden" href="#admin"><span class="nav-icon">⋮</span>List Pengguna</a>'), 'menu Member harus berganti jadi List Pengguna');
   assert.ok(html.includes('href="#infoupdate"><span class="nav-icon">✦</span>Pembaruan</a>'), 'menu Info Update harus berganti jadi Pembaruan');
@@ -72,13 +82,21 @@ test('halaman Server: RAM total GB dan persen bebas tampil, tanpa IP', () => {
   assert.ok(!js.includes('workspace-server-ip'), 'halaman Server tidak boleh menampilkan IP');
 });
 
-test('halaman Server: grup detail jadi spoiler, CPU dan Memori terbuka', () => {
+test('halaman Server: grup detail jadi spoiler tombol berikon, CPU dan Memori terbuka', () => {
   assert.equal((html.match(/<details class="workspace-server-spoiler"/g) || []).length, 4, 'harus ada 4 spoiler grup detail Server');
-  assert.ok(html.includes('<details class="workspace-server-spoiler" open><summary class="workspace-server-subhead">CPU</summary>'), 'spoiler CPU terbuka secara default');
-  assert.ok(html.includes('<details class="workspace-server-spoiler" open><summary class="workspace-server-subhead">Memori</summary>'), 'spoiler Memori terbuka secara default');
-  assert.ok(html.includes('<details class="workspace-server-spoiler"><summary class="workspace-server-subhead">Disk</summary>'), 'spoiler Disk tertutup secara default');
-  assert.ok(html.includes('<details class="workspace-server-spoiler"><summary class="workspace-server-subhead">Waktu server</summary>'), 'spoiler Waktu server tertutup secara default');
+  assert.equal((html.match(/<span class="server-spoiler-icon" aria-hidden="true"><svg/g) || []).length, 4, 'setiap spoiler harus punya ikon sesuai grupnya');
+  assert.ok(html.includes('<details class="workspace-server-spoiler" open><summary class="workspace-server-subhead"><span class="server-spoiler-icon"'), 'spoiler CPU terbuka secara default');
+  assert.ok(html.includes('</span>CPU</summary>'), 'spoiler CPU harus berlabel CPU');
+  assert.ok(html.includes('</span>Memori</summary>'), 'spoiler Memori harus berlabel Memori dan terbuka secara default');
+  assert.ok(html.includes('<details class="workspace-server-spoiler"><summary class="workspace-server-subhead"><span class="server-spoiler-icon"'), 'spoiler Disk tertutup secara default');
+  assert.ok(html.includes('</span>Disk</summary>') && html.includes('</span>Waktu server</summary>'), 'spoiler Disk dan Waktu server harus ada dan tertutup secara default');
   assert.ok(css.includes('.workspace-server-spoiler summary.workspace-server-subhead'), 'spoiler harus punya gaya summary sendiri');
+  assert.ok(css.includes('.server-spoiler-icon{'), 'ikon spoiler harus punya gaya sendiri');
+  const summary = css.match(/\.workspace-server-spoiler summary\.workspace-server-subhead\{[^}]*\}/);
+  assert.ok(summary, 'harus ada aturan summary spoiler');
+  assert.ok(summary[0].includes('border-radius:12px'), 'spoiler harus tampil seperti tombol berbingkai');
+  assert.ok(summary[0].includes('padding:11px 14px'), 'spoiler harus punya ruang klik yang lega');
+  assert.ok(css.includes('.workspace-server-spoiler[open] summary.workspace-server-subhead{border-color:rgba(82,226,146,.35)'), 'spoiler yang terbuka harus ditandai dengan garis hijau');
   assert.ok(css.includes('.workspace-server-hero-icon'), 'judul Server harus punya ikon hero');
   assert.ok(css.includes('.workspace-server-grid > div{text-align:center'), 'isi sel statistik Server harus rata tengah');
 });

@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-11-29T13:25:00+07:00",
+  "updatedAt": "2026-11-29T13:40:00+07:00",
   "updates": [
+    {
+      "day": "Minggu, 29 Nov 2026",
+      "time": "13.40 WIB",
+      "title": "Font menu samping unik dan tombol spoiler Server lebih bagus",
+      "tag": "Tampilan",
+      "description": "Teks menu samping kini memakai font Chakra Petch yang tegas dan unik, terinspirasi gaya huruf tebal dari situs pengubah font — dipakai di semua nama menu dan tombol Keluar, dan tetap terbaca rapi di HP karena memakai font web asli. Tombol spoiler CPU, Memori, Disk, dan Waktu server di halaman Server kini tampil seperti tombol: ada ikon sesuai isinya, latar dan garis tepi sendiri, serta panah yang berputar saat dibuka atau ditutup. Layar HP sudah dipastikan tidak bergeser ke samping saat halaman Server dibuka."
+    },
     {
       "day": "Minggu, 29 Nov 2026",
       "time": "13.25 WIB",
