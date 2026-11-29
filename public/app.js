@@ -5688,6 +5688,11 @@ function applyAvatarFilters() {
   });
   const visible = [...document.querySelectorAll('[data-avatar-preset]')].some((card) => !card.hidden);
   document.querySelector('#avatar-empty')?.classList.toggle('hidden', visible);
+  // Tombol unggah mengikuti tab jenisnya: di tab Gambar hanya Unggah Image,
+  // di tab GIF hanya Unggah GIF — jangan tampil berbarengan.
+  document.querySelectorAll('[data-avatar-upload-kind]').forEach((button) => {
+    button.hidden = button.dataset.avatarUploadKind !== avatarKindFilter;
+  });
 }
 document.querySelector('.avatar-kind-tabs')?.addEventListener('click', (event) => {
   const tab = event.target.closest('[data-avatar-kind]');

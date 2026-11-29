@@ -274,6 +274,12 @@ test('unggah avatar dipisah: Unggah Image (gambar diam) dan Unggah GIF (animasi 
   assert.ok(serverJs.includes('MAX_AVATAR_GIF_BYTES = 1 * 1024 * 1024'), 'server harus punya batas 1 MB untuk GIF');
   assert.ok(serverJs.includes("? MAX_AVATAR_GIF_BYTES : MAX_AVATAR_BYTES"), 'POST avatar harus memakai batas 1 MB untuk GIF dan 100 KB untuk gambar diam');
   assert.equal((serverJs.match(/'image\/gif'\]\.includes\(/g) || []).length, 3, 'ketiga endpoint penyaji avatar unggahan harus mengizinkan image/gif');
+  // Tombol unggah mengikuti tab jenisnya: di tab Gambar hanya Unggah Image,
+  // di tab GIF hanya Unggah GIF — jangan tampil berbarengan.
+  assert.ok(html.includes('data-avatar-upload-kind="img">Unggah Image<'), 'tombol Unggah Image harus bertanda jenis img');
+  assert.ok(html.includes('data-avatar-upload-kind="gif">Unggah GIF<'), 'tombol Unggah GIF harus bertanda jenis gif');
+  assert.ok(appJs.includes("document.querySelectorAll('[data-avatar-upload-kind]').forEach((button) => {"), 'applyAvatarFilters harus mengatur tombol unggah');
+  assert.ok(appJs.includes('button.hidden = button.dataset.avatarUploadKind !== avatarKindFilter;'), 'tombol unggah yang jenisnya beda dengan tab aktif harus disembunyikan');
 });
 
 async function rawAvatarUpload(base, cookie, bytes, contentType) {

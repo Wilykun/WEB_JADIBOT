@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-11-29T15:14:00+07:00",
+  "updatedAt": "2026-11-29T15:55:00+07:00",
   "updates": [
+    {
+      "day": "Minggu, 29 Nov 2026",
+      "time": "15.55 WIB",
+      "title": "Tombol unggah avatar kini mengikuti tab Gambar/GIF",
+      "tag": "Perubahan",
+      "description": "Tombol unggah avatar kini mengikuti tab yang sedang dibuka: di tab Gambar hanya tampil Unggah Image, di tab GIF hanya tampil Unggah GIF. Sebelumnya kedua tombol tampil berbarengan walau tabnya sudah diganti."
+    },
     {
       "day": "Minggu, 29 Nov 2026",
       "time": "15.14 WIB",
