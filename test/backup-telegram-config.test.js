@@ -283,8 +283,8 @@ test('gaya tutorial Telegram dan anti-potong status ada dan muat di HP', () => {
 });
 
 test('versi aset baru terpasang supaya form ini benar-benar sampai ke HP', () => {
-  assert.ok(html.includes('/app.js?v=lencana-admin-utama-private-20261130'), 'app.js harus memakai ?v=lencana-admin-utama-private-20261130');
-  assert.ok(html.includes('/style.css?v=lencana-admin-utama-private-20261130'), 'style.css harus memakai ?v=lencana-admin-utama-private-20261130');
+  assert.ok(html.includes('/app.js?v=lencana-peran-private-semua-20261130'), 'app.js harus memakai ?v=lencana-peran-private-semua-20261130');
+  assert.ok(html.includes('/style.css?v=lencana-peran-private-semua-20261130'), 'style.css harus memakai ?v=lencana-peran-private-semua-20261130');
 });
 
 test('server: endpoint PUT telegram-config terdaftar dengan batas rate dan auth admin', () => {

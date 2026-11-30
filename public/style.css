@@ -3313,6 +3313,8 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .chat-wa-group-avatar svg{width:24px;height:24px}
 .chat-hero-copy{flex:1 1 auto;min-width:0}
 .chat-hero-copy h2{margin:0;font-size:16px;font-weight:700;line-height:1.25;color:#e9edef;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Lencana peran di samping judul harus berjarak dari nama (bukan menempel). */
+#chat-page-title .chat-role-chip{margin-left:8px;vertical-align:middle}
 .chat-wa-subtitle{display:block;font-size:12px;line-height:1.35;color:#8696a0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-wa-subtitle.is-typing{color:#00a884}
 .chat-hero-copy p{display:none}
@@ -3345,7 +3347,7 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .chat-row:not(.is-own) .chat-bubble.is-first{border-radius:0 8px 8px 8px}
 .chat-row.is-own .chat-bubble{background:#005c4b}
 .chat-row.is-own .chat-bubble.is-first{border-radius:8px 0 8px 8px}
-.chat-bubble-head{display:flex;align-items:center;gap:6px;margin-bottom:2px;min-width:0}
+.chat-bubble-head{display:flex;align-items:center;gap:8px;margin-bottom:2px;min-width:0}
 .chat-bubble-name{flex:none;max-width:140px;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-role-chip{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#8696a0;border:1px solid rgba(134,150,160,.4);border-radius:999px;padding:1px 6px}
 @property --chip-angle{syntax:"<angle>";initial-value:0deg;inherits:false}
@@ -3388,7 +3390,9 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .chat-private-avatar-wrap{position:relative;flex:none;width:44px;height:44px}
 .chat-private-avatar{width:44px;height:44px;border-radius:50%;object-fit:cover}
 .chat-private-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;display:flex;align-items:center;justify-content:center;background:#25d366;color:#06281a;font-size:11px;font-weight:800;border-radius:999px;border:2px solid #0b141a}
-.chat-hero-avatar{width:40px;height:40px;border-radius:50%;object-fit:cover}
+/* Avatar hero berlatar sama dengan hero (#202c33): avatar GIF yang
+   transparan tidak boleh menampilkan gradien hijau wadah grup di belakangnya. */
+.chat-hero-avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;background:#202c33}
 .chat-avatar.is-tappable{cursor:pointer}
 .chat-avatar-menu{position:fixed;z-index:60;display:flex;flex-direction:column;gap:6px;width:190px;background:#111b21;border:1px solid rgba(134,150,160,.25);border-radius:12px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .chat-avatar-menu-name{font-size:12px;color:#e9edef;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

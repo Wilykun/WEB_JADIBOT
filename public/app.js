@@ -5579,13 +5579,13 @@ function showChatRoomView() {
   document.querySelector('#chat-rooms')?.setAttribute('hidden', '');
   document.querySelector('#chat-room-view')?.removeAttribute('hidden');
 }
-// Lencana Admin Utama di chat private: HANYA Admin Utama yang ditampilkan
-// (fitur untuk semua akun belum rilis) — animasi listrik emas yang sama
-// seperti lencana di Obrolan Public, supaya langsung terlihat.
-function chatMainAdminChip() {
+// Lencana peran di chat private — tampil untuk semua peran, seperti di
+// Obrolan Public: Admin Utama emas beranimasi, admin hijau beranimasi,
+// member polos — supaya langsung kelihatan siapa lawan bicaranya.
+function chatRoleChipFor(user) {
   const chip = document.createElement('span');
-  chip.className = 'chat-role-chip is-main-admin';
-  chip.append(createMemberIcon('crown'), document.createTextNode('Admin Utama'));
+  chip.className = `chat-role-chip${user?.isMainAdmin ? ' is-main-admin' : user?.role === 'admin' ? ' is-admin' : ''}`;
+  chip.append(createMemberIcon(chatRoleIconName(user)), document.createTextNode(chatRoleLabel(user)));
   return chip;
 }
 function renderChatHero() {
@@ -5621,8 +5621,8 @@ function renderChatHero() {
       img.addEventListener('error', () => { img.src = '/avatars/avatar-01.webp'; }, { once: true });
       avatarWrap.append(img);
     }
-    // Lencana Admin Utama di samping nama lawan bicara (hanya Admin Utama).
-    if (title && other?.isMainAdmin) title.replaceChildren(document.createTextNode(title.textContent), chatMainAdminChip());
+    // Lencana peran di samping nama lawan bicara (semua peran).
+    if (title && other) title.replaceChildren(document.createTextNode(title.textContent), chatRoleChipFor(other));
   } else if (avatarWrap && chatHeroGroupAvatarHtml !== null) {
     avatarWrap.innerHTML = chatHeroGroupAvatarHtml;
   }
@@ -5733,9 +5733,8 @@ function renderChatRooms() {
     name.className = 'chat-room-name';
     name.textContent = item.with.displayName || item.with.username;
     nameRow.append(name);
-    // Lencana Admin Utama di samping nama (hanya Admin Utama; admin biasa
-    // dan member belum ditampilkan — fiturnya belum rilis untuk semua).
-    if (item.with.isMainAdmin) nameRow.append(chatMainAdminChip());
+    // Lencana peran di samping nama (semua peran, seperti di Obrolan Public).
+    nameRow.append(chatRoleChipFor(item.with));
     const preview = document.createElement('span');
     preview.className = 'chat-room-preview';
     preview.textContent = makePreview(item.lastMessage);
@@ -5871,14 +5870,9 @@ function buildChatMessageRow(message, isFirstInGroup = true) {
     name.className = 'chat-bubble-name';
     name.textContent = message.displayName || message.username;
     name.style.color = chatNameColor(message.displayName || message.username, message);
-    const roleChip = document.createElement('span');
-    roleChip.className = `chat-role-chip${message.isMainAdmin ? ' is-main-admin' : message.role === 'admin' ? ' is-admin' : ''}`;
-    roleChip.append(createMemberIcon(chatRoleIconName(message)), document.createTextNode(chatRoleLabel(message)));
-    // Di chat private, lencana peran hanya untuk Admin Utama — admin biasa
-    // dan member hanya tampil namanya (fitur lencana untuk semua belum rilis).
-    // Di ruang grup (Public/Admin) lencana tetap tampil untuk semua peran.
-    if (!chatRoomIsPrivate(chatActiveRoom) || message.isMainAdmin) head.append(name, roleChip);
-    else head.append(name);
+    // Lencana peran di samping nama — tampil untuk semua peran, di ruang
+    // grup maupun di chat private, seperti di Obrolan Public.
+    head.append(name, chatRoleChipFor(message));
     bubble.append(head);
   }
   if (message.replyTo) {

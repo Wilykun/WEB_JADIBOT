@@ -78,7 +78,7 @@ test('Obrolan: label peran dan ikon SVG sesuai konteks', () => {
   assert.equal(chatRoleIconName({ isMainAdmin: true, role: 'admin' }), 'crown');
   assert.equal(chatRoleIconName({ isMainAdmin: false, role: 'admin' }), 'shield');
   assert.equal(chatRoleIconName({ isMainAdmin: false, role: 'member' }), 'user');
-  assert.ok(appJs.includes("createMemberIcon(chatRoleIconName(message))"), 'bubble harus memakai ikon peran SVG yang sama dengan daftar Member');
+  assert.ok(appJs.includes("createMemberIcon(chatRoleIconName(user))"), 'bubble harus memakai ikon peran SVG yang sama dengan daftar Member');
 });
 
 test('Obrolan: hitungan pesan baru hanya dari orang lain setelah penanda dilihat', () => {
@@ -908,13 +908,20 @@ test('Obrolan: pemilih ruang, buka ruang, dan menu avatar di klien', () => {
   assert.ok(subtitleFn.includes('chatLastSeenLabel(presence.lastSeen)'), 'terakhir dilihat harus memakai label relatif WIB');
   // Tanda centang ikut dihitung supaya poll merender ulang saat status berubah.
   assert.ok(appJs.includes("message.status || ''"), 'tanda pesan harus menghitung status centang');
-  // Lencana Admin Utama di chat private: hanya Admin Utama yang ditampilkan
-  // (admin biasa dan member belum — fiturnya belum rilis untuk semua).
-  assert.ok(appJs.includes("chip.className = 'chat-role-chip is-main-admin';"), 'helper lencana harus memakai chip Admin Utama beranimasi emas');
-  assert.ok(appJs.includes('if (item.with.isMainAdmin) nameRow.append(chatMainAdminChip());'), 'baris private harus menampilkan lencana hanya untuk Admin Utama');
-  assert.ok(appJs.includes('if (title && other?.isMainAdmin) title.replaceChildren(document.createTextNode(title.textContent), chatMainAdminChip());'), 'hero private harus menampilkan lencana hanya untuk Admin Utama');
-  assert.ok(rowTicks.includes('if (!chatRoomIsPrivate(chatActiveRoom) || message.isMainAdmin) head.append(name, roleChip);'), 'kepala pesan private hanya boleh berlencana untuk Admin Utama');
+  // Lencana peran di chat private: tampil untuk semua peran (Admin Utama
+  // emas beranimasi, admin hijau beranimasi, member polos).
+  assert.ok(appJs.includes('function chatRoleChipFor(user) {'), 'helper lencana peran harus ada');
+  assert.ok(appJs.includes('nameRow.append(chatRoleChipFor(item.with));'), 'baris private harus menampilkan lencana peran untuk semua akun');
+  assert.ok(appJs.includes('if (title && other) title.replaceChildren(document.createTextNode(title.textContent), chatRoleChipFor(other));'), 'hero private harus menampilkan lencana peran untuk semua akun');
+  assert.ok(rowTicks.includes('head.append(name, chatRoleChipFor(message));'), 'kepala pesan harus menampilkan lencana peran untuk semua akun');
   assert.ok(css.includes('.chat-room-name-row{display:flex;align-items:center;gap:6px;min-width:0}'), 'baris nama private harus menampung lencana di samping nama');
+  // Lencana tidak boleh menempel pada nama: ada jarak di judul hero dan di
+  // kepala pesan.
+  assert.ok(css.includes('#chat-page-title .chat-role-chip{margin-left:8px;vertical-align:middle}'), 'lencana di samping judul hero harus berjarak dari nama');
+  assert.ok(css.includes('.chat-bubble-head{display:flex;align-items:center;gap:8px;margin-bottom:2px;min-width:0}'), 'kepala pesan harus memberi jarak antara nama dan lencana');
+  // Avatar hero berlatar sama dengan hero supaya GIF transparan tidak
+  // menampilkan gradien hijau wadah grup di belakangnya.
+  assert.ok(css.includes('.chat-hero-avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;background:#202c33}'), 'avatar hero harus berlatar sama dengan hero');
   // Penanda baca lokal dipisah per ruang supaya badge tidak tercampur.
   assert.ok(appJs.includes('function chatRoomStorageSuffix()'), 'kunci storage harus membedakan ruang');
   assert.ok(appJs.includes("return `readsw-chat-unread-${currentUser?.id || 'anon'}-${chatRoomStorageSuffix()}`;"), 'badge lokal harus per ruang');
