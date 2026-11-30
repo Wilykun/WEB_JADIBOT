@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-11-30T21:59:00+07:00",
+  "updatedAt": "2026-11-30T22:12:00+07:00",
   "updates": [
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "22.12 WIB",
+      "title": "Mode kini bisa dimatikan, daftar fitur satu kolom",
+      "tag": "Perubahan",
+      "description": "Mengetuk saklar mode yang sedang aktif kini mematikan mode itu (tidak ada mode) — Read Only + ReadSW dan reaksinya bisa dimatikan, bukan cuma diganti. Saklar Online 24 Jam tidak menghidupkan lagi mode yang sudah dimatikan. Daftar fitur di dalam kartu mode kembali satu kolom supaya rapi di HP."
+    },
     {
       "day": "Senin, 30 Nov 2026",
       "time": "21.59 WIB",

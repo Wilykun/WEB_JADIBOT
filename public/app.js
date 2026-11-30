@@ -8066,20 +8066,24 @@ document.addEventListener('click', async (event) => {
     const userId = currentUser.id;
     const previousMode = selectedMode;
     const previousStorySettings = readStorySettings();
-    const storySettings = { ...previousStorySettings, autoReaction: mode === 'readonly_readsw' };
-    applyStorySettings(storySettings, mode);
+    // Mengetuk saklar mode yang sedang aktif mematikan mode itu (tidak ada
+    // mode), bukan memilihnya ulang — jadi ReadSW + reaksi bisa dimatikan.
+    const turningOff = mode === selectedMode;
+    const nextMode = turningOff ? null : mode;
+    const storySettings = { ...previousStorySettings, autoReaction: nextMode === 'readonly_readsw' };
+    applyStorySettings(storySettings, nextMode);
     const buttons = [...document.querySelectorAll('.select-plan')];
     buttons.forEach((button) => { button.disabled = true; });
     try {
       const result = await api('/api/bot', {
         method: 'PUT',
-        body: JSON.stringify({ mode, online24: document.querySelector('[data-online-addon]')?.classList.contains('selected') === true, label: `${currentUser.displayName || currentUser.username} bot`, storySettings }),
+        body: JSON.stringify({ mode: nextMode, online24: document.querySelector('[data-online-addon]')?.classList.contains('selected') === true, label: `${currentUser.displayName || currentUser.username} bot`, storySettings }),
       });
       if (currentUser?.id !== userId) return;
       applyBot(result.bot);
       if (result.pairing) renderPairingState(result.pairing);
       let workerStarted = false;
-      if (mode !== 'online24' && result.pairing?.status === 'linked') {
+      if (!turningOff && mode !== 'online24' && result.pairing?.status === 'linked') {
         try {
           const started = await api('/api/bot/start', { method: 'POST', body: '{}' });
           workerStarted = started.pairing?.workerStatus === 'running';
@@ -8088,7 +8092,7 @@ document.addEventListener('click', async (event) => {
           setControlFeedback('bot-feedback', 'info', 'Mode aktif', `Mode ${modeNames[mode]} sudah aktif, tetapi bot belum menyala: ${startError.message}`);
         }
       }
-      showToast(workerStarted ? `${modeNames[mode]} aktif; bot langsung berjalan.` : mode === 'online24' ? 'Online 24 Jam aktif; runner 24/7 membutuhkan host persisten.' : `${modeNames[mode]} aktif.`);
+      showToast(turningOff ? `${modeNames[mode]} dimatikan; tidak ada mode yang aktif.` : workerStarted ? `${modeNames[mode]} aktif; bot langsung berjalan.` : mode === 'online24' ? 'Online 24 Jam aktif; runner 24/7 membutuhkan host persisten.' : `${modeNames[mode]} aktif.`);
     } catch (error) {
       applyStorySettings(previousStorySettings, previousMode);
       if (error.status === 401) showAuth();
@@ -8108,7 +8112,7 @@ document.addEventListener('click', async (event) => {
       const result = await api('/api/bot', {
         method: 'PUT',
         body: JSON.stringify({
-          mode: selectedMode || 'readonly',
+          mode: selectedMode,
           online24: enabled,
           label: `${currentUser.displayName || currentUser.username} bot`,
           storySettings: readStorySettings(),

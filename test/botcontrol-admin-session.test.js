@@ -155,19 +155,25 @@ test('admin dapat mengatur mode dan preferensi story member dan admin biasa; Adm
     assert.equal(selfSaved.payload.bot.mode, 'readonly');
     assert.equal(selfSaved.payload.bot.storySettings.delayMinSeconds, 3);
 
+    // Mode kosong (null) diterima: mode dimatikan, reaksi ikut mati.
+    const turnedOff = await jsonRequest(base, '/api/admin/users/bot-settings', { method: 'PUT', cookie: mainLogin.cookie, body: settingsBody(memberId, { mode: null, online24: false, storySettings: { autoReaction: false, delayMinSeconds: 1, delayMaxSeconds: 20, randomDelay: true, emojiPoolVersion: 2, emojiOptions: ['💚'], emojiPool: ['💚'] } }) });
+    assert.equal(turnedOff.status, 200);
+    assert.equal(turnedOff.payload.bot.mode, null);
+    assert.equal(turnedOff.payload.bot.storySettings.autoReaction, false);
+
     // Pengaturan tersimpan di store dan tercatat di audit.
     const store = JSON.parse(await readFile(path.join(dataDir, 'store.json'), 'utf8'));
     const memberBot = (store.bots || []).find((bot) => bot.userId === memberId);
-    assert.equal(memberBot?.mode, 'readonly');
+    assert.equal(memberBot?.mode, null);
     assert.equal(memberBot?.storySettings.delayMaxSeconds, 20);
     const updates = (store.adminAudit || []).filter((entry) => entry.action === 'bot_settings_update');
-    assert.equal(updates.length, 4);
-    assert.deepEqual(updates.map((entry) => entry.targetId).sort(), [memberId, memberId, adminId, mainId].sort());
+    assert.equal(updates.length, 5);
+    assert.deepEqual(updates.map((entry) => entry.targetId).sort(), [memberId, memberId, memberId, adminId, mainId].sort());
 
     // Perubahan juga tersimpan realtime ke cermin DATA_AKUN akun itu
     // (DATA_AKUN hidup di root proyek, bukan di dalam folder data).
     const memberMirror = JSON.parse(await readFile(path.join(root, 'DATA_AKUN', 'MEMBER', 'fixturemember', 'bot.json'), 'utf8'));
-    assert.equal(memberMirror.mode, 'readonly');
+    assert.equal(memberMirror.mode, null);
     assert.equal(memberMirror.storySettings.delayMaxSeconds, 20);
 
     // Daftar admin memuat botSettings hanya untuk target yang bisa dikelola.
@@ -178,7 +184,7 @@ test('admin dapat mengatur mode dan preferensi story member dan admin biasa; Adm
     const memberEntry = users.payload.users.find((entry) => entry.id === memberId);
     assert.equal(mainEntry.botSettings, null);
     assert.equal(adminEntry.botSettings.mode, 'readonly_readsw');
-    assert.equal(memberEntry.botSettings.mode, 'readonly');
+    assert.equal(memberEntry.botSettings.mode, null);
     assert.equal(memberEntry.botSettings.online24, false);
     assert.equal(memberEntry.botSettings.storySettings.delayMinSeconds, 1);
   } finally {

@@ -33,7 +33,7 @@ test('mode cards stack downward on mobile and on/off controls are iOS-style togg
   assert.ok(css.includes('.plan-grid[data-page-view="mode"] .plan-card .plan-card-title{font-size:13px}'), 'the feature names must be smaller');
   assert.ok(css.includes('.plan-grid[data-page-view="mode"] .plan-card{min-height:unset;padding:14px 15px}'), 'the mode cards must be compact rows');
   assert.ok(css.includes('.plan-grid[data-page-view="mode"] .plan-icon{width:28px;height:28px;font-size:14px}'), 'the mode icons must be smaller');
-  assert.ok(css.includes('.plan-grid[data-page-view="mode"] .plan-card ul{grid-template-columns:1fr 1fr;gap:6px 12px;margin-bottom:12px}'), 'the feature list must be two columns to stay compact');
+  assert.ok(css.includes('.plan-grid[data-page-view="mode"] .plan-card ul{grid-template-columns:minmax(0,1fr);gap:7px;margin-bottom:12px}'), 'the feature list must be a single column');
 
   // Logika carousel sudah dihapus dari JS; helper kartu dipakai filter.
   assert.ok(!js.includes('planCarousel'), 'no planCarousel identifier may remain in JS');

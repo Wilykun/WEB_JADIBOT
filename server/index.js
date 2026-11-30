@@ -1353,9 +1353,10 @@ function validateBotSettings(body) {
   const requestedMode = String(body.mode || '');
   const label = String(body.label || 'Bot saya').trim();
   const legacyOnline24 = requestedMode === 'online24';
-  const mode = legacyOnline24 ? 'readonly' : requestedMode;
+  // Mode boleh kosong: saklar mode yang aktif bisa dimatikan (tidak ada mode).
+  const mode = legacyOnline24 ? 'readonly' : requestedMode === '' ? null : requestedMode;
   const online24 = legacyOnline24 || body.online24 === true;
-  if (!['readonly', 'readonly_readsw'].includes(mode)) return { error: 'Pilih mode Read Only atau Read Only + ReadSW.' };
+  if (mode !== null && !['readonly', 'readonly_readsw'].includes(mode)) return { error: 'Pilih mode Read Only atau Read Only + ReadSW.' };
   if (label.length < 2 || label.length > 32) return { error: 'Nama bot harus 2–32 karakter.' };
   const storySettings = body.storySettings === undefined ? undefined : normalizeStorySettings(body.storySettings, mode);
   if (storySettings?.error) return storySettings;
