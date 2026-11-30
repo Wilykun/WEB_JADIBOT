@@ -383,6 +383,18 @@ test('Obrolan: ganti private tidak boleh menampilkan pesan/subtitle ruang lama',
   assert.ok(serverJs.includes('lastMessage: last ? { id: last.id,'), 'lastMessage pemilih ruang harus membawa id pesan');
 });
 
+test('Obrolan: tombol kembali hanya ada di dalam ruang, tidak di pemilih ruang', () => {
+  const hero = extractFunction(appJs, 'renderChatHero');
+  const picker = sliceBetween(hero, 'if (!chatActiveRoom) {', '\n  }\n  if (title) title.textContent = chatRoomDisplayName');
+  assert.ok(picker.includes('back.hidden = true'), 'pemilih ruang harus menyembunyikan tombol kembali');
+  assert.ok(hero.includes('back.hidden = false'), 'di dalam ruang tombol kembali harus tampil lagi');
+  // display:inline-flex di aturan dasar menimpa [hidden] bawaan browser,
+  // jadi aturan ini wajib ada supaya hidden benar-benar menyembunyikan.
+  assert.ok(css.includes('.chat-wa-back[hidden]{display:none}'), 'CSS harus menimpa display dasar saat tombol disembunyikan');
+  const backHandler = sliceBetween(appJs, "document.querySelector('#chat-wa-back')?.addEventListener('click'", '\n});');
+  assert.ok(!backHandler.includes("setWorkspacePage('dashboard')"), 'tombol kembali tidak boleh lagi membawa ke dashboard');
+});
+
 test('Obrolan: tombol @ mengambang di pojok kanan bawah daftar, ala WhatsApp', () => {
   assert.match(css, /\.chat-messages-wrap\{[^}]*position:\s*relative/, 'pembungkus daftar harus jadi acuan posisi tombol mengambang');
   assert.match(css, /\.chat-mention-jump\{[^}]*position:\s*absolute;[^}]*right:\s*12px;[^}]*bottom:\s*12px/, 'tombol @ harus mengambang di pojok kanan bawah daftar');
@@ -889,9 +901,10 @@ test('Obrolan: pemilih ruang, buka ruang, dan menu avatar di klien', () => {
   // Poll mengambil pesan ruang yang sedang dibuka, bukan selalu public.
   assert.ok(appJs.includes("api(`/api/chat/messages?room=${encodeURIComponent(chatActiveRoom)}`)"), 'poll harus meminta pesan ruang aktif');
   assert.ok(appJs.includes('if (!chatActiveRoom) {'), 'poll tidak boleh fetch saat pemilih ruang tampil');
-  // Tombol kembali: dari ruang ke pemilih ruang, dari pemilih ke dashboard.
+  // Tombol kembali: dari ruang ke pemilih ruang; di pemilih ruang
+  // tombolnya tidak ada sama sekali (hanya di dalam Public/Admin/private).
   assert.ok(appJs.includes('if (chatActiveRoom) showChatRooms();'), 'tombol kembali dari ruang harus ke pemilih ruang');
-  assert.ok(appJs.includes("else setWorkspacePage('dashboard');"), 'tombol kembali dari pemilih harus ke dashboard');
+  assert.ok(!appJs.includes("else setWorkspacePage('dashboard');"), 'tombol kembali tidak boleh lagi membawa ke dashboard');
   // Ketuk avatar di ruang grup membuka menu chat private.
   const row = extractFunction(appJs, 'buildChatMessageRow');
   assert.ok(row.includes("avatar.classList.add('is-tappable')"), 'avatar orang lain harus bisa diketuk');
@@ -919,12 +932,13 @@ test('Obrolan: pemilih ruang, buka ruang, dan menu avatar di klien', () => {
   assert.ok(hero.includes("chip.textContent = chatActiveRoom === 'public' ? 'PUBLIC' : chatActiveRoom === 'admin' ? 'ADMIN' : 'PRIVATE';"), 'chip hero harus menyebut jenis ruang');
   assert.ok(hero.includes("img.className = 'chat-hero-avatar';"), 'hero chat private harus memakai avatar lawan bicara');
   // Tombol kembali di atas hero: tampil di semua ukuran (bukan cuma HP),
-  // dari ruang kembali ke daftar ruang, dari pemilih kembali ke dashboard.
+  // dari ruang kembali ke daftar ruang; di pemilih ruang tombolnya
+  // disembunyikan (hanya ada di dalam Public/Admin/private).
   assert.ok(css.includes('.chat-wa-back{display:inline-flex;flex:none;width:36px;height:36px'), 'tombol kembali harus tampil di desktop dan HP dengan ukuran tetap 36px');
   assert.ok(!css.includes('.chat-wa-back{display:none'), 'tombol kembali tidak boleh disembunyikan di desktop');
   assert.ok(appJs.includes('if (chatActiveRoom) showChatRooms();'), 'tombol kembali dari ruang harus ke pemilih ruang');
   assert.ok(hero.includes("back.setAttribute('aria-label', 'Kembali ke daftar ruang');"), 'label tombol kembali di dalam ruang harus ke daftar ruang');
-  assert.ok(hero.includes("back.setAttribute('aria-label', 'Kembali ke dashboard');"), 'label tombol kembali di pemilih harus ke dashboard');
+  assert.ok(hero.includes('back.hidden = true'), 'tombol kembali di pemilih ruang harus disembunyikan');
   // Centang dibaca di chat private: satu centang terkirim, dua abu-abu
   // terkirim ke perangkat, dua biru dibaca; grup tetap dua centang.
   const rowTicks = extractFunction(appJs, 'buildChatMessageRow');

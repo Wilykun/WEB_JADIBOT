@@ -5662,7 +5662,10 @@ function renderChatHero() {
   if (!chatActiveRoom) {
     if (title) title.textContent = 'Obrolan';
     if (chip) chip.textContent = 'PILIH RUANG';
-    if (back) back.setAttribute('aria-label', 'Kembali ke dashboard');
+    // Pemilih ruang tidak punya tombol kembali — kembali hanya ada di
+    // dalam ruang (Public/Admin/private). Dashboard tetap bisa dibuka
+    // lewat menu Workspace.
+    if (back) back.hidden = true;
     if (avatarWrap && chatHeroGroupAvatarHtml !== null) avatarWrap.innerHTML = chatHeroGroupAvatarHtml;
     if (subtitle) {
       subtitle.textContent = 'Pilih ruang obrolan';
@@ -5672,7 +5675,7 @@ function renderChatHero() {
   }
   if (title) title.textContent = chatRoomDisplayName(chatActiveRoom);
   if (chip) chip.textContent = chatActiveRoom === 'public' ? 'PUBLIC' : chatActiveRoom === 'admin' ? 'ADMIN' : 'PRIVATE';
-  if (back) back.setAttribute('aria-label', 'Kembali ke daftar ruang');
+  if (back) { back.hidden = false; back.setAttribute('aria-label', 'Kembali ke daftar ruang'); }
   if (chatRoomIsPrivate(chatActiveRoom)) {
     const other = chatPrivateWith(chatActiveRoom);
     if (avatarWrap && other) {
@@ -8943,11 +8946,11 @@ document.querySelector('#chat-emoji-toggle')?.addEventListener('click', () => {
 });
 document.querySelector('#chat-mention-jump')?.addEventListener('click', () => jumpToNextChatMention());
 document.querySelector('#chat-hero-toggle')?.addEventListener('click', () => toggleChatHeroCollapsed());
-// Tombol kembali di Obrolan: dari dalam ruang kembali ke pemilih ruang,
-// dari pemilih ruang kembali ke dashboard.
+// Tombol kembali di Obrolan: dari dalam ruang kembali ke pemilih ruang.
+// Di pemilih ruang tombolnya disembunyikan, jadi tidak ada jalan kembali
+// ke dashboard dari sini.
 document.querySelector('#chat-wa-back')?.addEventListener('click', () => {
   if (chatActiveRoom) showChatRooms();
-  else setWorkspacePage('dashboard');
 });
 // Menu avatar (chat private) menutup saat ketuk di luar menu atau tekan Esc.
 document.addEventListener('click', (event) => {

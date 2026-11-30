@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-11-30T14:35:00+07:00",
+  "updatedAt": "2026-11-30T14:48:00+07:00",
   "updates": [
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "14.48 WIB",
+      "title": "Tombol kembali kini hanya ada di dalam ruang obrolan",
+      "tag": "Perubahan",
+      "description": "Tombol kembali < di atas Obrolan kini hanya muncul di dalam ruang — Obrolan Public, Obrolan Admin, dan chat private. Di pemilih ruang tombolnya tidak ada lagi, jadi tidak ada lagi tombol kembali yang membawa ke dashboard dari luar obrolan."
+    },
     {
       "day": "Senin, 30 Nov 2026",
       "time": "14.35 WIB",

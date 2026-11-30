@@ -3308,6 +3308,7 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .chat-page{display:flex;flex-direction:column;gap:0;overflow:hidden;border:1px solid var(--line);border-radius:16px;background-color:#0b141a;background-image:url('/wa-doodle.svg');background-size:120px 120px}
 .chat-hero{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#202c33;border-bottom:1px solid #222d34}
 .chat-wa-back{display:inline-flex;flex:none;width:36px;height:36px;align-items:center;justify-content:center;border:0;border-radius:50%;background:transparent;color:#8696a0;cursor:pointer}
+.chat-wa-back[hidden]{display:none}
 .chat-wa-back svg{width:22px;height:22px}
 .chat-wa-group-avatar{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(135deg,#00a884,#005c4b);color:#e9edef}
 .chat-wa-group-avatar svg{width:24px;height:24px}
