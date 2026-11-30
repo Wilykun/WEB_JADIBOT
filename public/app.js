@@ -4159,6 +4159,7 @@ let privateLogRestoredActivitySession = false;
 let chatMessages = [];
 let chatPollTimer = null;
 let chatLoading = false;
+let chatLoadingRoom = null; // ruang yang sedang di-fetch (penjaga fetch basi)
 let chatUnreadCount = 0;
 let chatSeenAt = null;
 let chatBadgeRestoredFor = undefined;
@@ -5190,7 +5191,12 @@ function chatMentionsStorageKey() {
 function loadChatMentionIds() {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(chatMentionsStorageKey()) || '[]');
-    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
+    if (!Array.isArray(parsed)) return [];
+    // Entri lama berupa id string (tanpa ruang): ruangnya tidak diketahui,
+    // tetap disimpan supaya tombol @ lama masih bisa dipakai.
+    return parsed
+      .map((entry) => (typeof entry === 'string' ? { id: entry, room: null } : entry))
+      .filter((entry) => entry && typeof entry.id === 'string');
   } catch { return []; }
 }
 function saveChatMentionIds(ids) {
@@ -5214,20 +5220,35 @@ function saveChatMentionSeenIds(ids) {
 function isChatMentionFor(message, userId) {
   return Boolean(message?.replyTo?.userId) && message.replyTo.userId === userId && message.userId !== userId;
 }
-function collectChatMentions(messages) {
+// Balasan ke pesan sendiri dicatat beserta ruangnya: tanpa ruang, tombol @
+// tidak tahu harus membuka ruang mana, dan entri balasan yang sudah dihapus
+// tidak bisa dibersihkan saat ruangnya dimuat.
+function collectChatMentions(messages, room) {
   if (!currentUser) return;
-  const known = new Set(chatMentionIds);
+  const known = new Set(chatMentionIds.map((entry) => entry.id));
   const seen = new Set(chatMentionsSeenIds);
   let changed = false;
   for (const message of messages) {
     if (isChatMentionFor(message, currentUser.id) && !known.has(message.id) && !seen.has(message.id)) {
       known.add(message.id);
+      chatMentionIds.push({ id: message.id, room: room || null });
       changed = true;
     }
   }
-  if (changed) {
-    chatMentionIds = [...known];
+  if (changed) saveChatMentionIds(chatMentionIds);
+}
+// @ untuk balasan yang sudah dihapus tidak boleh nempel selamanya: saat
+// ruangnya dimuat, entri yang pesannya sudah tidak ada di ruang itu
+// dihapus. Daftar terpotong (100 pesan) tidak diprune — balasannya bisa
+// jadi lebih lama dari jendela itu.
+function pruneChatMentionsForRoom(room, messages) {
+  if (!room || !Array.isArray(messages) || messages.length >= 100) return;
+  const ids = new Set(messages.map((message) => message.id));
+  const before = chatMentionIds.length;
+  chatMentionIds = chatMentionIds.filter((entry) => entry.room !== room || ids.has(entry.id));
+  if (chatMentionIds.length !== before) {
     saveChatMentionIds(chatMentionIds);
+    renderChatMentionBadge();
   }
 }
 function renderChatMentionBadge() {
@@ -5269,9 +5290,19 @@ function jumpToChatMessage(messageId) {
   flashChatMessageRow(row);
   return true;
 }
-function jumpToNextChatMention() {
-  const id = chatMentionIds[0];
-  if (!id) return;
+async function jumpToNextChatMention() {
+  const entry = chatMentionIds[0];
+  if (!entry) return;
+  const id = entry.id;
+  // Balasan di ruang lain: buka ruangnya dulu, baru lompat ke pesannya.
+  if (entry.room && entry.room !== chatActiveRoom) {
+    openChatRoom(entry.room);
+    for (let attempt = 0; attempt < 16; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
+      if (jumpToChatMessage(id)) break;
+      if (chatActiveRoom !== entry.room) break;
+    }
+  }
   const found = jumpToChatMessage(id);
   // Satu klik menandai satu balasan sudah dilihat: angka berkurang satu,
   // dan id-nya dicatat supaya poll berikutnya tidak menambahkannya lagi.
@@ -5367,8 +5398,13 @@ function chatMessagesSignature(messages) {
   return `${viewer}:${messages.length}:${tail}${identities ? `:${identities}` : ''}`;
 }
 async function loadChatMessages() {
-  if (chatLoading || !currentUser) return;
+  if (!currentUser) return;
+  // Fetch ruang lama yang masih jalan tidak boleh memblokir fetch ruang
+  // baru; hasilnya dibuang setelah await (lihat bawah).
+  if (chatLoading && chatLoadingRoom === chatActiveRoom) return;
   chatLoading = true;
+  const room = chatActiveRoom;
+  chatLoadingRoom = room;
   // Pulihkan badge dari storage (per akun, per ruang) sebelum fetch: refresh
   // tidak boleh menghilangkan angka yang belum dibaca. Ganti ruang memulihkan
   // ulang badge ruang itu (kuncinya beda tiap ruang).
@@ -5394,9 +5430,13 @@ async function loadChatMessages() {
   }
   try {
     const result = await api(`/api/chat/messages?room=${encodeURIComponent(chatActiveRoom)}`);
+    // Ruang sudah diganti saat fetch jalan: hasil ruang lama dibuang —
+    // jangan render pesan, presence, atau typing ruang lama ke ruang baru.
+    if (chatActiveRoom !== room) return;
     const messages = Array.isArray(result.messages) ? result.messages : [];
     const latest = messages.at(-1);
-    collectChatMentions(messages);
+    collectChatMentions(messages, chatActiveRoom);
+    pruneChatMentionsForRoom(chatActiveRoom, messages);
     renderChatMentionBadge();
     if (activeWorkspacePage === 'chat') {
       const signature = chatMessagesSignature(messages);
@@ -5448,7 +5488,7 @@ async function loadChatMessages() {
   } catch {
     // Poll gagal (misalnya sesi habis): badge dan pesan lama tetap tampil.
   } finally {
-    chatLoading = false;
+    if (chatLoadingRoom === room) chatLoading = false;
   }
 }
 // --- Ruang Obrolan: Public, Admin, dan chat private ---
@@ -5489,6 +5529,12 @@ async function loadChatRooms() {
     chatRooms = Array.isArray(result.rooms) ? result.rooms : [];
     chatPrivates = Array.isArray(result.private) ? result.private : [];
     chatRoomsOtherUnread = chatRoomsOtherUnreadCount();
+    // @ realtime: balasan ke pesanku di ruang mana pun ikut terhitung dari
+    // pesan terakhir tiap ruang — tidak perlu membuka ruangnya dulu.
+    for (const entry of [...chatRooms, ...chatPrivates]) {
+      if (entry.lastMessage) collectChatMentions([entry.lastMessage], entry.id);
+    }
+    renderChatMentionBadge();
     renderChatRooms();
     renderChatRoomsBadge(chatUnreadCount + chatRoomsOtherUnread);
     // Kehadiran lawan bicara di ruang private aktif ikut segar dari daftar
@@ -5568,6 +5614,12 @@ function openChatRoom(room) {
   chatEditingId = null;
   closeChatAvatarMenu();
   renderChatHero();
+  // Ganti ruang: daftar dan subtitle langsung dibersihkan — kalau tidak,
+  // pesan dan subtitle ruang lama tetap tampil sampai fetch ruang baru
+  // selesai (itu glitch-nya).
+  chatPrivatePresence = null;
+  renderChatTyping([]);
+  renderChatMessages();
   showChatRoomView();
   markChatSeen();
   void loadChatMessages();

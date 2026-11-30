@@ -346,10 +346,41 @@ test('Obrolan: @ balasan — badge di menu + tombol @ di pojok, persisten, klik 
   const loadMessages = sliceBetween(appJs, 'async function loadChatMessages() {', '\nfunction buildChatMessageRow(');
   assert.ok(loadMessages.includes('loadChatMentionIds()'), '@ harus dipulihkan dari storage per akun sebelum fetch');
   assert.ok(loadMessages.includes('loadChatMentionSeenIds()'), 'daftar sudah-dilihat harus dipulihkan bersama @');
-  assert.ok(loadMessages.includes('collectChatMentions(messages)'), 'poll harus menghitung balasan baru ke pesanku');
+  assert.ok(loadMessages.includes('collectChatMentions(messages, chatActiveRoom)'), 'poll harus menghitung balasan baru ke pesanku beserta ruangnya');
+  assert.ok(loadMessages.includes('pruneChatMentionsForRoom(chatActiveRoom, messages)'), 'poll harus menghapus @ yang pesannya sudah tidak ada di ruang itu');
   assert.ok(loadMessages.includes('renderChatMentionBadge()'), 'poll harus memperbarui @ realtime');
+  // @ dicatat beserta ruangnya supaya tombol @ tahu harus membuka ruang mana
+  // dan entri balasan yang sudah dihapus bisa dibersihkan saat ruangnya dimuat.
+  assert.ok(collect.includes('chatMentionIds.push({ id: message.id, room:'), '@ harus menyimpan ruang balasan, bukan cuma id');
+  const prune = extractFunction(appJs, 'pruneChatMentionsForRoom');
+  assert.ok(prune.includes('messages.length >= 100'), 'daftar terpotong (100 pesan) tidak boleh diprune');
+  assert.ok(prune.includes('entry.room !== room || ids.has(entry.id)'), 'prune hanya menghapus entri ruang yang sedang dimuat dan pesannya sudah tidak ada');
+  // @ realtime dari pemilih ruang: pesan terakhir tiap ruang ikut dihitung.
+  const loadRooms = sliceBetween(appJs, 'async function loadChatRooms() {', '\nfunction startChatRoomsPolling(');
+  assert.ok(loadRooms.includes('collectChatMentions([entry.lastMessage], entry.id)'), 'pemilih ruang harus menghitung @ dari pesan terakhir tiap ruang');
+  assert.ok(loadRooms.includes('renderChatMentionBadge()'), 'pemilih ruang harus memperbarui @ realtime');
+  // Tombol @ membuka ruang balasan dulu bila balasannya di ruang lain.
+  assert.ok(next.includes('openChatRoom(entry.room)'), 'klik @ harus membuka ruang balasan bila balasannya di ruang lain');
   const markSeen = extractFunction(appJs, 'markChatSeen');
   assert.ok(!markSeen.includes('chatMention'), 'membuka halaman Obrolan tidak boleh menghapus @');
+});
+
+test('Obrolan: ganti private tidak boleh menampilkan pesan/subtitle ruang lama', () => {
+  // Buka ruang baru langsung membersihkan daftar: pesan ruang lama tidak
+  // boleh tampil sedetik pun sampai fetch ruang baru selesai.
+  const open = extractFunction(appJs, 'openChatRoom');
+  assert.ok(open.includes('chatPrivatePresence = null;'), 'ganti ruang harus mereset kehadiran lawan bicara');
+  assert.ok(open.includes('renderChatTyping([]);'), 'ganti ruang harus mereset indikator mengetik ruang lama');
+  assert.ok(open.includes('renderChatMessages();'), 'ganti ruang harus langsung mengosongkan daftar pesan');
+  // Fetch ruang lama yang masih jalan hasilnya dibuang, bukan dirender.
+  const loadMessages = sliceBetween(appJs, 'async function loadChatMessages() {', '\nfunction buildChatMessageRow(');
+  assert.ok(loadMessages.includes('if (chatLoading && chatLoadingRoom === chatActiveRoom) return;'), 'fetch ruang baru tidak boleh diblokir fetch ruang lama');
+  assert.ok(loadMessages.includes('if (chatActiveRoom !== room) return;'), 'hasil fetch ruang lama harus dibuang bila ruang sudah diganti');
+  assert.ok(loadMessages.includes('if (chatLoadingRoom === room) chatLoading = false;'), 'penanda loading hanya boleh direset fetch ruangnya sendiri');
+  // Server: pesan terakhir tiap ruang membawa id + replyTo supaya @ bisa
+  // dihitung realtime dari pemilih ruang.
+  assert.ok(serverJs.includes("replyTo: last.replyTo ? { userId: last.replyTo.userId } : null"), 'lastMessage pemilih ruang harus membawa replyTo');
+  assert.ok(serverJs.includes('lastMessage: last ? { id: last.id,'), 'lastMessage pemilih ruang harus membawa id pesan');
 });
 
 test('Obrolan: tombol @ mengambang di pojok kanan bawah daftar, ala WhatsApp', () => {

@@ -3092,7 +3092,10 @@ async function handleApi(req, res, url) {
       const last = messages.at(-1);
       return {
         id: room,
-        lastMessage: last ? { text: last.text, createdAt: last.createdAt, userId: last.userId, displayName: resolveSender(last).displayName } : null,
+        // id + replyTo pesan terakhir dipakai deteksi @ realtime di pemilih
+        // ruang: tanpa ini, balasan di ruang yang belum dibuka tidak pernah
+        // terhitung sampai ruangnya dibuka.
+        lastMessage: last ? { id: last.id, text: last.text, createdAt: last.createdAt, userId: last.userId, displayName: resolveSender(last).displayName, replyTo: last.replyTo ? { userId: last.replyTo.userId } : null } : null,
         unread: chatRoomUnread(user.id, room, messages),
       };
     };

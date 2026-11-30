@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-11-30T14:16:00+07:00",
+  "updatedAt": "2026-11-30T14:35:00+07:00",
   "updates": [
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "14.35 WIB",
+      "title": "Ganti chat private dan @ balasan kini akurat dan realtime",
+      "tag": "Perubahan",
+      "description": "Ganti dari satu chat private ke private lain kini langsung membersihkan daftar dan subtitle ruang lama — pesan dan kehadiran ruang lama tidak lagi nyangkut, dan fetch ruang lama yang masih jalan hasilnya dibuang. @ balasan kini realtime dari pemilih ruang (tidak perlu membuka ruangnya dulu), balasan yang sudah dihapus tidak lagi meninggalkan @1 hantu, dan klik @ langsung membuka ruang balasannya."
+    },
     {
       "day": "Senin, 30 Nov 2026",
       "time": "14.16 WIB",
