@@ -177,6 +177,16 @@ test('setiap baris menandai peran dengan warna khusus: Admin Utama emas, Admin h
   assert.ok(css.includes('.accountactivity-role{flex:0 0 auto;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#7db8ff;'), 'Member harus berwarna biru');
 });
 
+test('chip peran Admin Utama dan Admin di Aktivitas Akun beranimasi listrik seperti di Obrolan', () => {
+  const main = css.slice(css.indexOf('.accountactivity-role.is-main-admin{'));
+  assert.ok(main.includes('animation:chat-chip-electric-gold 1.8s linear infinite'), 'Admin Utama harus beranimasi listrik emas seperti chip Obrolan');
+  const admin = css.slice(css.indexOf('.accountactivity-role.is-admin{'));
+  assert.ok(admin.includes('animation:chat-chip-electric-green 1.8s linear infinite'), 'Admin biasa harus beranimasi listrik hijau seperti chip Obrolan');
+  assert.ok(css.includes('.accountactivity-role.is-admin::before,.accountactivity-role.is-main-admin::before{'), 'chip admin harus punya cincin berputar seperti chip Obrolan');
+  assert.ok(css.includes('animation:chat-chip-spin 1.5s linear infinite'), 'cincin chip harus berputar');
+  assert.ok(!css.includes('.accountactivity-role{') || !css.slice(css.indexOf('.accountactivity-role{'), css.indexOf('.accountactivity-role{') + 200).includes('animation:'), 'Member (chip dasar) tetap tanpa animasi');
+});
+
 test('login baru ke web memunculkan kartu notifikasi realtime selagi halaman Aktivitas Akun dibuka', () => {
   assert.ok(appJs.includes('let accountActivitySeenLogins = null;'), 'harus ada penanda login yang sudah terlihat di sesi ini');
   assert.ok(appJs.includes('function checkAccountActivityLogins(users)'), 'harus ada pemeriksa login baru');
@@ -233,20 +243,20 @@ test('server: /api/members mengembalikan waktu login terakhir tiap akun', () => 
 });
 
 test('versi aset baru terpasang supaya kedua halaman benar-benar sampai ke HP', () => {
-  assert.ok(html.includes('/app.js?v=hapus-pesan-obrolan-json-20261129'), 'app.js harus memakai ?v=hapus-pesan-obrolan-json-20261129');
-  assert.ok(html.includes('/style.css?v=hapus-pesan-obrolan-json-20261129'), 'style.css harus memakai ?v=hapus-pesan-obrolan-json-20261129');
+  assert.ok(html.includes('/app.js?v=centang-baca-online-private-20261130'), 'app.js harus memakai ?v=centang-baca-online-private-20261130');
+  assert.ok(html.includes('/style.css?v=centang-baca-online-private-20261130'), 'style.css harus memakai ?v=centang-baca-online-private-20261130');
 });
 
 test('entri Info Update status Rank Bot dan halaman Aktivitas Akun kini di posisi kedua puluh', () => {
   const data = JSON.parse(read('public/info-updates.json'));
-  assert.equal(data.updatedAt, '2026-11-29T16:58:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
-  assert.equal(data.updates.length, 158, 'daftar harus bertambah lima entri');
+  assert.equal(data.updatedAt, '2026-11-30T08:11:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
+  assert.equal(data.updates.length, 161, 'daftar harus bertambah lima entri');
   const newest = data.updates[0];
-  assert.equal(newest.title, 'Tombol Hapus pesan Obrolan kini berfungsi', 'entri terbaru harus soal batas 10 detik indikator mengetik');
-  assert.equal(newest.tag, 'Bug', 'entri terbaru harus bertag Bug');
-  assert.equal(newest.day, 'Minggu, 29 Nov 2026', 'hari entri terbaru harus cocok');
-  assert.equal(newest.time, '16.58 WIB', 'waktu entri terbaru harus cocok');
-  const status = data.updates[91];
+  assert.equal(newest.title, 'Chat private kini punya centang dibaca dan status Online', 'entri terbaru harus soal batas 10 detik indikator mengetik');
+  assert.equal(newest.tag, 'Fitur baru', 'entri terbaru harus bertag Fitur baru');
+  assert.equal(newest.day, 'Senin, 30 Nov 2026', 'hari entri terbaru harus cocok');
+  assert.equal(newest.time, '08.11 WIB', 'waktu entri terbaru harus cocok');
+  const status = data.updates[94];
   assert.equal(status.title, 'Status pemilik & bot di Rank Bot, plus halaman Aktivitas Akun', 'entri status Rank Bot kini di posisi kedua puluh');
   assert.equal(status.tag, 'Fitur baru', 'entri status Rank Bot harus bertag Bug');
   assert.equal(status.time, '19.46 WIB', 'waktu entri status Rank Bot harus cocok');

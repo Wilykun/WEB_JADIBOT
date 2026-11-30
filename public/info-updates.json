@@ -1,6 +1,27 @@
 {
-  "updatedAt": "2026-11-29T16:58:00+07:00",
+  "updatedAt": "2026-11-30T08:11:00+07:00",
   "updates": [
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "08.11 WIB",
+      "title": "Chat private kini punya centang dibaca dan status Online",
+      "tag": "Fitur baru",
+      "description": "Pesan di chat private kini memakai centang ala WhatsApp: satu centang berarti terkirim, dua centang abu-abu berarti sudah sampai di perangkat lawan, dua centang biru berarti sudah dibaca — semuanya realtime. Di bawah nama lawan bicara tampil statusnya: Online saat ia sedang membuka panel, sedang mengetik saat ia mengetik, atau terakhir dilihat saat ia offline."
+    },
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "07.50 WIB",
+      "title": "Chip Admin Utama di Aktivitas Akun kini beranimasi listrik",
+      "tag": "Tampilan",
+      "description": "Lencana ADMIN UTAMA dan ADMIN di halaman Aktivitas Akun kini beranimasi seperti di Obrolan dan Rank Bot: cincin listrik emas untuk Admin Utama dan hijau untuk admin biasa, supaya peran admin langsung terlihat."
+    },
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "07.48 WIB",
+      "title": "Obrolan kini punya ruang: Public, Admin, dan chat private",
+      "tag": "Fitur baru",
+      "description": "Halaman Obrolan kini dibuka dengan pemilih ruang: Obrolan Public untuk semua orang, Obrolan Admin hanya untuk Admin Utama dan admin (member yang mengetuknya mendapat notifikasi di layar), dan chat private 1 lawan 1 dengan mengetuk avatar seseorang di Obrolan Public. Setiap pasangan punya obrolan sendiri yang tidak tercampur, lengkap dengan angka pesan belum dibaca di atas avatar dan di menu Obrolan. Ikon ruang memakai simbol SVG yang rapi (bukan emoji), tombol kembali ke daftar ruang tampil di atas di semua ukuran layar, dan ruang dengan pesan terbaru tampil di atas."
+    },
     {
       "day": "Minggu, 29 Nov 2026",
       "time": "16.58 WIB",

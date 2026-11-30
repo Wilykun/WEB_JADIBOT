@@ -4172,6 +4172,15 @@ let chatLastRenderedSignature = '';
 // Id pesan yang sedang diedit (null bila tidak ada): selama mengedit, poll
 // tidak merender ulang daftar supaya textarea tidak hilang saat diketik.
 let chatEditingId = null;
+// Ruang Obrolan: 'public' | 'admin' | 'private:<userId>' (null = pemilih ruang).
+let chatActiveRoom = null;
+let chatRooms = []; // ringkasan ruang grup dari GET /api/chat/rooms
+let chatPrivates = []; // ringkasan chat private dari server
+let chatRoomsOtherUnread = 0; // belum dibaca (server) di semua ruang selain ruang aktif
+let chatRoomsTimer = null;
+let chatAvatarMenuFor = null; // userId yang popover avatarnya sedang terbuka
+let chatHeroGroupAvatarHtml = null; // ikon grup hero, disimpan sekali untuk dipulihkan
+let chatPrivatePresence = null; // { userId, panelActive, lastSeen } lawan bicara di ruang private aktif
 // True bila Enter terakhir ditekan bersama Shift (baris baru sengaja, bukan kirim).
 let chatEnterWasShifted = false;
 
@@ -4263,9 +4272,13 @@ function setWorkspacePage(page, smoothScroll = true, options = {}) {
       chatRestoredSession = true;
     } else {
       chatRestoredSession = false;
-      markChatSeen();
     }
     startChatPolling();
+    // Masuk halaman Obrolan selalu menampilkan pemilih ruang dulu (Public,
+    // Admin, chat private) — ruang terakhir tidak dibuka otomatis, dan badge
+    // tiap ruang tidak boleh hilang sebelum ruangnya dibuka.
+    showChatRooms();
+    markChatSeen();
     void loadChatMessages();
   } else {
     chatRestoredSession = false;
@@ -5034,16 +5047,58 @@ function renderChatWaSubtitle() {
     return;
   }
   el.classList.remove('is-typing');
+  // Chat private (1 lawan 1) memakai subtitle ala WhatsApp: sedang mengetik
+  // sudah ditangani di atas; kalau tidak, tampilkan Online atau terakhir
+  // dilihat lawan bicara — jangan pernah 'Kamu', itu nama diri sendiri.
+  if (chatRoomIsPrivate(chatActiveRoom)) {
+    const other = chatPrivateWith(chatActiveRoom);
+    if (other) {
+      const presence = chatPrivatePresence?.userId === other.id ? chatPrivatePresence : null;
+      if (presence?.panelActive) {
+        el.textContent = 'Online';
+        return;
+      }
+      if (presence?.lastSeen) {
+        el.textContent = `terakhir dilihat ${chatLastSeenLabel(presence.lastSeen)}`;
+        return;
+      }
+      el.textContent = chatRoleLabel(other);
+      return;
+    }
+  }
   const names = chatWaSubtitleNames();
   el.textContent = names.length
     ? names.slice(0, 4).join(', ') + (names.length > 4 ? ` dan ${names.length - 4} lainnya` : '')
     : 'Semua akun';
 }
+// Label 'terakhir dilihat' ala WhatsApp, dihitung dalam WIB: hari ini jamnya
+// saja, kemarin pakai kata kemarin, selebihnya tanggal lengkap.
+function chatLastSeenLabel(lastSeen) {
+  try {
+    const date = new Date(lastSeen);
+    if (Number.isNaN(date.getTime())) return '';
+    const fmt = (options) => new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', ...options }).format(date);
+    const dayKey = fmt({ year: 'numeric', month: '2-digit', day: '2-digit' });
+    const nowParts = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const yesterdayKey = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(yesterday);
+    const time = fmt({ hour: '2-digit', minute: '2-digit', hour12: true });
+    if (dayKey === nowParts) return `hari ini ${time}`;
+    if (dayKey === yesterdayKey) return `kemarin ${time}`;
+    return `${fmt({ day: 'numeric', month: 'short', year: 'numeric' })} ${time}`;
+  } catch { return ''; }
+}
+// Penanda baca lokal disimpan per ruang: badge Public tidak boleh tercampur
+// dengan badge Admin atau chat private. Tanpa ruang aktif, pakai 'public'.
+function chatRoomStorageSuffix() {
+  if (!chatActiveRoom) return 'public';
+  return chatActiveRoom.startsWith('private:') ? `private-${chatActiveRoom.slice('private:'.length)}` : chatActiveRoom;
+}
 function chatUnreadStorageKey() {
-  return `readsw-chat-unread-${currentUser?.id || 'anon'}`;
+  return `readsw-chat-unread-${currentUser?.id || 'anon'}-${chatRoomStorageSuffix()}`;
 }
 function chatSeenStorageKey() {
-  return `readsw-chat-seen-${currentUser?.id || 'anon'}`;
+  return `readsw-chat-seen-${currentUser?.id || 'anon'}-${chatRoomStorageSuffix()}`;
 }
 function loadChatUnreadCount() {
   try {
@@ -5079,8 +5134,32 @@ function renderChatBadge(count) {
   // belum dibaca, itulah yang ditampilkan secara realtime.
   badge.textContent = String(chatUnreadCount);
 }
+// Badge menu Obrolan = total semua ruang (ruang aktif + ruang lain): angka di
+// menu tidak boleh hanya menghitung ruang yang sedang dibuka — pesan private
+// yang masuk saat Public dibuka harus tetap terlihat di menu.
+// chatUnreadCount sengaja tidak disentuh di sini: ia tetap hitungan ruang
+// aktif (dipakai updateMenuToggleAlert + penyimpanan per akun).
+function renderChatRoomsBadge(total) {
+  updateMenuToggleAlert();
+  const item = document.querySelector('#chat-nav');
+  if (!item) return;
+  let badge = item.querySelector('.nav-badge');
+  if (!total) {
+    badge?.remove();
+    return;
+  }
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.className = 'nav-badge';
+    item.append(badge);
+  }
+  badge.textContent = String(total);
+}
 function markChatSeen() {
-  // Dipanggil saat halaman Obrolan dibuka: semua pesan yang sudah ada dianggap dibaca.
+  // Dipanggil saat ruang Obrolan dibuka: semua pesan yang sudah ada dianggap dibaca.
+  // Kalau pemilih ruang yang tampil (belum ada ruang aktif), badge tiap ruang
+  // dibiarkan apa adanya — badge baru hilang saat ruangnya dibuka.
+  if (!chatActiveRoom) return;
   chatUnreadCount = 0;
   saveChatUnreadCount(0);
   const latest = chatMessages.at(-1);
@@ -5089,6 +5168,9 @@ function markChatSeen() {
     saveChatSeenAt(chatSeenAt);
   }
   renderChatBadge(0);
+  // Penanda server ikut maju supaya badge ruang lain dihitung dari angka yang
+  // benar; begitu server menjawab, pemilih ruang memuat ulang totalnya.
+  void markChatRoomSeen(chatActiveRoom).then(() => { void loadChatRooms(); });
 }
 function chatMentionsStorageKey() {
   return `readsw-chat-mentions-${currentUser?.id || 'anon'}`;
@@ -5246,10 +5328,15 @@ function startChatPolling() {
   chatPollTimer = window.setInterval(() => {
     if (currentUser && document.visibilityState === 'visible') void loadChatMessages();
   }, 5000);
+  // Timer pemilih ruang (15 detik): badge tiap ruang + badge menu harus
+  // naik realtime walau pesannya masuk ke ruang yang sedang tidak dibuka.
+  startChatRoomsPolling();
+  void loadChatRooms();
 }
 function stopChatPolling() {
   if (chatPollTimer) window.clearInterval(chatPollTimer);
   chatPollTimer = null;
+  stopChatRoomsPolling();
 }
 function chatMessagesSignature(messages) {
   const last = messages.at(-1);
@@ -5260,7 +5347,7 @@ function chatMessagesSignature(messages) {
   // Isi pesan dan penanda edit ikut dihitung: edit pesan harus merender ulang
   // daftar di semua layar (pengirim dan penerima) tanpa menunggu pesan baru —
   // kalau tidak, teks baru tidak tampil sampai ada yang mengirim lagi.
-  const identities = messages.map((message) => `${message.userId || ''}:${message.avatar || ''}:${message.displayName || ''}:${message.text || ''}:${message.editedAt || ''}`).join(',');
+  const identities = messages.map((message) => `${message.userId || ''}:${message.avatar || ''}:${message.displayName || ''}:${message.text || ''}:${message.editedAt || ''}:${message.status || ''}`).join(',');
   // Penonton ikut dihitung: pesan sendiri tampil di kanan, pesan orang lain
   // di kiri — ganti akun tanpa ini membuat baris lama tetap memakai
   // kiri/kanan akun sebelumnya sampai ada pesan baru.
@@ -5270,13 +5357,13 @@ function chatMessagesSignature(messages) {
 async function loadChatMessages() {
   if (chatLoading || !currentUser) return;
   chatLoading = true;
-  // Pulihkan badge dari storage (per akun) sebelum fetch: refresh tidak
-  // boleh menghilangkan angka yang belum dibaca.
-  if (chatBadgeRestoredFor !== currentUser.id) {
-    chatBadgeRestoredFor = currentUser.id;
+  // Pulihkan badge dari storage (per akun, per ruang) sebelum fetch: refresh
+  // tidak boleh menghilangkan angka yang belum dibaca. Ganti ruang memulihkan
+  // ulang badge ruang itu (kuncinya beda tiap ruang).
+  if (chatBadgeRestoredFor !== `${currentUser.id}:${chatRoomStorageSuffix()}`) {
+    chatBadgeRestoredFor = `${currentUser.id}:${chatRoomStorageSuffix()}`;
     chatUnreadCount = loadChatUnreadCount();
     chatSeenAt = loadChatSeenAt();
-    renderChatBadge(chatUnreadCount);
   }
   // Pulihkan @ balasan dari storage (per akun): refresh tidak boleh
   // menghilangkan angka — hanya klik tombol @ yang mengurangi satu.
@@ -5287,8 +5374,14 @@ async function loadChatMessages() {
     applyChatHeroCollapsed(loadChatHeroCollapsed());
     renderChatMentionBadge();
   }
+  // Pemilih ruang tampil (belum ada ruang aktif): tidak ada pesan yang
+  // di-fetch — badge tiap ruang dijaga timer pemilih ruang.
+  if (!chatActiveRoom) {
+    chatLoading = false;
+    return;
+  }
   try {
-    const result = await api('/api/chat/messages');
+    const result = await api(`/api/chat/messages?room=${encodeURIComponent(chatActiveRoom)}`);
     const messages = Array.isArray(result.messages) ? result.messages : [];
     const latest = messages.at(-1);
     collectChatMentions(messages);
@@ -5296,6 +5389,12 @@ async function loadChatMessages() {
     if (activeWorkspacePage === 'chat') {
       const signature = chatMessagesSignature(messages);
       chatMessages = messages;
+      // Kehadiran lawan bicara (Online / terakhir dilihat) ikut segar tiap
+      // poll 5 detik, bukan cuma tiap poll daftar ruang 15 detik.
+      if (chatRoomIsPrivate(chatActiveRoom) && result.presence?.userId) {
+        chatPrivatePresence = result.presence;
+        renderChatWaSubtitle();
+      }
       // Daftar hanya dirender ulang bila pesannya berubah: poll tiap 5 detik
       // yang membangun ulang seluruh daftar mematikan scroll yang sedang jalan.
       if (signature !== chatLastRenderedSignature) {
@@ -5307,6 +5406,10 @@ async function loadChatMessages() {
         if (!chatEditingId) {
           renderChatMessages();
           chatLastRenderedSignature = signature;
+          // Pesan baru yang tampil di layar langsung ditandai dibaca di
+          // server — kalau tidak, centang biru pengirim baru berubah saat
+          // penerima keluar-masuk ruang, bukan saat pesannya dibaca.
+          if (!chatRestoredSession) markChatSeen();
         }
       }
       renderChatTyping(Array.isArray(result.typing) ? result.typing : []);
@@ -5323,7 +5426,9 @@ async function loadChatMessages() {
         chatSeenAt = latest.createdAt;
         saveChatSeenAt(chatSeenAt);
       }
-      renderChatBadge(chatUnreadCount);
+      // Badge menu = total semua ruang, bukan cuma ruang aktif: pesan private
+      // yang masuk saat Public dibuka harus tetap terlihat di menu.
+      renderChatRoomsBadge(chatUnreadCount + chatRoomsOtherUnread);
       saveChatUnreadCount(chatUnreadCount);
       chatMessages = messages;
       renderChatTyping([]);
@@ -5333,6 +5438,349 @@ async function loadChatMessages() {
   } finally {
     chatLoading = false;
   }
+}
+// --- Ruang Obrolan: Public, Admin, dan chat private ---
+// Pemilih ruang menampilkan Public (semua akun), Admin (khusus Admin Utama +
+// admin biasa), dan daftar chat private. Badge angka tiap ruang dihitung
+// server dari penanda sudah dibaca (POST /api/chat/seen); badge menu Obrolan
+// adalah total semua ruang, bukan cuma ruang yang sedang dibuka.
+function chatPrivateWith(room) {
+  if (!chatRoomIsPrivate(room)) return null;
+  const fromServer = chatPrivates.find((item) => item.id === room);
+  if (fromServer?.with) return fromServer.with;
+  // Percakapan yang baru dibuka dari avatar belum ada di server: namanya
+  // diambil dari daftar private yang diingat di perangkat ini.
+  const otherId = room.slice('private:'.length);
+  return loadChatPrivateRecents().find((item) => item.id === otherId) || null;
+}
+function chatRoomDisplayName(room) {
+  if (room === 'public') return 'Obrolan Public';
+  if (room === 'admin') return 'Obrolan Admin';
+  if (typeof room === 'string' && room.startsWith('private:')) {
+    const other = chatPrivateWith(room);
+    return other?.displayName || other?.username || 'Chat Private';
+  }
+  return 'Obrolan';
+}
+function chatRoomIsPrivate(room) {
+  return typeof room === 'string' && room.startsWith('private:');
+}
+function chatRoomsOtherUnreadCount() {
+  return [...chatRooms, ...chatPrivates]
+    .filter((item) => item.id !== chatActiveRoom)
+    .reduce((sum, item) => sum + (Number(item.unread) || 0), 0);
+}
+async function loadChatRooms() {
+  if (!currentUser) return;
+  try {
+    const result = await api('/api/chat/rooms');
+    chatRooms = Array.isArray(result.rooms) ? result.rooms : [];
+    chatPrivates = Array.isArray(result.private) ? result.private : [];
+    chatRoomsOtherUnread = chatRoomsOtherUnreadCount();
+    renderChatRooms();
+    renderChatRoomsBadge(chatUnreadCount + chatRoomsOtherUnread);
+    // Kehadiran lawan bicara di ruang private aktif ikut segar dari daftar
+    // ruang (cadangan bila poll pesan sedang tidak jalan).
+    if (chatRoomIsPrivate(chatActiveRoom)) {
+      const otherId = chatActiveRoom.slice('private:'.length);
+      const entry = chatPrivates.find((item) => item.with?.id === otherId);
+      if (entry?.with) {
+        chatPrivatePresence = { userId: entry.with.id, panelActive: Boolean(entry.with.panelActive), lastSeen: entry.with.lastSeen || null };
+        renderChatWaSubtitle();
+      }
+    }
+  } catch {
+    // Badge dan pemilih ruang tetap memakai data terakhir bila fetch gagal.
+  }
+}
+function startChatRoomsPolling() {
+  if (chatRoomsTimer) return;
+  chatRoomsTimer = window.setInterval(() => {
+    if (currentUser && document.visibilityState === 'visible') void loadChatRooms();
+  }, 15000);
+}
+function stopChatRoomsPolling() {
+  if (chatRoomsTimer) window.clearInterval(chatRoomsTimer);
+  chatRoomsTimer = null;
+}
+async function markChatRoomSeen(room) {
+  try {
+    await api('/api/chat/seen', { method: 'POST', body: JSON.stringify({ room }) });
+  } catch {
+    // Badge diperbarui timer pemilih ruang berikutnya.
+  }
+}
+// Chat private yang pernah dibuka dari avatar (belum tentu ada pesannya):
+// namanya tetap muncul di pemilih ruang walau belum ada pesan terkirim.
+function chatPrivateRecentsKey() {
+  return `readsw-chat-private-recent-${currentUser?.id || 'anon'}`;
+}
+function loadChatPrivateRecents() {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(chatPrivateRecentsKey()) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((item) => item && typeof item.id === 'string') : [];
+  } catch { return []; }
+}
+function saveChatPrivateRecents(items) {
+  try {
+    window.localStorage.setItem(chatPrivateRecentsKey(), JSON.stringify(items.slice(0, 20)));
+  } catch {
+    // Daftar private tetap jalan tanpa storage.
+  }
+}
+function rememberChatPrivate(withUser) {
+  if (!withUser?.id || withUser.id === currentUser?.id) return;
+  const recents = loadChatPrivateRecents().filter((item) => item.id !== withUser.id);
+  recents.unshift({
+    id: withUser.id,
+    username: withUser.username,
+    displayName: withUser.displayName || withUser.username,
+    avatar: withUser.avatar,
+    role: withUser.role,
+    isMainAdmin: Boolean(withUser.isMainAdmin),
+  });
+  saveChatPrivateRecents(recents);
+}
+function openChatRoom(room) {
+  if (!currentUser) return;
+  // Obrolan Admin khusus Admin Utama dan admin biasa: member yang mengetuk
+  // mendapat notifikasi di layar, ruangnya tidak terbuka.
+  if (room === 'admin' && currentUser.role !== 'admin') {
+    showToast('Obrolan Admin hanya untuk Admin Utama dan admin.');
+    return;
+  }
+  chatActiveRoom = room;
+  chatLastRenderedSignature = '';
+  chatMessages = [];
+  setChatReply(null);
+  chatEditingId = null;
+  closeChatAvatarMenu();
+  renderChatHero();
+  showChatRoomView();
+  markChatSeen();
+  void loadChatMessages();
+}
+function showChatRooms() {
+  chatActiveRoom = null;
+  chatLastRenderedSignature = '';
+  chatMessages = [];
+  setChatReply(null);
+  chatEditingId = null;
+  closeChatAvatarMenu();
+  renderChatHero();
+  showChatPickerView();
+  void loadChatRooms();
+}
+function showChatPickerView() {
+  document.querySelector('#chat-rooms')?.removeAttribute('hidden');
+  document.querySelector('#chat-room-view')?.setAttribute('hidden', '');
+}
+function showChatRoomView() {
+  document.querySelector('#chat-rooms')?.setAttribute('hidden', '');
+  document.querySelector('#chat-room-view')?.removeAttribute('hidden');
+}
+function renderChatHero() {
+  const title = document.querySelector('#chat-page-title');
+  const chip = document.querySelector('.chat-hero-chip');
+  const avatarWrap = document.querySelector('.chat-wa-group-avatar');
+  const subtitle = document.querySelector('#chat-wa-subtitle');
+  if (avatarWrap && chatHeroGroupAvatarHtml === null) chatHeroGroupAvatarHtml = avatarWrap.innerHTML;
+  const back = document.querySelector('#chat-wa-back');
+  if (!chatActiveRoom) {
+    if (title) title.textContent = 'Obrolan';
+    if (chip) chip.textContent = 'PILIH RUANG';
+    if (back) back.setAttribute('aria-label', 'Kembali ke dashboard');
+    if (avatarWrap && chatHeroGroupAvatarHtml !== null) avatarWrap.innerHTML = chatHeroGroupAvatarHtml;
+    if (subtitle) {
+      subtitle.textContent = 'Pilih ruang obrolan';
+      subtitle.classList.remove('is-typing');
+    }
+    return;
+  }
+  if (title) title.textContent = chatRoomDisplayName(chatActiveRoom);
+  if (chip) chip.textContent = chatActiveRoom === 'public' ? 'PUBLIC' : chatActiveRoom === 'admin' ? 'ADMIN' : 'PRIVATE';
+  if (back) back.setAttribute('aria-label', 'Kembali ke daftar ruang');
+  if (chatRoomIsPrivate(chatActiveRoom)) {
+    const other = chatPrivateWith(chatActiveRoom);
+    if (avatarWrap && other) {
+      avatarWrap.replaceChildren();
+      const img = document.createElement('img');
+      img.className = 'chat-hero-avatar';
+      img.src = chatAvatarSrc({ avatar: other.avatar, userId: other.id });
+      img.alt = `Avatar ${other.displayName || other.username}`;
+      img.loading = 'lazy';
+      img.addEventListener('error', () => { img.src = '/avatars/avatar-01.webp'; }, { once: true });
+      avatarWrap.append(img);
+    }
+  } else if (avatarWrap && chatHeroGroupAvatarHtml !== null) {
+    avatarWrap.innerHTML = chatHeroGroupAvatarHtml;
+  }
+}
+// Ikon ruang Obrolan memakai SVG (bukan emoji) supaya tampil rapi di HP dan PC.
+const CHAT_ROOM_PUBLIC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
+const CHAT_ROOM_ADMIN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
+const CHAT_ROOM_LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+const CHAT_PRIVATE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+function renderChatRooms() {
+  const list = document.querySelector('#chat-rooms-list');
+  if (!list) return;
+  list.replaceChildren();
+  const makeBadge = (unread) => {
+    if (!unread) return null;
+    const badge = document.createElement('span');
+    badge.className = 'chat-room-badge';
+    // Angka tampil apa adanya, tanpa batas 99+.
+    badge.textContent = String(unread);
+    return badge;
+  };
+  const makePreview = (lastMessage) => {
+    if (!lastMessage) return 'Belum ada pesan';
+    const who = lastMessage.userId === currentUser?.id ? 'Kamu' : (lastMessage.displayName || '');
+    return who ? `${who}: ${lastMessage.text}` : lastMessage.text;
+  };
+  for (const room of chatRooms) {
+    const isAdminRoom = room.id === 'admin';
+    const locked = room.locked === true || (isAdminRoom && currentUser?.role !== 'admin');
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `chat-room-card${locked ? ' is-locked' : ''}`;
+    card.setAttribute('aria-label', room.id === 'public' ? 'Buka Obrolan Public' : 'Buka Obrolan Admin');
+    const icon = document.createElement('span');
+    icon.className = 'chat-room-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = isAdminRoom ? CHAT_ROOM_ADMIN_ICON : CHAT_ROOM_PUBLIC_ICON;
+    const copy = document.createElement('span');
+    copy.className = 'chat-room-copy';
+    const name = document.createElement('strong');
+    name.className = 'chat-room-name';
+    name.textContent = room.id === 'public' ? 'Obrolan Public' : 'Obrolan Admin';
+    const desc = document.createElement('small');
+    desc.className = 'chat-room-desc';
+    desc.textContent = isAdminRoom ? 'Khusus Admin Utama & admin' : 'Semua akun bisa masuk';
+    const preview = document.createElement('span');
+    preview.className = 'chat-room-preview';
+    preview.textContent = makePreview(room.lastMessage);
+    copy.append(name, desc, preview);
+    card.append(icon, copy);
+    if (locked) {
+      const lock = document.createElement('span');
+      lock.className = 'chat-room-lock';
+      lock.innerHTML = CHAT_ROOM_LOCK_ICON;
+      lock.setAttribute('aria-label', 'Terkunci untuk member');
+      card.append(lock);
+    }
+    const badge = makeBadge(room.unread);
+    if (badge) card.append(badge);
+    card.addEventListener('click', () => openChatRoom(room.id));
+    list.append(card);
+  }
+  const section = document.createElement('div');
+  section.className = 'chat-rooms-section';
+  const heading = document.createElement('h4');
+  heading.className = 'chat-rooms-section-title';
+  heading.textContent = 'Chat Private';
+  section.append(heading);
+  const serverPrivates = chatPrivates;
+  const recentIds = new Set(serverPrivates.map((item) => item.with.id));
+  const recents = loadChatPrivateRecents().filter((item) => !recentIds.has(item.id));
+  const allPrivates = [
+    ...serverPrivates.map((item) => ({ with: item.with, lastMessage: item.lastMessage, unread: item.unread })),
+    ...recents.map((item) => ({ with: item, lastMessage: null, unread: 0 })),
+  ];
+  if (!allPrivates.length) {
+    const empty = document.createElement('p');
+    empty.className = 'chat-rooms-empty';
+    empty.textContent = 'Belum ada chat private. Ketuk avatar seseorang di Obrolan Public untuk mulai chat berdua.';
+    section.append(empty);
+  }
+  for (const item of allPrivates) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'chat-private-row';
+    row.setAttribute('aria-label', `Chat private dengan ${item.with.displayName || item.with.username}`);
+    const avatarWrap = document.createElement('span');
+    avatarWrap.className = 'chat-private-avatar-wrap';
+    const avatar = document.createElement('img');
+    avatar.className = 'chat-private-avatar';
+    avatar.src = chatAvatarSrc({ avatar: item.with.avatar, userId: item.with.id });
+    avatar.alt = `Avatar ${item.with.displayName || item.with.username}`;
+    avatar.loading = 'lazy';
+    avatar.addEventListener('error', () => { avatar.src = '/avatars/avatar-01.webp'; }, { once: true });
+    avatarWrap.append(avatar);
+    // Badge angka di atas avatar: 1 berarti ada 1 pesan private belum dibaca.
+    if (item.unread > 0) {
+      const badge = document.createElement('span');
+      badge.className = 'chat-private-badge';
+      badge.textContent = String(item.unread);
+      avatarWrap.append(badge);
+    }
+    const copy = document.createElement('span');
+    copy.className = 'chat-room-copy';
+    const name = document.createElement('strong');
+    name.className = 'chat-room-name';
+    name.textContent = item.with.displayName || item.with.username;
+    const preview = document.createElement('span');
+    preview.className = 'chat-room-preview';
+    preview.textContent = makePreview(item.lastMessage);
+    copy.append(name, preview);
+    row.append(avatarWrap, copy);
+    if (item.lastMessage?.createdAt) {
+      const time = document.createElement('span');
+      time.className = 'chat-room-time';
+      time.textContent = formatChatTime(item.lastMessage.createdAt);
+      row.append(time);
+    }
+    row.addEventListener('click', () => {
+      rememberChatPrivate(item.with);
+      openChatRoom(`private:${item.with.id}`);
+    });
+    section.append(row);
+  }
+  list.append(section);
+}
+// Ketuk avatar seseorang di ruang grup: muncul menu kecil dengan tombol
+// Chat Private; ketuk tombolnya langsung membuka chat berdua.
+function toggleChatAvatarMenu(message, anchor) {
+  const menu = document.querySelector('#chat-avatar-menu');
+  if (!menu) return;
+  if (chatAvatarMenuFor === message.userId) {
+    closeChatAvatarMenu();
+    return;
+  }
+  chatAvatarMenuFor = message.userId;
+  menu.replaceChildren();
+  const name = document.createElement('strong');
+  name.className = 'chat-avatar-menu-name';
+  name.textContent = message.displayName || message.username;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'chat-avatar-menu-private';
+  button.innerHTML = `${CHAT_PRIVATE_ICON}<span>Chat Private</span>`;
+  button.addEventListener('click', () => {
+    closeChatAvatarMenu();
+    rememberChatPrivate({
+      id: message.userId,
+      username: message.username,
+      displayName: message.displayName || message.username,
+      avatar: message.avatar,
+      role: message.role,
+      isMainAdmin: Boolean(message.isMainAdmin),
+    });
+    openChatRoom(`private:${message.userId}`);
+  });
+  menu.append(name, button);
+  menu.hidden = false;
+  // Menu menempel di dekat avatar, tetap di dalam daftar pesan.
+  const rect = anchor.getBoundingClientRect();
+  const list = document.querySelector('#chat-messages');
+  const listRect = list?.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(rect.left, (listRect?.right || window.innerWidth) - 200))}px`;
+  menu.style.top = `${Math.min(rect.bottom + 6, (listRect?.bottom || window.innerHeight) - 110)}px`;
+}
+function closeChatAvatarMenu() {
+  chatAvatarMenuFor = null;
+  const menu = document.querySelector('#chat-avatar-menu');
+  if (menu) menu.hidden = true;
 }
 // Edit pesan sendiri: klik Edit membuka textarea di dalam bubble (bukan
 // kolom ketik bawah) supaya konteks pesannya tetap terlihat; Enter menyimpan,
@@ -5362,7 +5810,7 @@ async function saveChatEdit(message, textarea, saveButton) {
   if (next === message.text) { cancelChatEdit(); return; }
   if (saveButton) saveButton.disabled = true;
   try {
-    await api('/api/chat/messages/edit', { method: 'POST', body: JSON.stringify({ id: message.id, text: next }) });
+    await api('/api/chat/messages/edit', { method: 'POST', body: JSON.stringify({ id: message.id, text: next, room: chatActiveRoom }) });
     chatEditingId = null;
     // Paksa render ulang walau tandanya kebetulan sama: editor harus hilang
     // dan teks baru langsung tampil tanpa menunggu poll berikutnya.
@@ -5387,6 +5835,18 @@ function buildChatMessageRow(message, isFirstInGroup = true) {
     avatar.alt = `Avatar ${message.displayName || message.username}`;
     avatar.loading = 'lazy';
     avatar.addEventListener('error', () => { avatar.src = '/avatars/avatar-01.webp'; }, { once: true });
+    // Ketuk avatar di ruang grup membuka menu chat private (di ruang private
+    // tidak perlu: sudah chat berdua dengan orang itu).
+    if (chatActiveRoom === 'public' || chatActiveRoom === 'admin') {
+      avatar.classList.add('is-tappable');
+      avatar.setAttribute('role', 'button');
+      avatar.setAttribute('tabindex', '0');
+      avatar.setAttribute('aria-label', `Chat private dengan ${message.displayName || message.username}`);
+      avatar.addEventListener('click', (event) => { event.stopPropagation(); toggleChatAvatarMenu(message, avatar); });
+      avatar.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleChatAvatarMenu(message, avatar); }
+      });
+    }
     row.append(avatar);
     const head = document.createElement('div');
     head.className = 'chat-bubble-head';
@@ -5488,7 +5948,7 @@ function buildChatMessageRow(message, isFirstInGroup = true) {
       const approved = await showConfirm({ title: 'Hapus pesan ini?', message: 'Pesan akan hilang untuk semua akun dan tidak bisa dikembalikan.', confirmLabel: 'Hapus', danger: true });
       if (!approved) return;
       try {
-        await api('/api/chat/messages/delete', { method: 'POST', body: JSON.stringify({ id: message.id }) });
+        await api('/api/chat/messages/delete', { method: 'POST', body: JSON.stringify({ id: message.id, room: chatActiveRoom }) });
         if (chatReplyTo?.id === message.id) setChatReply(null);
         await loadChatMessages();
       } catch (error) {
@@ -5510,8 +5970,19 @@ function buildChatMessageRow(message, isFirstInGroup = true) {
   if (isOwn) {
     const ticks = document.createElement('span');
     ticks.className = 'chat-ticks';
-    ticks.textContent = '✓✓';
-    ticks.setAttribute('aria-label', 'Terkirim');
+    // Chat private: centang mengikuti status realtime dari server — satu
+    // centang berarti terkirim, dua abu-abu berarti sampai di perangkat lawan
+    // (lawan online), dua biru berarti sudah dibaca. Ruang grup tetap dua
+    // centang seperti sebelumnya (tidak ada status per orang di grup).
+    if (chatRoomIsPrivate(chatActiveRoom)) {
+      const status = message.status || 'sent';
+      ticks.textContent = status === 'sent' ? '✓' : '✓✓';
+      if (status === 'read') ticks.classList.add('is-read');
+      ticks.setAttribute('aria-label', status === 'read' ? 'Dibaca' : status === 'delivered' ? 'Terkirim ke perangkat' : 'Terkirim');
+    } else {
+      ticks.textContent = '✓✓';
+      ticks.setAttribute('aria-label', 'Terkirim');
+    }
     time.append(ticks);
   }
   meta.append(actions, time);
@@ -5522,6 +5993,9 @@ function buildChatMessageRow(message, isFirstInGroup = true) {
 function renderChatMessages() {
   const list = document.querySelector('#chat-messages');
   if (!list) return;
+  // Daftar dibangun ulang tiap render: menu avatar ikut ditutup supaya tidak
+  // menempel di pesan yang sudah bergeser.
+  closeChatAvatarMenu();
   const wasAtBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
   // Posisi scroll pengguna harus dipertahankan: membangun ulang daftar
   // mereset scrollTop ke 0, jadi yang sedang membaca pesan lama terpental.
@@ -5621,7 +6095,7 @@ async function sendChatTyping(typing) {
   const now = Date.now();
   if (typing && now - chatLastTypingSentAt < 2000) return;
   if (typing) chatLastTypingSentAt = now;
-  try { await api('/api/chat/typing', { method: 'POST', body: JSON.stringify({ typing }) }); } catch { /* Indikator mengetik boleh gagal diam-diam. */ }
+  try { await api('/api/chat/typing', { method: 'POST', body: JSON.stringify({ typing, room: chatActiveRoom }) }); } catch { /* Indikator mengetik boleh gagal diam-diam. */ }
 }
 async function sendChatMessage() {
   const input = document.querySelector('#chat-input');
@@ -5638,7 +6112,7 @@ async function sendChatMessage() {
   const replyTo = chatReplyTo;
   setChatReply(null);
   try {
-    await api('/api/chat/messages', { method: 'POST', body: JSON.stringify({ text, ...(replyTo ? { replyToId: replyTo.id } : {}) }) });
+    await api('/api/chat/messages', { method: 'POST', body: JSON.stringify({ text, room: chatActiveRoom, ...(replyTo ? { replyToId: replyTo.id } : {}) }) });
     void sendChatTyping(false);
     await loadChatMessages();
     const list = document.querySelector('#chat-messages');
@@ -7870,7 +8344,7 @@ let memberNewCount = 0;
 function updateMenuToggleAlert() {
   const button = document.querySelector('#menu-toggle');
   if (!button) return;
-  const hasAlert = infoUpdateUnreadCount + memberNewCount + chatUnreadCount + privateLogUnreadStoryCount > 0;
+  const hasAlert = infoUpdateUnreadCount + memberNewCount + chatUnreadCount + chatRoomsOtherUnread + privateLogUnreadStoryCount > 0;
   button.classList.toggle('has-alert', hasAlert);
   button.setAttribute('aria-label', hasAlert ? 'Buka menu (ada notifikasi)' : 'Buka menu');
 }
@@ -8370,7 +8844,21 @@ document.querySelector('#chat-emoji-toggle')?.addEventListener('click', () => {
 });
 document.querySelector('#chat-mention-jump')?.addEventListener('click', () => jumpToNextChatMention());
 document.querySelector('#chat-hero-toggle')?.addEventListener('click', () => toggleChatHeroCollapsed());
-document.querySelector('#chat-wa-back')?.addEventListener('click', () => setWorkspacePage('dashboard'));
+// Tombol kembali di Obrolan: dari dalam ruang kembali ke pemilih ruang,
+// dari pemilih ruang kembali ke dashboard.
+document.querySelector('#chat-wa-back')?.addEventListener('click', () => {
+  if (chatActiveRoom) showChatRooms();
+  else setWorkspacePage('dashboard');
+});
+// Menu avatar (chat private) menutup saat ketuk di luar menu atau tekan Esc.
+document.addEventListener('click', (event) => {
+  if (!chatAvatarMenuFor) return;
+  const menu = document.querySelector('#chat-avatar-menu');
+  if (menu && !menu.contains(event.target) && !event.target.closest?.('.chat-avatar.is-tappable')) closeChatAvatarMenu();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && chatAvatarMenuFor) closeChatAvatarMenu();
+});
 // Tab/aplikasi yang kembali terlihat harus langsung poll: kalau tidak,
 // indikator mengetik (yang hidupnya cuma 10 detik) sudah hilang sebelum
 // poll 5 detik berikutnya jalan — persis yang terjadi saat pindah aplikasi

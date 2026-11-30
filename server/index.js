@@ -112,13 +112,16 @@ let stalkerWriteQueue = Promise.resolve();
 let visitWriteQueue = Promise.resolve();
 let restoreInProgress = false;
 const rateLimits = new Map();
-// Obrolan: siapa sedang mengetik (userId -> { ..., until }) dan kapan terakhir
-// tiap akun mengirim pesan (batas 1 pesan/detik supaya tidak spam).
+// Obrolan: siapa sedang mengetik ("userId:ruang" -> { ..., until }) dan kapan
+// terakhir tiap akun mengirim pesan (batas 1 pesan/detik supaya tidak spam).
 const chatTyping = new Map();
 const chatSendTimes = new Map();
 // Obrolan: semua pesan chat tersimpan rapi di data/Obrolan.json
-// ({ messages: [...] }), bukan di store.json. Ditulis berurutan lewat antrean.
-let chatStore = { messages: [] };
+// ({ rooms: { public: {messages}, admin: {messages} }, private: { "idA__idB": {messages} } }),
+// bukan di store.json. Ditulis berurutan lewat antrean.
+// Ruang: 'public' (semua akun), 'admin' (khusus Admin Utama + admin biasa),
+// 'private:<userId>' (chat berdua; kuncinya pasangan id yang diurutkan).
+let chatStore = { rooms: { public: { messages: [] }, admin: { messages: [] } }, private: {} };
 let chatWriteQueue = Promise.resolve();
 function saveChatMessages() {
   const operation = chatWriteQueue.then(async () => {
@@ -126,6 +129,91 @@ function saveChatMessages() {
   });
   chatWriteQueue = operation.then(() => undefined, () => undefined);
   return operation;
+}
+
+// Penanda sudah dibaca per akun per ruang (data/chat-seen.json): dipakai
+// pemilih ruang untuk menghitung pesan yang belum dibaca tiap ruang.
+const CHAT_SEEN_FILE = path.join(DATA_DIR, 'chat-seen.json');
+let chatSeenStore = {};
+let chatSeenWriteQueue = Promise.resolve();
+function saveChatSeen() {
+  const operation = chatSeenWriteQueue.then(async () => {
+    await atomicWriteJson(CHAT_SEEN_FILE, chatSeenStore);
+  });
+  chatSeenWriteQueue = operation.then(() => undefined, () => undefined);
+  return operation;
+}
+function chatPrivateKey(a, b) {
+  return [String(a), String(b)].sort().join('__');
+}
+// Daftar pesan sebuah ruang ('public' | 'admin' | 'private:<id lain>').
+// Private dibuat saat pesan pertama dikirim (create = true).
+function chatMessagesFor(user, room, create = false) {
+  if (room === 'public') return chatStore.rooms.public.messages;
+  if (room === 'admin') return chatStore.rooms.admin.messages;
+  if (typeof room === 'string' && room.startsWith('private:')) {
+    const otherId = room.slice('private:'.length);
+    if (!otherId || otherId === user.id) return null;
+    const key = chatPrivateKey(user.id, otherId);
+    if (!chatStore.private[key]) {
+      if (!create) return null;
+      chatStore.private[key] = { messages: [] };
+    }
+    return chatStore.private[key].messages;
+  }
+  return null;
+}
+// Siapa boleh masuk ruang ini (dipakai semua endpoint chat).
+function chatCanAccessRoom(user, room) {
+  if (room === 'public') return true;
+  if (room === 'admin') return user.role === 'admin';
+  if (typeof room === 'string' && room.startsWith('private:')) {
+    const otherId = room.slice('private:'.length);
+    if (!otherId || otherId === user.id) return false;
+    return Boolean(store.users.find((item) => item.id === otherId));
+  }
+  return false;
+}
+function chatRoomAccessError(room) {
+  if (room === 'admin') return 'Obrolan Admin hanya untuk Admin Utama dan admin.';
+  if (typeof room === 'string' && room.startsWith('private:')) return 'Chat private ini bukan untukmu.';
+  return 'Ruang obrolan tidak ditemukan.';
+}
+function chatRoomUnread(userId, room, messages) {
+  const seenAt = chatSeenStore[userId]?.[room];
+  return messages.filter((message) => message.userId !== userId && (!seenAt || message.createdAt > seenAt)).length;
+}
+async function chatMarkRoomSeen(userId, room, messages) {
+  const latest = messages.at(-1);
+  if (!chatSeenStore[userId]) chatSeenStore[userId] = {};
+  chatSeenStore[userId][room] = latest?.createdAt || new Date().toISOString();
+  await saveChatSeen();
+}
+// Kehadiran panel seseorang (dipakai centang terkirim dan status Online di
+// chat private): sesi aktif bila heartbeat 25 detik terakhir masih dalam
+// jendela 75 detik, sama seperti titik Online di daftar member.
+function chatUserPresence(userId) {
+  const activeSince = Date.now() - 75_000;
+  const userSessions = (store.sessions || []).filter((session) => session.userId === userId);
+  const latestPanelSession = [...userSessions]
+    .sort((a, b) => Number(b.lastSeen || 0) - Number(a.lastSeen || 0))[0];
+  const activeSession = userSessions
+    .filter((session) => session.expiresAt > Date.now() && session.lastSeen >= activeSince)
+    .sort((a, b) => b.lastSeen - a.lastSeen)[0];
+  return { panelActive: Boolean(activeSession), lastSeen: latestPanelSession?.lastSeen || null };
+}
+// Status centang pesan sendiri di chat private (khusus 1 lawan 1): dibaca
+// bila lawan sudah menandai ruang ini sudah dibaca sampai pesan ini,
+// terkirim ke perangkat bila lawan sedang online, kalau tidak terkirim saja.
+function chatPrivateMessageStatus(viewer, otherId, room, message, presence) {
+  if (message.userId !== viewer.id) return undefined;
+  // Penanda baca lawan disimpan dengan sudut pandang lawan: dari sisi lawan,
+  // ruang ini bernama private:<id pengirim>, bukan private:<id lawan>.
+  const otherRoom = `private:${viewer.id}`;
+  const seenAt = chatSeenStore[otherId]?.[otherRoom];
+  if (seenAt && String(message.createdAt || '') <= seenAt) return 'read';
+  if (presence?.panelActive) return 'delivered';
+  return 'sent';
 }
 
 function normalizeEmail(value) {
@@ -750,18 +838,46 @@ async function initializeStore() {
   }
 
   // Obrolan: semua pesan chat tersimpan rapi di data/Obrolan.json (bukan di
-  // store.json). Migrasi sekali saat file belum ada: pesan lama dari
-  // store.chatMessages dipindah ke file ini.
+  // store.json). Format v2: { rooms: { public, admin }, private: {...} }.
+  // Format v1 ({ messages: [...] }) dimigrasikan sekali ke ruang public;
+  // kalau file belum ada, pesan lama dari store.chatMessages dipindah ke
+  // ruang public juga.
+  const migrateChatV1 = (messages) => ({
+    rooms: { public: { messages: Array.isArray(messages) ? messages.slice(-CHAT_MAX_MESSAGES) : [] }, admin: { messages: [] } },
+    private: {},
+  });
   try {
     const rawChat = await fs.readFile(CHAT_FILE, 'utf8');
     const parsedChat = JSON.parse(rawChat);
-    if (!parsedChat || !Array.isArray(parsedChat.messages)) throw new Error('Format Obrolan.json tidak valid.');
-    chatStore = { messages: parsedChat.messages };
+    if (!parsedChat || typeof parsedChat !== 'object') throw new Error('Format Obrolan.json tidak valid.');
+    if (Array.isArray(parsedChat.messages)) {
+      chatStore = migrateChatV1(parsedChat.messages);
+      await atomicWriteJson(CHAT_FILE, chatStore);
+    } else if (parsedChat.rooms && Array.isArray(parsedChat.rooms.public?.messages) && Array.isArray(parsedChat.rooms.admin?.messages)) {
+      chatStore = {
+        rooms: {
+          public: { messages: parsedChat.rooms.public.messages.slice(-CHAT_MAX_MESSAGES) },
+          admin: { messages: parsedChat.rooms.admin.messages.slice(-CHAT_MAX_MESSAGES) },
+        },
+        private: (parsedChat.private && typeof parsedChat.private === 'object' && !Array.isArray(parsedChat.private)) ? parsedChat.private : {},
+      };
+    } else {
+      throw new Error('Format Obrolan.json tidak valid.');
+    }
     await fs.chmod(CHAT_FILE, 0o600).catch(() => {});
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
-    chatStore = { messages: Array.isArray(store.chatMessages) ? store.chatMessages.slice(-CHAT_MAX_MESSAGES) : [] };
+    chatStore = migrateChatV1(store.chatMessages);
     await atomicWriteJson(CHAT_FILE, chatStore);
+  }
+  // Penanda sudah dibaca per ruang (data/chat-seen.json); tidak ada tidak apa-apa.
+  try {
+    const rawSeen = await fs.readFile(CHAT_SEEN_FILE, 'utf8');
+    const parsedSeen = JSON.parse(rawSeen);
+    chatSeenStore = (parsedSeen && typeof parsedSeen === 'object' && !Array.isArray(parsedSeen)) ? parsedSeen : {};
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    chatSeenStore = {};
   }
   // Bersihkan field lama dari store.json bila masih ada (pesan sudah pindah ke Obrolan.json).
   if (Array.isArray(store.chatMessages)) {
@@ -2817,15 +2933,19 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, { logs });
   }
   // --- Obrolan: chat realtime semua akun (Admin Utama, admin, member) ---
-  // Pesan hanya teks + emoji (tanpa media). Disimpan rapi di data/Obrolan.json,
-  // maksimal 200 pesan terakhir; GET mengembalikan 100 terakhir + siapa yang
-  // sedang mengetik.
+  // Ruang: 'public' (semua akun), 'admin' (khusus Admin Utama + admin biasa),
+  // 'private:<userId>' (chat berdua). Pesan hanya teks + emoji (tanpa media).
+  // Disimpan rapi di data/Obrolan.json, maksimal 200 pesan terakhir per ruang;
+  // GET mengembalikan 100 terakhir + siapa yang sedang mengetik di ruang itu.
   if (route === 'GET /api/chat/messages') {
     if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
+    const room = String(url.searchParams.get('room') || 'public');
+    if (!chatCanAccessRoom(user, room)) return sendError(res, 403, chatRoomAccessError(room));
+    const roomMessages = chatMessagesFor(user, room) || [];
     // Avatar (dan nama) pengirim diambil dari data akun saat ini, bukan dari
     // foto yang tersimpan saat pesan dikirim — kalau tidak, pesan lama tetap
     // memakai avatar lama walau pemiliknya sudah ganti foto di Profil akun.
-    const messages = chatStore.messages.slice(-100).map((message) => {
+    const messages = roomMessages.slice(-100).map((message) => {
       const sender = store.users.find((item) => item.id === message.userId);
       if (!sender) return message;
       return {
@@ -2841,9 +2961,24 @@ async function handleApi(req, res, url) {
       // Selama orang terus mengetik, tiap ketikan memperbarui jendela 12
       // detiknya, jadi indikator tampil realtime selama mengetik dan hilang
       // sendiri 12 detik setelah berhenti (atau langsung saat pesannya terkirim).
-      .filter((entry) => entry.userId !== user.id && entry.until > now)
+      .filter((entry) => entry.room === room && entry.userId !== user.id && entry.until > now)
       .map(({ userId, username, displayName, avatar, role, isMainAdmin }) => ({ userId, username, displayName, avatar, role, isMainAdmin }));
-    return sendJson(res, 200, { messages, typing });
+    // Chat private: status centang pesan sendiri + kehadiran lawan bicara
+    // (dipakai subtitle Online / terakhir dilihat di layar pengirim).
+    let presence = null;
+    let outMessages = messages;
+    if (room.startsWith('private:')) {
+      const otherId = room.slice('private:'.length);
+      const other = store.users.find((item) => item.id === otherId);
+      if (other) {
+        presence = { userId: other.id, ...chatUserPresence(other.id) };
+        outMessages = messages.map((message) => {
+          const status = chatPrivateMessageStatus(user, other.id, room, message, presence);
+          return status ? { ...message, status } : message;
+        });
+      }
+    }
+    return sendJson(res, 200, { messages: outMessages, typing, room, presence });
   }
   if (route === 'POST /api/chat/messages') {
     if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
@@ -2851,14 +2986,18 @@ async function handleApi(req, res, url) {
     if (!freshUser) return sendError(res, 401, 'Silakan masuk kembali.');
     if (isBannedAccount(freshUser)) return sendJson(res, 403, { error: BANNED_LOGIN_NOTICE, banned: true });
     const body = await readJson(req);
+    const room = String(body.room || 'public');
+    if (!chatCanAccessRoom(freshUser, room)) return sendError(res, 403, chatRoomAccessError(room));
     const text = String(body.text || '').trim();
     if (!text) return sendError(res, 400, 'Tulis pesan dulu.');
     if (text.length > 1000) return sendError(res, 400, 'Pesan maksimal 1000 karakter.');
     const lastSend = chatSendTimes.get(user.id) || 0;
     if (Date.now() - lastSend < 1000) return sendError(res, 429, 'Terlalu cepat, tunggu sebentar.');
+    const roomMessages = chatMessagesFor(freshUser, room, true);
+    if (!roomMessages) return sendError(res, 400, 'Ruang obrolan tidak ditemukan.');
     let replyTo = null;
     if (body.replyToId) {
-      const original = chatStore.messages.find((item) => item.id === String(body.replyToId));
+      const original = roomMessages.find((item) => item.id === String(body.replyToId));
       if (!original) return sendError(res, 400, 'Pesan yang dibalas tidak ditemukan.');
       replyTo = { id: original.id, userId: original.userId, username: original.username, displayName: original.displayName, text: String(original.text || '').slice(0, 200), role: original.role || 'member', isMainAdmin: Boolean(original.isMainAdmin) };
     }
@@ -2874,32 +3013,41 @@ async function handleApi(req, res, url) {
       replyTo,
       createdAt: new Date().toISOString(),
     };
-    chatStore.messages = [...chatStore.messages, message].slice(-CHAT_MAX_MESSAGES);
+    roomMessages.push(message);
+    if (roomMessages.length > CHAT_MAX_MESSAGES) roomMessages.splice(0, roomMessages.length - CHAT_MAX_MESSAGES);
     await saveChatMessages();
     chatSendTimes.set(user.id, Date.now());
-    chatTyping.delete(user.id);
+    chatTyping.delete(`${user.id}:${room}`);
+    // Pengirim otomatis sudah membaca ruangnya sendiri.
+    await chatMarkRoomSeen(user.id, room, roomMessages);
     return sendJson(res, 200, { message });
   }
   if (route === 'POST /api/chat/messages/delete') {
     if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
     const body = await readJson(req);
+    const room = String(body.room || 'public');
+    if (!chatCanAccessRoom(user, room)) return sendError(res, 403, chatRoomAccessError(room));
+    const roomMessages = chatMessagesFor(user, room) || [];
     const id = String(body.id || '');
-    const index = chatStore.messages.findIndex((item) => item.id === id);
+    const index = roomMessages.findIndex((item) => item.id === id);
     if (index === -1) return sendError(res, 404, 'Pesan tidak ditemukan.');
-    const target = chatStore.messages[index];
+    const target = roomMessages[index];
     // Pesan sendiri boleh dihapus siapa pun; pesan orang lain hanya Admin Utama.
     if (target.userId !== user.id && !isMainAdmin(user)) return sendError(res, 403, 'Hanya pemilik pesan atau Admin Utama yang bisa menghapus pesan ini.');
-    chatStore.messages.splice(index, 1);
+    roomMessages.splice(index, 1);
     await saveChatMessages();
     return sendJson(res, 200, { ok: true });
   }
   if (route === 'POST /api/chat/messages/edit') {
     if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
     const body = await readJson(req);
+    const room = String(body.room || 'public');
+    if (!chatCanAccessRoom(user, room)) return sendError(res, 403, chatRoomAccessError(room));
+    const roomMessages = chatMessagesFor(user, room) || [];
     const id = String(body.id || '');
-    const index = chatStore.messages.findIndex((item) => item.id === id);
+    const index = roomMessages.findIndex((item) => item.id === id);
     if (index === -1) return sendError(res, 404, 'Pesan tidak ditemukan.');
-    const target = chatStore.messages[index];
+    const target = roomMessages[index];
     // Edit hanya untuk pemilik pesan: Admin Utama pun tidak boleh mengedit
     // pesan orang lain (beda dengan hapus) — "edit pesan masing-masing".
     if (target.userId !== user.id) return sendError(res, 403, 'Hanya pemilik pesan yang bisa mengedit pesan ini.');
@@ -2915,18 +3063,75 @@ async function handleApi(req, res, url) {
   if (route === 'POST /api/chat/typing') {
     if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
     const body = await readJson(req);
+    const room = String(body.room || 'public');
+    if (!chatCanAccessRoom(user, room)) return sendError(res, 403, chatRoomAccessError(room));
     if (body.typing === true) {
       // Jendela typing 12 detik, bukan 5: poll penerima tiap 5 detik dan
       // satu poll yang terlewat (permintaan masih jalan / panel sibuk) tidak
       // boleh menghilangkan indikator — dengan 5 detik, sekali poll kelewat
       // saja typing sudah tidak pernah terlihat walau orangnya masih mengetik.
       // Tiap ketikan memperbarui jendela ini, jadi indikator tampil realtime
-      // selama orang mengetik tanpa batas durasi dari mulai mengetik.
+      // selama mengetik tanpa batas durasi dari mulai mengetik.
       const now = Date.now();
-      chatTyping.set(user.id, { userId: user.id, username: user.username, displayName: user.displayName || user.username, avatar: sanitizeAvatar(user.avatar), role: user.role, isMainAdmin: isMainAdmin(user), until: now + CHAT_TYPING_WINDOW_MS });
+      chatTyping.set(`${user.id}:${room}`, { userId: user.id, username: user.username, displayName: user.displayName || user.username, avatar: sanitizeAvatar(user.avatar), role: user.role, isMainAdmin: isMainAdmin(user), room, until: now + CHAT_TYPING_WINDOW_MS });
     } else {
-      chatTyping.delete(user.id);
+      chatTyping.delete(`${user.id}:${room}`);
     }
+    return sendJson(res, 200, { ok: true });
+  }
+  // Pemilih ruang: daftar ruang yang bisa dimasuki akun ini + chat private
+  // yang sudah ada, lengkap dengan pesan terakhir dan hitungan belum dibaca
+  // tiap ruang (dipakai badge di pemilih ruang dan di menu Obrolan).
+  if (route === 'GET /api/chat/rooms') {
+    if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
+    const resolveSender = (message) => {
+      const sender = store.users.find((item) => item.id === message.userId);
+      return sender ? { ...message, displayName: sender.displayName || sender.username, avatar: sanitizeAvatar(sender.avatar), role: sender.role, isMainAdmin: isMainAdmin(sender) } : message;
+    };
+    const summarize = (room, messages) => {
+      const last = messages.at(-1);
+      return {
+        id: room,
+        lastMessage: last ? { text: last.text, createdAt: last.createdAt, userId: last.userId, displayName: resolveSender(last).displayName } : null,
+        unread: chatRoomUnread(user.id, room, messages),
+      };
+    };
+    const rooms = [summarize('public', chatStore.rooms.public.messages)];
+    // Ruang Admin terlihat juga oleh member (terkunci): mereka harus bisa
+    // mengetuknya dan mendapat notifikasi di layar, bukan tidak tahu ada.
+    // Isi dan hitungannya tidak dibocorkan — member hanya melihat locked.
+    if (user.role === 'admin') rooms.push(summarize('admin', chatStore.rooms.admin.messages));
+    else rooms.push({ id: 'admin', locked: true, lastMessage: null, unread: 0 });
+    // Ruang dengan pesan terbaru di atas (yang paling baru pesannya duluan);
+    // ruang terkunci tanpa pesan jatuh ke bawah sendiri.
+    rooms.sort((a, b) => (String(b.lastMessage?.createdAt || '') < String(a.lastMessage?.createdAt || '') ? -1 : 1));
+    const privates = [];
+    for (const [key, entry] of Object.entries(chatStore.private)) {
+      const ids = key.split('__');
+      if (!ids.includes(user.id)) continue;
+      const otherId = ids.find((id) => id !== user.id);
+      const other = store.users.find((item) => item.id === otherId);
+      if (!other) continue;
+      const messages = Array.isArray(entry.messages) ? entry.messages : [];
+      const presence = chatUserPresence(other.id);
+      privates.push({
+        id: `private:${other.id}`,
+        with: { id: other.id, username: other.username, displayName: other.displayName || other.username, avatar: sanitizeAvatar(other.avatar), role: other.role, isMainAdmin: isMainAdmin(other), panelActive: presence.panelActive, lastSeen: presence.lastSeen },
+        ...summarize(`private:${other.id}`, messages),
+      });
+    }
+    // Chat private terbaru di atas (yang paling baru pesannya duluan).
+    privates.sort((a, b) => (String(b.lastMessage?.createdAt || '') < String(a.lastMessage?.createdAt || '') ? -1 : 1));
+    return sendJson(res, 200, { rooms, private: privates });
+  }
+  // Tandai satu ruang sudah dibaca (dipanggil saat ruang dibuka).
+  if (route === 'POST /api/chat/seen') {
+    if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
+    const body = await readJson(req);
+    const room = String(body.room || 'public');
+    if (!chatCanAccessRoom(user, room)) return sendError(res, 403, chatRoomAccessError(room));
+    const roomMessages = chatMessagesFor(user, room) || [];
+    await chatMarkRoomSeen(user.id, room, roomMessages);
     return sendJson(res, 200, { ok: true });
   }
   if (route === 'POST /api/pairing/start') {

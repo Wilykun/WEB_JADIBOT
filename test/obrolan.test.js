@@ -400,11 +400,12 @@ test('Obrolan: indikator mengetik menampilkan avatar + nama kecil, banyak orang 
 
 test('Obrolan: semua pesan tersimpan rapi di data/Obrolan.json, bukan di store.json', () => {
   assert.ok(serverJs.includes("const CHAT_FILE = path.join(DATA_DIR, 'Obrolan.json');"), 'server harus memakai file Obrolan.json di folder data');
-  assert.ok(serverJs.includes('let chatStore = { messages: [] };'), 'pesan chat harus dimuat ke memori dari Obrolan.json');
+  assert.ok(serverJs.includes('let chatStore = { rooms: { public: { messages: [] }, admin: { messages: [] } }, private: {} };'), 'pesan chat harus dimuat ke memori dari Obrolan.json per ruang');
   assert.ok(serverJs.includes('function saveChatMessages()'), 'penyimpanan Obrolan.json harus berurutan lewat antrean');
   assert.ok(serverJs.includes('atomicWriteJson(CHAT_FILE, chatStore)'), 'pesan harus ditulis atomik ke Obrolan.json');
-  assert.ok(serverJs.includes('chatStore.messages = [...chatStore.messages, message].slice(-CHAT_MAX_MESSAGES);'), 'pesan baru harus ditambahkan ke Obrolan.json dengan batas 200');
-  assert.ok(serverJs.includes('const messages = chatStore.messages.slice(-100)'), 'baca pesan harus dari Obrolan.json');
+  assert.ok(serverJs.includes('roomMessages.push(message);'), 'pesan baru harus ditambahkan ke ruangnya di Obrolan.json');
+  assert.ok(serverJs.includes('if (roomMessages.length > CHAT_MAX_MESSAGES) roomMessages.splice(0, roomMessages.length - CHAT_MAX_MESSAGES);'), 'tiap ruang dibatasi 200 pesan terakhir');
+  assert.ok(serverJs.includes('const roomMessages = chatMessagesFor(user, room) || [];'), 'baca pesan harus dari ruang yang diminta');
   assert.ok(serverJs.includes('store.chatMessages'), 'migrasi harus membaca pesan lama dari store.chatMessages');
   assert.ok(serverJs.includes('delete store.chatMessages;'), 'field lama harus dibersihkan dari store.json setelah migrasi');
   assert.ok(!/next\.chatMessages\s*=/.test(serverJs), 'server tidak boleh lagi menulis pesan ke store.json');
@@ -483,7 +484,7 @@ test('Obrolan: hapus pesan — sendiri boleh, orang lain hanya Admin Utama', () 
   assert.ok(row.includes("api('/api/chat/messages/delete', { method: 'POST'"), 'hapus pesan harus POST ke /api/chat/messages/delete');
   // Body harus JSON.stringify: objek mentah diubah fetch jadi "[object Object]"
   // sehingga server menolaknya 400 dan pesan tidak terhapus di browser.
-  assert.ok(row.includes('body: JSON.stringify({ id: message.id })'), 'hapus harus mengirim body sebagai JSON, bukan objek mentah');
+  assert.ok(row.includes('body: JSON.stringify({ id: message.id, room: chatActiveRoom })'), 'hapus harus mengirim body sebagai JSON beserta ruangnya, bukan objek mentah');
   assert.ok(row.includes("if (chatReplyTo?.id === message.id) setChatReply(null);"), 'balasan ke pesan yang dihapus harus dibersihkan');
   assert.ok(css.includes('.chat-bubble-actions{display:flex;align-items:center;gap:2px}'), 'tombol Balas dan Hapus harus sebaris di kanan meta');
   assert.ok(css.includes('.chat-delete-btn{'), 'tombol hapus harus punya gaya sendiri');
@@ -503,7 +504,7 @@ test('Obrolan: edit pesan — hanya pemilik, realtime, ada label diedit', () => 
   assert.ok(appJs.includes("await api('/api/chat/messages/edit', { method: 'POST'"), 'simpan edit harus POST ke /api/chat/messages/edit');
   // Body harus JSON.stringify: objek mentah diubah fetch jadi "[object Object]"
   // sehingga server menolaknya 400 — pola yang sama sempat merusak tombol Hapus.
-  assert.ok(appJs.includes('body: JSON.stringify({ id: message.id, text: next })'), 'edit harus mengirim body sebagai JSON, bukan objek mentah');
+  assert.ok(appJs.includes('body: JSON.stringify({ id: message.id, text: next, room: chatActiveRoom })'), 'edit harus mengirim body sebagai JSON beserta ruangnya, bukan objek mentah');
   assert.ok(row.includes("textarea.className = 'chat-edit-textarea'"), 'edit harus membuka textarea di dalam bubble');
   assert.ok(row.includes("saveButton.textContent = 'Simpan'"), 'editor harus punya tombol Simpan');
   assert.ok(row.includes("cancelButton.textContent = 'Batal'"), 'editor harus punya tombol Batal');
@@ -635,8 +636,9 @@ test('server Obrolan: kirim + baca + balas + mengetik + batas, hanya untuk yang 
     assert.equal(empty.payload.messages.length, 1, 'pesan lama dari store.json harus ikut pindah ke Obrolan.json');
     assert.equal(empty.payload.messages[0].text, 'Pesan lama dari migrasi');
     const chatFile = JSON.parse(await readFile(path.join(dataDir, 'Obrolan.json'), 'utf8'));
-    assert.equal(chatFile.messages.length, 1, 'Obrolan.json harus berisi pesan hasil migrasi');
-    assert.equal(chatFile.messages[0].text, 'Pesan lama dari migrasi');
+    assert.equal(chatFile.rooms.public.messages.length, 1, 'Obrolan.json harus berisi pesan hasil migrasi di ruang public');
+    assert.equal(chatFile.rooms.public.messages[0].text, 'Pesan lama dari migrasi');
+    assert.deepEqual(chatFile.rooms.admin.messages, [], 'ruang admin harus kosong setelah migrasi');
     const storeAfterStart = JSON.parse(await readFile(path.join(dataDir, 'store.json'), 'utf8'));
     assert.equal(storeAfterStart.chatMessages, undefined, 'field chatMessages lama harus dibersihkan dari store.json');
 
@@ -787,12 +789,333 @@ test('server Obrolan: kirim + baca + balas + mengetik + batas, hanya untuk yang 
     assert.equal(all.payload.messages[2].text, 'Pesan sudah diedit');
     assert.equal(all.payload.messages[3].text, 'Balasan ke pesan edit');
     const chatFileFinal = JSON.parse(await readFile(path.join(dataDir, 'Obrolan.json'), 'utf8'));
-    assert.equal(chatFileFinal.messages.length, 4, 'Obrolan.json di disk harus berisi semua pesan');
-    assert.equal(chatFileFinal.messages[1].text, 'sudah boleh lagi');
-    assert.equal(chatFileFinal.messages[2].text, 'Pesan sudah diedit');
-    assert.equal(chatFileFinal.messages[2].edited, true, 'Obrolan.json harus menyimpan penanda diedit');
+    assert.equal(chatFileFinal.rooms.public.messages.length, 4, 'Obrolan.json di disk harus berisi semua pesan public');
+    assert.equal(chatFileFinal.rooms.public.messages[1].text, 'sudah boleh lagi');
+    assert.equal(chatFileFinal.rooms.public.messages[2].text, 'Pesan sudah diedit');
+    assert.equal(chatFileFinal.rooms.public.messages[2].edited, true, 'Obrolan.json harus menyimpan penanda diedit');
   } finally {
     if (child && child.exitCode === null) child.kill('SIGTERM');
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
+test('Obrolan: ruang Public, Admin, dan chat private di server (izin + data terpisah)', () => {
+  // Akses ruang dijaga server, bukan cuma disembunyikan di layar.
+  assert.ok(serverJs.includes('function chatCanAccessRoom(user, room)'), 'server harus punya penjaga akses ruang');
+  assert.ok(serverJs.includes("if (room === 'admin') return user.role === 'admin';"), 'ruang Admin hanya untuk peran admin (Admin Utama + admin biasa)');
+  assert.ok(serverJs.includes("if (!chatCanAccessRoom(user, room)) return sendError(res, 403, chatRoomAccessError(room));"), 'endpoint yang ditolak harus 403');
+  assert.ok(serverJs.includes("if (room === 'admin') return 'Obrolan Admin hanya untuk Admin Utama dan admin.';"), 'penolakan ruang Admin harus menjelaskan alasannya');
+  assert.ok(serverJs.includes("if (typeof room === 'string' && room.startsWith('private:')) return 'Chat private ini bukan untukmu.';"), 'penolakan chat private harus menjelaskan alasannya');
+  assert.ok(serverJs.includes('function chatPrivateKey(a, b)'), 'chat private harus memakai kunci pasangan id yang diurutkan');
+  assert.ok(serverJs.includes("return [String(a), String(b)].sort().join('__');"), 'kunci pasangan harus sama dari kedua arah');
+  assert.ok(serverJs.includes('function chatMessagesFor(user, room, create = false)'), 'server harus mengambil pesan per ruang');
+  assert.ok(serverJs.includes('function chatRoomUnread(userId, room, messages)'), 'server harus menghitung pesan belum dibaca per ruang');
+  assert.ok(serverJs.includes('function chatMarkRoomSeen(userId, room, messages)'), 'server harus menandai ruang sudah dibaca');
+  assert.ok(serverJs.includes("const CHAT_SEEN_FILE = path.join(DATA_DIR, 'chat-seen.json');"), 'penanda baca harus tersimpan di data/chat-seen.json');
+  assert.ok(serverJs.includes("if (route === 'GET /api/chat/rooms')"), 'server harus punya endpoint daftar ruang');
+  assert.ok(serverJs.includes("if (route === 'POST /api/chat/seen')"), 'server harus punya endpoint tandai sudah dibaca');
+  assert.ok(serverJs.includes("if (user.role === 'admin') rooms.push(summarize('admin', chatStore.rooms.admin.messages));"), 'daftar ruang menyertakan Admin lengkap untuk akun admin');
+  assert.ok(serverJs.includes("else rooms.push({ id: 'admin', locked: true, lastMessage: null, unread: 0 });"), 'member tetap melihat ruang Admin sebagai terkunci tanpa isi yang bocor');
+  // Migrasi v1: pesan lama masuk ruang public, bukan hilang atau tercampur.
+  assert.ok(serverJs.includes('const migrateChatV1 = (messages) => ({'), 'server harus memigrasi format lama ke ruang public');
+  assert.ok(serverJs.includes("rooms: { public: { messages: Array.isArray(messages) ? messages.slice(-CHAT_MAX_MESSAGES) : [] }, admin: { messages: [] } },"), 'migrasi harus menaruh pesan lama di public dan mengosongkan admin');
+  // Indikator mengetik dipisah per ruang.
+  assert.ok(serverJs.includes('chatTyping.set(`${user.id}:${room}`'), 'mengetik harus dicatat per ruang');
+  assert.ok(serverJs.includes('.filter((entry) => entry.room === room && entry.userId !== user.id && entry.until > now)'), 'daftar mengetik harus disaring per ruang');
+  assert.ok(serverJs.includes('chatTyping.delete(`${user.id}:${room}`);'), 'mengetik harus dihapus per ruang saat pesan terkirim');
+});
+
+test('Obrolan: pemilih ruang, buka ruang, dan menu avatar di klien', () => {
+  assert.ok(html.includes('<div id="chat-rooms" class="chat-rooms" hidden>'), 'halaman harus punya pemilih ruang');
+  assert.ok(html.includes('<div id="chat-rooms-list" class="chat-rooms-list">'), 'pemilih ruang harus punya daftar ruang');
+  assert.ok(html.includes('<div id="chat-room-view" class="chat-room-view" hidden>'), 'halaman harus punya tampilan ruang');
+  assert.ok(html.includes('<div id="chat-avatar-menu" class="chat-avatar-menu" hidden></div>'), 'halaman harus punya menu avatar');
+  assert.ok(appJs.includes('function openChatRoom(room)'), 'klien harus punya pembuka ruang');
+  assert.ok(appJs.includes('function showChatRooms()'), 'klien harus punya tampilan pemilih ruang');
+  assert.ok(appJs.includes('function loadChatRooms()'), 'klien harus memuat daftar ruang dari server');
+  assert.ok(appJs.includes('function renderChatRooms()'), 'klien harus merender pemilih ruang');
+  assert.ok(appJs.includes('function renderChatRoomsBadge(total)'), 'badge menu harus memakai total semua ruang');
+  assert.ok(appJs.includes('function toggleChatAvatarMenu(message, anchor)'), 'klien harus punya menu avatar');
+  assert.ok(appJs.includes('function closeChatAvatarMenu()'), 'menu avatar harus bisa ditutup');
+  assert.ok(appJs.includes('function rememberChatPrivate(withUser)'), 'chat private yang dibuka harus diingat supaya namanya muncul di pemilih ruang');
+  assert.ok(appJs.includes('function chatPrivateWith(room)'), 'nama dan avatar lawan bicara harus bisa diambil dari daftar yang diingat bila percakapan belum ada di server');
+  assert.ok(appJs.includes('function markChatRoomSeen(room)'), 'membuka ruang harus menandai sudah dibaca di server');
+  // Masuk halaman selalu menampilkan pemilih ruang dulu.
+  const page = sliceBetween(appJs, 'function setWorkspacePage(page', "if (page === 'infoupdate') {");
+  assert.ok(page.includes('showChatRooms();'), 'masuk halaman Obrolan harus menampilkan pemilih ruang');
+  assert.ok(page.includes('markChatSeen();'), 'masuk halaman harus tetap memanggil penanda dibaca');
+  assert.ok(page.includes('startChatPolling();'), 'masuk halaman harus memulai poll realtime');
+  // Admin dikunci di klien (notif di layar) dan di server (403).
+  const open = extractFunction(appJs, 'openChatRoom');
+  assert.ok(open.includes("if (room === 'admin' && currentUser.role !== 'admin')"), 'member tidak boleh membuka ruang Admin');
+  assert.ok(open.includes("showToast('Obrolan Admin hanya untuk Admin Utama dan admin.')"), 'member yang mengetuk ruang Admin harus mendapat notifikasi di layar');
+  assert.ok(open.includes('markChatSeen();'), 'membuka ruang harus menandai sudah dibaca');
+  assert.ok(open.includes('void loadChatMessages();'), 'membuka ruang harus memuat pesannya');
+  // markChatSeen tidak boleh menghapus badge saat pemilih ruang tampil.
+  const markSeen = extractFunction(appJs, 'markChatSeen');
+  assert.ok(markSeen.includes('if (!chatActiveRoom) return;'), 'penanda dibaca harus diam bila belum ada ruang aktif');
+  assert.ok(markSeen.includes('void markChatRoomSeen(chatActiveRoom)'), 'penanda dibaca harus diteruskan ke server');
+  // Poll mengambil pesan ruang yang sedang dibuka, bukan selalu public.
+  assert.ok(appJs.includes("api(`/api/chat/messages?room=${encodeURIComponent(chatActiveRoom)}`)"), 'poll harus meminta pesan ruang aktif');
+  assert.ok(appJs.includes('if (!chatActiveRoom) {'), 'poll tidak boleh fetch saat pemilih ruang tampil');
+  // Tombol kembali: dari ruang ke pemilih ruang, dari pemilih ke dashboard.
+  assert.ok(appJs.includes('if (chatActiveRoom) showChatRooms();'), 'tombol kembali dari ruang harus ke pemilih ruang');
+  assert.ok(appJs.includes("else setWorkspacePage('dashboard');"), 'tombol kembali dari pemilih harus ke dashboard');
+  // Ketuk avatar di ruang grup membuka menu chat private.
+  const row = extractFunction(appJs, 'buildChatMessageRow');
+  assert.ok(row.includes("avatar.classList.add('is-tappable')"), 'avatar orang lain harus bisa diketuk');
+  assert.ok(row.includes('toggleChatAvatarMenu(message, avatar)'), 'ketuk avatar harus membuka menu chat private');
+  assert.ok(row.includes("chatActiveRoom === 'public' || chatActiveRoom === 'admin'"), 'menu avatar hanya di ruang grup, bukan di ruang private');
+  const menu = extractFunction(appJs, 'toggleChatAvatarMenu');
+  assert.ok(menu.includes('CHAT_PRIVATE_ICON'), 'menu avatar harus memakai ikon SVG chat private');
+  assert.ok(menu.includes('<span>Chat Private</span>'), 'menu avatar harus punya tombol Chat Private');
+  assert.ok(menu.includes('openChatRoom(`private:${message.userId}`);'), 'tombol Chat Private harus membuka chat berdua');
+  // Badge angka di atas avatar chat private.
+  assert.ok(appJs.includes("badge.className = 'chat-private-badge';"), 'avatar chat private harus punya badge angka');
+  assert.ok(appJs.includes("badge.textContent = String(item.unread);"), 'badge avatar harus menampilkan angka asli tanpa batas');
+  // Badge tiap kartu ruang juga tanpa batas 99+.
+  assert.ok(appJs.includes("badge.className = 'chat-room-badge';"), 'kartu ruang harus punya badge angka');
+  const roomsFn = extractFunction(appJs, 'renderChatRooms');
+  assert.ok(!roomsFn.includes("'99+'"), 'badge ruang tidak boleh dibatasi 99+');
+  // Ikon kartu ruang memakai SVG, bukan emoji.
+  assert.ok(!roomsFn.includes('🌐') && !roomsFn.includes('🛡️') && !roomsFn.includes('🔒'), 'ikon kartu ruang tidak boleh emoji');
+  assert.ok(roomsFn.includes('CHAT_ROOM_PUBLIC_ICON') && roomsFn.includes('CHAT_ROOM_ADMIN_ICON') && roomsFn.includes('CHAT_ROOM_LOCK_ICON'), 'ikon kartu ruang harus SVG globe, perisai, dan gembok');
+  assert.ok(css.includes('.chat-room-icon svg{width:20px;height:20px'), 'ikon SVG kartu ruang harus punya ukuran');
+  assert.ok(css.includes('.chat-room-lock svg{width:14px;height:14px'), 'ikon gembok SVG harus punya ukuran');
+  // Judul dan chip hero mengikuti ruang yang dibuka.
+  const hero = extractFunction(appJs, 'renderChatHero');
+  assert.ok(hero.includes("title.textContent = chatRoomDisplayName(chatActiveRoom);"), 'judul hero harus nama ruang yang dibuka');
+  assert.ok(hero.includes("chip.textContent = chatActiveRoom === 'public' ? 'PUBLIC' : chatActiveRoom === 'admin' ? 'ADMIN' : 'PRIVATE';"), 'chip hero harus menyebut jenis ruang');
+  assert.ok(hero.includes("img.className = 'chat-hero-avatar';"), 'hero chat private harus memakai avatar lawan bicara');
+  // Tombol kembali di atas hero: tampil di semua ukuran (bukan cuma HP),
+  // dari ruang kembali ke daftar ruang, dari pemilih kembali ke dashboard.
+  assert.ok(css.includes('.chat-wa-back{display:inline-flex;flex:none;width:36px;height:36px'), 'tombol kembali harus tampil di desktop dan HP dengan ukuran tetap 36px');
+  assert.ok(!css.includes('.chat-wa-back{display:none'), 'tombol kembali tidak boleh disembunyikan di desktop');
+  assert.ok(appJs.includes('if (chatActiveRoom) showChatRooms();'), 'tombol kembali dari ruang harus ke pemilih ruang');
+  assert.ok(hero.includes("back.setAttribute('aria-label', 'Kembali ke daftar ruang');"), 'label tombol kembali di dalam ruang harus ke daftar ruang');
+  assert.ok(hero.includes("back.setAttribute('aria-label', 'Kembali ke dashboard');"), 'label tombol kembali di pemilih harus ke dashboard');
+  // Centang dibaca di chat private: satu centang terkirim, dua abu-abu
+  // terkirim ke perangkat, dua biru dibaca; grup tetap dua centang.
+  const rowTicks = extractFunction(appJs, 'buildChatMessageRow');
+  assert.ok(rowTicks.includes("ticks.textContent = status === 'sent' ? '✓' : '✓✓';"), 'centang private harus satu saat terkirim, dua saat sudah sampai/dibaca');
+  assert.ok(rowTicks.includes("ticks.classList.add('is-read')"), 'centang dibaca harus berwarna biru');
+  assert.ok(rowTicks.includes('chatRoomIsPrivate(chatActiveRoom)'), 'status centang hanya berlaku di chat private');
+  assert.ok(css.includes('.chat-ticks.is-read{color:#53bdeb}'), 'centang biru harus memakai warna biru WhatsApp');
+  // Subtitle chat private ala WhatsApp: Online / terakhir dilihat, bukan 'Kamu'.
+  const subtitleFn = extractFunction(appJs, 'renderChatWaSubtitle');
+  assert.ok(subtitleFn.includes("el.textContent = 'Online';"), 'subtitle private harus Online saat lawan online');
+  assert.ok(subtitleFn.includes('terakhir dilihat'), 'subtitle private harus menampilkan terakhir dilihat saat lawan offline');
+  assert.ok(subtitleFn.includes('chatLastSeenLabel(presence.lastSeen)'), 'terakhir dilihat harus memakai label relatif WIB');
+  // Tanda centang ikut dihitung supaya poll merender ulang saat status berubah.
+  assert.ok(appJs.includes("message.status || ''"), 'tanda pesan harus menghitung status centang');
+  // Penanda baca lokal dipisah per ruang supaya badge tidak tercampur.
+  assert.ok(appJs.includes('function chatRoomStorageSuffix()'), 'kunci storage harus membedakan ruang');
+  assert.ok(appJs.includes("return `readsw-chat-unread-${currentUser?.id || 'anon'}-${chatRoomStorageSuffix()}`;"), 'badge lokal harus per ruang');
+  // Kirim, ketik, hapus, dan edit membawa ruangnya.
+  assert.ok(appJs.includes('room: chatActiveRoom'), 'kirim/ketik/hapus/edit harus menyertakan ruang aktif');
+});
+
+test('Obrolan: pemilih ruang rapi di HP 390px', () => {
+  assert.ok(css.includes('#chat-rooms[hidden],#chat-room-view[hidden],#chat-avatar-menu[hidden]{display:none!important}'), 'pemilih ruang dan tampilan ruang harus saling bergantian lewat hidden');
+  assert.ok(css.includes('.chat-room-view{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}'), 'tampilan ruang harus mengisi halaman seperti daftar pesan lama');
+  assert.ok(css.includes('.chat-rooms{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px}'), 'pemilih ruang harus bisa digulir dan mengisi sisa layar');
+  assert.ok(css.includes('.chat-room-card{position:relative;display:flex;align-items:flex-start;gap:10px;width:100%'), 'kartu ruang harus selebar layar');
+  assert.ok(css.includes('.chat-room-preview{font-size:11px;color:#a5b3bb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'), 'pratinjau pesan terakhir harus satu baris terpotong rapi');
+  assert.ok(css.includes('.chat-private-badge{position:absolute;top:-4px;right:-4px;'), 'badge angka harus menempel di sudut kanan atas avatar');
+  assert.ok(css.includes('.chat-avatar-menu{position:fixed;z-index:60;'), 'menu avatar harus mengambang di atas daftar');
+  assert.ok(css.includes('.chat-avatar-menu-private{display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px'), 'tombol Chat Private harus mudah diketuk');
+  assert.ok(css.includes('@media(max-width:560px){.chat-rooms{padding:10px}'), 'pemilih ruang harus punya aturan HP sendiri');
+});
+
+test('server Obrolan: ruang Admin terkunci untuk member, chat private terpisah tiap pasangan', { timeout: 60_000 }, async () => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), 'readsw-chat-rooms-test-'));
+  const root = path.join(temp, 'project');
+  const dataDir = path.join(root, 'runtime-data');
+  const adminPassword = 'FixtureAdmin-Only-Password!';
+  const memberPassword = 'FixtureMember-Only-Password!';
+  const member2Password = 'FixtureMember2-Only-Password!';
+  let child;
+  try {
+    await mkdir(root, { recursive: true });
+    await cp(path.join(sourceRoot, 'server'), path.join(root, 'server'), { recursive: true });
+    await cp(path.join(sourceRoot, 'public'), path.join(root, 'public'), { recursive: true });
+    await cp(path.join(sourceRoot, 'package.json'), path.join(root, 'package.json'));
+    await symlink(path.join(sourceRoot, 'node_modules'), path.join(root, 'node_modules'), 'dir');
+    await mkdir(dataDir, { recursive: true });
+    const admin = fixtureUser('fixtureadmin', 'fixtureadmin@example.test', 'admin', adminPassword);
+    const member = fixtureUser('fixturemember', 'fixturemember@example.test', 'member', memberPassword);
+    const member2 = fixtureUser('fixturemember2', 'fixturemember2@example.test', 'member', member2Password);
+    const offline = fixtureUser('fixtureoffline', 'fixtureoffline@example.test', 'member', 'FixtureOffline-Only-Password!');
+    await writeFile(path.join(dataDir, 'store.json'), JSON.stringify({
+      users: [admin, member, member2, offline], pendingRegistrations: [], bots: [], sessions: [], pairingLogs: [], loginHistory: [],
+    }));
+    const port = await unusedPort();
+    const base = `http://127.0.0.1:${port}`;
+    child = spawn(process.execPath, [path.join(root, 'server/index.js')], {
+      cwd: root,
+      env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), PANEL_DATA_DIR: 'runtime-data', SESSION_SECRET: randomBytes(48).toString('base64url'), NODE_ENV: 'test', BOOTSTRAP_ADMIN_USERNAME: 'fixtureadmin' },
+      stdio: 'ignore',
+    });
+    let ready = false;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (child.exitCode !== null) throw new Error(`fixture server exited with code ${child.exitCode}`);
+      try {
+        const response = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(500) });
+        if (response.ok) { ready = true; break; }
+      } catch { /* Wait briefly for local fixture startup. */ }
+      await wait(100);
+    }
+    assert.equal(ready, true, 'isolated fixture server should start');
+
+    const adminLogin = await jsonRequest(base, '/api/auth/login', { method: 'POST', body: { identifier: 'fixtureadmin', password: adminPassword } });
+    const memberLogin = await jsonRequest(base, '/api/auth/login', { method: 'POST', body: { identifier: 'fixturemember', password: memberPassword } });
+    const member2Login = await jsonRequest(base, '/api/auth/login', { method: 'POST', body: { identifier: 'fixturemember2', password: member2Password } });
+    assert.equal(adminLogin.status, 200);
+    assert.equal(memberLogin.status, 200);
+    assert.equal(member2Login.status, 200);
+    const adminCookie = adminLogin.cookie;
+    const memberCookie = memberLogin.cookie;
+    const member2Cookie = member2Login.cookie;
+
+    // Ruang Admin: member ditolak baca dan kirim, admin boleh.
+    const adminRoomByMember = await jsonRequest(base, '/api/chat/messages?room=admin', { method: 'GET', cookie: memberCookie });
+    assert.equal(adminRoomByMember.status, 403, 'member tidak boleh membaca ruang Admin');
+    const adminRoomPostByMember = await jsonRequest(base, '/api/chat/messages', { method: 'POST', body: { text: 'nyusup', room: 'admin' }, cookie: memberCookie });
+    assert.equal(adminRoomPostByMember.status, 403, 'member tidak boleh mengirim ke ruang Admin');
+    const adminRoomByAdmin = await jsonRequest(base, '/api/chat/messages?room=admin', { method: 'GET', cookie: adminCookie });
+    assert.equal(adminRoomByAdmin.status, 200, 'admin harus bisa membaca ruang Admin');
+    assert.equal(adminRoomByAdmin.payload.messages.length, 0, 'ruang Admin harus kosong di awal');
+    const adminRoomPost = await jsonRequest(base, '/api/chat/messages', { method: 'POST', body: { text: 'Rapat admin', room: 'admin' }, cookie: adminCookie });
+    assert.equal(adminRoomPost.status, 200, 'admin harus bisa mengirim ke ruang Admin');
+    const publicAfterAdmin = await jsonRequest(base, '/api/chat/messages', { method: 'GET', cookie: memberCookie });
+    assert.equal(publicAfterAdmin.payload.messages.length, 0, 'pesan ruang Admin tidak boleh bocor ke Public');
+    const adminRoomAfter = await jsonRequest(base, '/api/chat/messages?room=admin', { method: 'GET', cookie: adminCookie });
+    assert.equal(adminRoomAfter.payload.messages.length, 1, 'pesan admin harus ada di ruang Admin');
+    assert.equal(adminRoomAfter.payload.messages[0].text, 'Rapat admin');
+
+    // Mengetik dipisah per ruang: mengetik di Public tidak terlihat di Admin.
+    const typingPublic = await jsonRequest(base, '/api/chat/typing', { method: 'POST', body: { typing: true }, cookie: memberCookie });
+    assert.equal(typingPublic.status, 200);
+    const typingInAdmin = await jsonRequest(base, '/api/chat/messages?room=admin', { method: 'GET', cookie: adminCookie });
+    assert.equal(typingInAdmin.payload.typing.length, 0, 'mengetik di Public tidak boleh terlihat di ruang Admin');
+    const typingInPublic = await jsonRequest(base, '/api/chat/messages', { method: 'GET', cookie: adminCookie });
+    assert.equal(typingInPublic.payload.typing.length, 1, 'mengetik di Public harus terlihat di Public');
+    await jsonRequest(base, '/api/chat/typing', { method: 'POST', body: { typing: false }, cookie: memberCookie });
+
+    // Chat private: member kirim ke admin, admin balas; member lain tidak bisa
+    // membaca atau mengirim ke percakapan itu, dan tidak bisa chat dengan diri sendiri.
+    const privateSelf = await jsonRequest(base, `/api/chat/messages?room=private:${member.id}`, { method: 'GET', cookie: memberCookie });
+    assert.equal(privateSelf.status, 403, 'tidak bisa chat private dengan diri sendiri');
+    const privateUnknown = await jsonRequest(base, '/api/chat/messages?room=private:tidak-ada', { method: 'GET', cookie: memberCookie });
+    assert.equal(privateUnknown.status, 403, 'chat private ke akun yang tidak ada harus ditolak');
+    const privateSend = await jsonRequest(base, '/api/chat/messages', { method: 'POST', body: { text: 'Halo admin, ini private', room: `private:${admin.id}` }, cookie: memberCookie });
+    assert.equal(privateSend.status, 200, 'member harus bisa mengirim chat private ke admin');
+    // Isolasi pasangan: alamat private:<member> dari member lain adalah
+    // percakapan member lain itu sendiri dengan member (kosong), BUKAN
+    // percakapan member dengan admin — pesan member-admin tidak boleh terlihat.
+    const privateByOther = await jsonRequest(base, `/api/chat/messages?room=private:${member.id}`, { method: 'GET', cookie: member2Cookie });
+    assert.equal(privateByOther.status, 200, 'member lain boleh membuka chat privatenya sendiri dengan member');
+    assert.equal(privateByOther.payload.messages.length, 0, 'chat private member lain dengan member harus kosong — pesan member-admin tidak boleh terlihat');
+    const privateSendByOther = await jsonRequest(base, '/api/chat/messages', { method: 'POST', body: { text: 'Halo member, dari member2', room: `private:${member.id}` }, cookie: member2Cookie });
+    assert.equal(privateSendByOther.status, 200, 'member lain harus bisa mengirim chat private ke member');
+    await wait(1100);
+    const privateReply = await jsonRequest(base, '/api/chat/messages', { method: 'POST', body: { text: 'Balasan private', room: `private:${member.id}` }, cookie: adminCookie });
+    assert.equal(privateReply.status, 200, 'admin harus bisa membalas chat private member');
+    const privateReadByMember = await jsonRequest(base, `/api/chat/messages?room=private:${admin.id}`, { method: 'GET', cookie: memberCookie });
+    assert.equal(privateReadByMember.payload.messages.length, 2, 'member harus melihat kedua pesan private');
+    assert.equal(privateReadByMember.payload.messages[0].text, 'Halo admin, ini private');
+    assert.equal(privateReadByMember.payload.messages[1].text, 'Balasan private');
+    const privateReadByAdmin = await jsonRequest(base, `/api/chat/messages?room=private:${member.id}`, { method: 'GET', cookie: adminCookie });
+    assert.equal(privateReadByAdmin.payload.messages.length, 2, 'admin harus melihat percakapan yang sama dari arah sebaliknya');
+    const publicAfterPrivate = await jsonRequest(base, '/api/chat/messages', { method: 'GET', cookie: memberCookie });
+    assert.equal(publicAfterPrivate.payload.messages.length, 0, 'pesan private tidak boleh bocor ke Public');
+
+    // Daftar ruang + badge: member tidak melihat ruang Admin; admin melihat
+    // private; pesan sendiri tidak dihitung sebagai belum dibaca.
+    const roomsMember = await jsonRequest(base, '/api/chat/rooms', { method: 'GET', cookie: memberCookie });
+    assert.equal(roomsMember.status, 200);
+    assert.deepEqual(roomsMember.payload.rooms.map((item) => item.id), ['public', 'admin'], 'member melihat Public di atas karena Admin terkunci tanpa pesan terlihat');
+    assert.equal(roomsMember.payload.rooms[1].locked, true, 'ruang Admin harus terkunci untuk member');
+    assert.equal(roomsMember.payload.rooms[1].lastMessage, null, 'isi ruang Admin tidak boleh bocor ke member');
+    assert.equal(roomsMember.payload.rooms[1].unread, 0, 'hitungan ruang Admin tidak boleh bocor ke member');
+    assert.equal(roomsMember.payload.private.length, 2, 'member harus melihat dua chat private (admin dan member2)');
+    assert.deepEqual(roomsMember.payload.private.map((item) => item.with.username), ['fixtureadmin', 'fixturemember2'], 'chat private dengan pesan terbaru harus di atas');
+    const withAdmin = roomsMember.payload.private.find((item) => item.with.username === 'fixtureadmin');
+    const withMember2 = roomsMember.payload.private.find((item) => item.with.username === 'fixturemember2');
+    assert.ok(withAdmin, 'member harus melihat chat private dengan admin');
+    assert.ok(withMember2, 'member harus melihat chat private dengan member2');
+    assert.equal(withAdmin.lastMessage.text, 'Balasan private', 'daftar harus menampilkan pesan terakhir dengan admin');
+    assert.equal(withAdmin.unread, 1, 'member punya 1 pesan private belum dibaca (balasan admin)');
+    assert.equal(withMember2.lastMessage.text, 'Halo member, dari member2', 'daftar harus menampilkan pesan terakhir dengan member2');
+    assert.equal(withMember2.unread, 1, 'member punya 1 pesan private belum dibaca dari member2');
+    const roomsAdmin = await jsonRequest(base, '/api/chat/rooms', { method: 'GET', cookie: adminCookie });
+    assert.deepEqual(roomsAdmin.payload.rooms.map((item) => item.id), ['admin', 'public'], 'admin melihat Admin di atas karena pesan Admin lebih baru dari Public yang kosong');
+    assert.equal(roomsAdmin.payload.rooms[0].unread, 0, 'admin sudah membaca ruang Admin sendiri');
+    assert.equal(roomsAdmin.payload.private.length, 1, 'admin harus melihat chat privatenya di daftar');
+    assert.equal(roomsAdmin.payload.private[0].unread, 0, 'admin sudah membaca private saat membalasnya (kirim menandai ruang sudah dibaca)');
+    // Urutan ruang mengikuti pesan terbaru: pesan baru di Public menaikkan
+    // Public ke atas, mengalahkan pesan Admin yang lebih lama.
+    // Jeda 1 detik: kirim pesan dibatasi 1 pesan/detik per akun.
+    await wait(1100);
+    const publicPost = await jsonRequest(base, '/api/chat/messages', { method: 'POST', body: { text: 'Halo public', room: 'public' }, cookie: adminCookie });
+    assert.equal(publicPost.status, 200, 'admin harus bisa mengirim ke Public');
+    const roomsAdminAfterPublic = await jsonRequest(base, '/api/chat/rooms', { method: 'GET', cookie: adminCookie });
+    assert.deepEqual(roomsAdminAfterPublic.payload.rooms.map((item) => item.id), ['public', 'admin'], 'Public harus naik ke atas setelah mendapat pesan terbaru');
+    const roomsMember2 = await jsonRequest(base, '/api/chat/rooms', { method: 'GET', cookie: member2Cookie });
+    assert.equal(roomsMember2.payload.private.length, 1, 'member lain hanya melihat chat privatenya sendiri dengan member');
+    assert.equal(roomsMember2.payload.private[0].with.username, 'fixturemember', 'chat private member lain harus dengan member');
+    assert.equal(roomsMember2.payload.private[0].unread, 0, 'member lain sudah membaca private yang dikirimnya sendiri');
+
+    // Tandai sudah dibaca: badge private member hilang setelah dibuka.
+    const seen = await jsonRequest(base, '/api/chat/seen', { method: 'POST', body: { room: `private:${admin.id}` }, cookie: memberCookie });
+    assert.equal(seen.status, 200, 'tandai sudah dibaca harus berhasil');
+    const roomsMemberAfterSeen = await jsonRequest(base, '/api/chat/rooms', { method: 'GET', cookie: memberCookie });
+    const withAdminAfterSeen = roomsMemberAfterSeen.payload.private.find((item) => item.with.username === 'fixtureadmin');
+    assert.equal(withAdminAfterSeen.unread, 0, 'badge private harus nol setelah ruang dibuka');
+    const withMember2AfterSeen = roomsMemberAfterSeen.payload.private.find((item) => item.with.username === 'fixturemember2');
+    assert.equal(withMember2AfterSeen.unread, 1, 'badge private lain tidak ikut hilang saat satu ruang dibuka');
+    const seenForbidden = await jsonRequest(base, '/api/chat/seen', { method: 'POST', body: { room: 'admin' }, cookie: memberCookie });
+    assert.equal(seenForbidden.status, 403, 'member tidak boleh menandai ruang Admin sudah dibaca');
+
+    // Centang dibaca + kehadiran di chat private: pesan member ke admin sudah
+    // dibaca (admin membalas = menandai sudah dibaca), pesan member2 ke member
+    // baru sampai (member online tapi belum membuka ruang itu), pesan ke akun
+    // yang tidak pernah masuk hanya terkirim.
+    const ticksByMember = await jsonRequest(base, `/api/chat/messages?room=private:${admin.id}`, { method: 'GET', cookie: memberCookie });
+    assert.equal(ticksByMember.payload.messages[0].status, 'read', 'pesan private ke admin harus berstatus dibaca setelah admin membalas');
+    assert.equal(ticksByMember.payload.messages[1].status, undefined, 'pesan lawan bicara tidak boleh membawa status centang');
+    assert.equal(ticksByMember.payload.presence.panelActive, true, 'admin harus terlihat online (baru saja masuk)');
+    const ticksByMember2 = await jsonRequest(base, `/api/chat/messages?room=private:${member.id}`, { method: 'GET', cookie: member2Cookie });
+    assert.equal(ticksByMember2.payload.messages[0].status, 'delivered', 'pesan private ke member yang online tapi belum membaca harus berstatus terkirim ke perangkat');
+    await wait(1100);
+    const offlineSend = await jsonRequest(base, '/api/chat/messages', { method: 'POST', body: { text: 'Halo offline', room: `private:${offline.id}` }, cookie: memberCookie });
+    assert.equal(offlineSend.status, 200, 'member harus bisa mengirim chat private ke akun yang belum pernah masuk');
+    const ticksOffline = await jsonRequest(base, `/api/chat/messages?room=private:${offline.id}`, { method: 'GET', cookie: memberCookie });
+    assert.equal(ticksOffline.payload.messages[0].status, 'sent', 'pesan ke akun yang offline harus berstatus terkirim saja (satu centang)');
+    assert.equal(ticksOffline.payload.presence.panelActive, false, 'akun yang belum pernah masuk harus terlihat offline');
+    assert.equal(ticksOffline.payload.presence.lastSeen, null, 'akun yang belum pernah masuk tidak punya terakhir dilihat');
+
+    // Data di disk terpisah per ruang, tidak bentrok.
+    const chatFile = JSON.parse(await readFile(path.join(dataDir, 'Obrolan.json'), 'utf8'));
+    assert.equal(chatFile.rooms.admin.messages.length, 1, 'disk harus menyimpan pesan admin di ruang admin');
+    assert.equal(chatFile.rooms.admin.messages[0].text, 'Rapat admin');
+    assert.equal(chatFile.rooms.public.messages.length, 1, 'disk harus menyimpan pesan Public di ruang public');
+    assert.equal(chatFile.rooms.public.messages[0].text, 'Halo public', 'pesan Public tidak boleh tercampur dengan pesan ruang lain');
+    const privateKeys = Object.keys(chatFile.private);
+    assert.equal(privateKeys.length, 3, 'disk harus punya tiga percakapan private (member-admin, member-member2, dan member-offline)');
+    const memberAdminKey = privateKeys.find((key) => chatFile.private[key].messages[0]?.text === 'Halo admin, ini private');
+    assert.ok(memberAdminKey, 'disk harus menyimpan percakapan member-admin');
+    assert.equal(chatFile.private[memberAdminKey].messages.length, 2, 'disk harus menyimpan kedua pesan private member-admin');
+    const memberMember2Key = privateKeys.find((key) => chatFile.private[key].messages[0]?.text === 'Halo member, dari member2');
+    assert.ok(memberMember2Key, 'disk harus menyimpan percakapan member-member2');
+    assert.equal(chatFile.private[memberMember2Key].messages.length, 1, 'disk harus menyimpan pesan private member-member2');
+    const seenFile = JSON.parse(await readFile(path.join(dataDir, 'chat-seen.json'), 'utf8'));
+    assert.ok(seenFile[member.id]?.[`private:${admin.id}`], 'penanda baca private member harus tersimpan di disk');
+  } finally {
+    if (child && child.exitCode === null) child.kill('SIGTERM');
+    // Beri waktu server fixture mati dulu: kalau tidak, tulis terakhirnya
+    // (chat-seen.json) bisa muncul saat rm sedang berjalan dan rm gagal.
+    await wait(500);
     await rm(temp, { recursive: true, force: true });
   }
 });
