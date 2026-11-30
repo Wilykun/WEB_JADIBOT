@@ -3370,6 +3370,8 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .chat-room-icon{flex:none;font-size:22px;line-height:1;width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:rgba(0,168,132,.12);border-radius:10px;color:#25d366}
 .chat-room-icon svg{width:20px;height:20px;display:block}
 .chat-room-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.chat-room-name-row{display:flex;align-items:center;gap:6px;min-width:0}
+.chat-room-name-row .chat-room-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-room-name{font-size:13px;font-weight:700}
 .chat-room-desc{font-size:11px;color:#8696a0}
 .chat-room-preview{font-size:11px;color:#a5b3bb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

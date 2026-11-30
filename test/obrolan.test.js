@@ -908,6 +908,13 @@ test('Obrolan: pemilih ruang, buka ruang, dan menu avatar di klien', () => {
   assert.ok(subtitleFn.includes('chatLastSeenLabel(presence.lastSeen)'), 'terakhir dilihat harus memakai label relatif WIB');
   // Tanda centang ikut dihitung supaya poll merender ulang saat status berubah.
   assert.ok(appJs.includes("message.status || ''"), 'tanda pesan harus menghitung status centang');
+  // Lencana Admin Utama di chat private: hanya Admin Utama yang ditampilkan
+  // (admin biasa dan member belum — fiturnya belum rilis untuk semua).
+  assert.ok(appJs.includes("chip.className = 'chat-role-chip is-main-admin';"), 'helper lencana harus memakai chip Admin Utama beranimasi emas');
+  assert.ok(appJs.includes('if (item.with.isMainAdmin) nameRow.append(chatMainAdminChip());'), 'baris private harus menampilkan lencana hanya untuk Admin Utama');
+  assert.ok(appJs.includes('if (title && other?.isMainAdmin) title.replaceChildren(document.createTextNode(title.textContent), chatMainAdminChip());'), 'hero private harus menampilkan lencana hanya untuk Admin Utama');
+  assert.ok(rowTicks.includes('if (!chatRoomIsPrivate(chatActiveRoom) || message.isMainAdmin) head.append(name, roleChip);'), 'kepala pesan private hanya boleh berlencana untuk Admin Utama');
+  assert.ok(css.includes('.chat-room-name-row{display:flex;align-items:center;gap:6px;min-width:0}'), 'baris nama private harus menampung lencana di samping nama');
   // Penanda baca lokal dipisah per ruang supaya badge tidak tercampur.
   assert.ok(appJs.includes('function chatRoomStorageSuffix()'), 'kunci storage harus membedakan ruang');
   assert.ok(appJs.includes("return `readsw-chat-unread-${currentUser?.id || 'anon'}-${chatRoomStorageSuffix()}`;"), 'badge lokal harus per ruang');
@@ -1048,6 +1055,10 @@ test('server Obrolan: ruang Admin terkunci untuk member, chat private terpisah t
     assert.equal(withAdmin.unread, 1, 'member punya 1 pesan private belum dibaca (balasan admin)');
     assert.equal(withMember2.lastMessage.text, 'Halo member, dari member2', 'daftar harus menampilkan pesan terakhir dengan member2');
     assert.equal(withMember2.unread, 1, 'member punya 1 pesan private belum dibaca dari member2');
+    // Lencana di chat private hanya untuk Admin Utama: fixtureadmin adalah
+    // Admin Utama (BOOTSTRAP_ADMIN_USERNAME), member2 bukan.
+    assert.equal(withAdmin.with.isMainAdmin, true, 'admin utama harus dikenali sebagai Admin Utama di daftar private');
+    assert.equal(withMember2.with.isMainAdmin, false, 'member biasa tidak boleh ditandai Admin Utama di daftar private');
     const roomsAdmin = await jsonRequest(base, '/api/chat/rooms', { method: 'GET', cookie: adminCookie });
     assert.deepEqual(roomsAdmin.payload.rooms.map((item) => item.id), ['admin', 'public'], 'admin melihat Admin di atas karena pesan Admin lebih baru dari Public yang kosong');
     assert.equal(roomsAdmin.payload.rooms[0].unread, 0, 'admin sudah membaca ruang Admin sendiri');
