@@ -1,6 +1,27 @@
 {
-  "updatedAt": "2026-11-30T14:59:00+07:00",
+  "updatedAt": "2026-11-30T16:09:00+07:00",
   "updates": [
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "16.09 WIB",
+      "title": "Nama Admin Utama kini biru di semua halaman",
+      "tag": "Perubahan",
+      "description": "Nama WILYKUN sebagai Admin Utama kini berwarna biru — beda jelas dari admin biasa yang hijau dan member yang putih — di semua halaman: kepala pesan dan kutipan balasan di Obrolan, judul hero chat private, pemilih ruang, Rank Bot, List Pengguna, Aktivitas Akun, Data Akun, Profil, dan menu atas. Lencana peran Admin Utama tetap emas."
+    },
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "16.07 WIB",
+      "title": "Lencana @ kini rapi di ujung kanan dan berwarna beda untuk grup dan private",
+      "tag": "Perubahan",
+      "description": "Lencana @ di menu Obrolan kini rapi menempel di ujung kanan, tidak lagi jatuh di tengah menu, dan warnanya dibedakan: @ dari Obrolan Public/Admin kuning, @ dari chat private biru — begitu juga tombol @ mengambang dan @ di tiap kartu ruang. Pesan masuk di pemilih ruang juga rapi: jam di atas, @ biru di bawahnya."
+    },
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "16.05 WIB",
+      "title": "Titik online di avatar dan gelembung mengetik ala WhatsApp",
+      "tag": "Perubahan",
+      "description": "Di chat private, kini ada titik hijau online di sudut avatar lawan bicara saat ia sedang membuka panel — persis seperti WhatsApp — dan hilang saat ia offline. Saat lawan bicara mengetik, kini muncul juga gelembung tiga titik beranimasi di dalam daftar pesan, di samping teks sedang mengetik di bar atas, dan hilang sendiri saat ia berhenti mengetik."
+    },
     {
       "day": "Senin, 30 Nov 2026",
       "time": "14.59 WIB",

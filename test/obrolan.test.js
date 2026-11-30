@@ -261,11 +261,11 @@ test('Obrolan: bubble ala grup WA — nama warna, jam di dalam bubble kanan bawa
   assert.ok(appJs.includes("ticks.className = 'chat-ticks'"), 'pesan sendiri harus punya centang terkirim ala WA');
   assert.ok(css.includes('.chat-wa-subtitle'), 'header grup harus punya subjudul anggota/mengetik');
   assert.ok(html.includes('id="chat-wa-subtitle"'), 'subjudul header grup harus ada di HTML');
-  assert.ok(appJs.includes("mainAdmin: '#f5c542'"), 'nama admin utama harus emas');
+  assert.ok(appJs.includes("mainAdmin: '#53bdeb'"), 'nama admin utama harus biru, beda dari orang lain');
   assert.ok(appJs.includes("admin: '#3ee69a'"), 'nama admin biasa harus hijau, beda dari admin utama');
   assert.ok(appJs.includes('function chatNameColor(name, message)'), 'warna nama harus mempertimbangkan peran pengirim');
-  assert.ok(appJs.includes('message?.isMainAdmin'), 'admin utama dikenali dari isMainAdmin');
-  assert.ok(appJs.includes("message?.role === 'admin'"), 'admin biasa dikenali dari role admin');
+  assert.ok(appJs.includes('user?.isMainAdmin'), 'admin utama dikenali dari isMainAdmin');
+  assert.ok(appJs.includes("user?.role === 'admin'"), 'admin biasa dikenali dari role admin');
   assert.ok(css.includes('color:#8696a0'), 'chip member biasa harus abu normal');
   assert.ok(css.includes('@keyframes chat-chip-electric-gold'), 'chip admin utama harus punya animasi listrik emas');
   assert.ok(css.includes('@keyframes chat-chip-electric-green'), 'chip admin biasa harus punya animasi listrik hijau');
@@ -318,8 +318,27 @@ test('Obrolan: @ balasan — badge di menu + tombol @ di pojok, persisten, klik 
   // kanan bawah daftar pesan, ala WhatsApp.
   const render = extractFunction(appJs, 'renderChatMentionBadge');
   assert.ok(render.includes("document.querySelector('#chat-nav')"), '@ di menu menempel di menu Obrolan');
-  assert.ok(render.includes("badge.className = 'nav-mention-badge'"), '@ di menu memakai badge sendiri, bukan badge pesan');
-  assert.ok(render.includes('badge.textContent = `@${count}`'), '@ di menu menampilkan @ dan angka');
+  assert.ok(render.includes("syncBadge('nav-mention-badge', groupCount)"), '@ grup di menu memakai badge kuning sendiri, bukan badge pesan');
+  assert.ok(render.includes("syncBadge('nav-mention-badge-private', privateCount)"), '@ private di menu memakai badge biru sendiri');
+  assert.ok(render.includes('badge.textContent = `@${value}`'), '@ di menu menampilkan @ dan angka');
+  assert.ok(render.includes('chatNavBadgesWrap(item)'), 'lencana menu harus duduk di dalam satu wadah ujung kanan');
+  assert.ok(render.includes("jump.classList.toggle('is-private', chatMentionIsPrivate(chatMentionIds[0]))"), 'warna tombol @ mengikuti @ berikutnya: biru kalau dari private');
+  const wrapFn = extractFunction(appJs, 'chatNavBadgesWrap');
+  assert.ok(wrapFn.includes("wrap.className = 'nav-badges'"), 'wadah lencana menu harus bernama nav-badges');
+  assert.ok(css.includes('.nav-badges{margin-left:auto;display:inline-flex;align-items:center;gap:6px;flex:none}'), 'wadah lencana harus menempel di ujung kanan menu');
+  assert.ok(css.includes('#chat-nav .nav-badge,#chat-nav .nav-mention-badge,#chat-nav .nav-mention-badge-private{margin-left:0}'), 'lencana di dalam wadah tidak boleh punya margin auto sendiri');
+  assert.ok(css.includes('.nav-mention-badge-private{'), '@ private harus punya gaya biru sendiri');
+  assert.ok(css.includes('background:linear-gradient(135deg,#53bdeb,#2f8fb5)'), '@ private harus biru');
+  assert.ok(css.includes('.chat-mention-jump.is-private{'), 'tombol @ private harus punya gaya biru sendiri');
+  assert.ok(css.includes('.chat-room-mention-badge{'), 'kartu ruang harus bisa menampilkan @ per ruang');
+  assert.ok(css.includes('.chat-room-card.has-mention .chat-room-badge{right:34px}'), '@ kartu grup harus menggeser lencana jumlah ke kiri');
+  assert.ok(css.includes('.chat-private-mention-badge{'), 'baris private harus bisa menampilkan @ biru');
+  assert.ok(css.includes('.chat-room-meta{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}'), 'jam dan @ baris private harus duduk di kolom kanan yang rapi');
+  const roomsFn = extractFunction(appJs, 'renderChatRooms');
+  assert.ok(roomsFn.includes("chatMentionIds.filter((entry) => entry.room === room.id).length"), 'kartu grup harus menghitung @ dari ruangnya sendiri');
+  assert.ok(roomsFn.includes("mentionBadge.className = 'chat-room-mention-badge'"), 'kartu grup harus menampilkan @ kuning');
+  assert.ok(roomsFn.includes("chatMentionIds.filter((entry) => entry.room === `private:${item.with.id}`).length"), 'baris private harus menghitung @ dari chat berduanya sendiri');
+  assert.ok(roomsFn.includes("mentionBadge.className = 'chat-private-mention-badge'"), 'baris private harus menampilkan @ biru');
   assert.ok(render.includes("document.querySelector('#chat-mention-jump')"), 'tombol @ mengambang harus dirender');
   assert.ok(render.includes('jump.hidden = !count'), 'tombol @ hanya tampil bila ada balasan belum dibaca');
   assert.ok(html.includes('<div class="chat-messages-wrap">'), 'daftar pesan harus dibungkus supaya tombol @ bisa mengambang di dalamnya');
@@ -380,7 +399,7 @@ test('Obrolan: ganti private tidak boleh menampilkan pesan/subtitle ruang lama',
   // Server: pesan terakhir tiap ruang membawa id + replyTo supaya @ bisa
   // dihitung realtime dari pemilih ruang.
   assert.ok(serverJs.includes("replyTo: last.replyTo ? { userId: last.replyTo.userId } : null"), 'lastMessage pemilih ruang harus membawa replyTo');
-  assert.ok(serverJs.includes('lastMessage: last ? { id: last.id,'), 'lastMessage pemilih ruang harus membawa id pesan');
+  assert.ok(serverJs.includes('return { id: last.id, text: last.text,'), 'lastMessage pemilih ruang harus membawa id pesan');
 });
 
 test('Obrolan: tombol kembali hanya ada di dalam ruang, tidak di pemilih ruang', () => {
@@ -393,6 +412,53 @@ test('Obrolan: tombol kembali hanya ada di dalam ruang, tidak di pemilih ruang',
   assert.ok(css.includes('.chat-wa-back[hidden]{display:none}'), 'CSS harus menimpa display dasar saat tombol disembunyikan');
   const backHandler = sliceBetween(appJs, "document.querySelector('#chat-wa-back')?.addEventListener('click'", '\n});');
   assert.ok(!backHandler.includes("setWorkspacePage('dashboard')"), 'tombol kembali tidak boleh lagi membawa ke dashboard');
+});
+
+test('Obrolan: titik online di avatar hero chat private + gelembung mengetik ala WhatsApp', () => {
+  const hero = extractFunction(appJs, 'renderChatHero');
+  assert.ok(hero.includes("dot.className = 'chat-hero-online-dot'"), 'hero chat private harus punya titik online di avatar');
+  assert.ok(hero.includes('renderChatHeroOnlineDot();'), 'hero harus memperbarui titik online saat dirender');
+  const dotFn = extractFunction(appJs, 'renderChatHeroOnlineDot');
+  assert.ok(dotFn.includes('dot.hidden = !(other && chatPrivatePresence?.userId === other.id && chatPrivatePresence.panelActive);'), 'titik online hanya tampil kalau lawan bicara sedang online di panel');
+  const subtitleFn = extractFunction(appJs, 'renderChatWaSubtitle');
+  assert.ok(subtitleFn.includes('renderChatHeroOnlineDot();'), 'subtitle harus memperbarui titik online saat kehadiran berubah');
+  assert.ok(css.includes('.chat-hero-online-dot{position:absolute;right:0;bottom:0;width:12px;height:12px;border-radius:50%;background:#25d366;border:2px solid #202c33}'), 'titik online harus hijau WhatsApp di sudut avatar');
+  assert.ok(css.includes('.chat-hero-online-dot[hidden]{display:none}'), 'titik online harus hilang saat lawan offline');
+  assert.ok(css.includes('.chat-wa-group-avatar{position:relative;'), 'wadah avatar harus relatif supaya titik menempel di sudutnya');
+  // Gelembung mengetik di dalam daftar pesan: tiga titik beranimasi.
+  assert.ok(appJs.includes('function syncChatTypingBubble(list)'), 'harus ada penyelarasan gelembung mengetik');
+  assert.ok(appJs.includes("row.className = 'chat-row chat-typing-bubble-row';"), 'gelembung mengetik harus jadi baris pesan masuk');
+  assert.ok(appJs.includes("bubble.className = 'chat-bubble chat-typing-bubble';"), 'gelembung mengetik harus memakai bubble pesan');
+  const loadMessages = sliceBetween(appJs, 'async function loadChatMessages() {', '\nfunction buildChatMessageRow(');
+  assert.ok(loadMessages.includes('renderChatTyping('), 'poll pesan harus memperbarui indikator mengetik');
+  const renderMessages = extractFunction(appJs, 'renderChatMessages');
+  assert.ok(renderMessages.includes('syncChatTypingBubble(list);'), 'render daftar harus menyertakan gelembung mengetik');
+  const renderTyping = extractFunction(appJs, 'renderChatTyping');
+  assert.ok(renderTyping.includes('syncChatTypingBubble();'), 'perubahan mengetik harus menyelaraskan gelembung tanpa menunggu pesan baru');
+  assert.ok(css.includes('.chat-typing-bubble{display:inline-flex;'), 'gelembung mengetik harus punya gaya sendiri');
+  assert.ok(css.includes('@keyframes chatTypingBounce'), 'titik gelembung harus beranimasi naik-turun');
+});
+
+test('Obrolan: nama Admin Utama biru di semua halaman, admin hijau, member putih', () => {
+  assert.ok(appJs.includes("const CHAT_ROLE_NAME_COLORS = { mainAdmin: '#53bdeb', admin: '#3ee69a' };"), 'warna nama Admin Utama harus biru, bukan emas');
+  assert.ok(appJs.includes('function chatRoleNameColor(user)'), 'harus ada pemeta warna nama menurut peran');
+  const hero = extractFunction(appJs, 'renderChatHero');
+  assert.ok(hero.includes('title.style.color = chatRoleNameColor(other);'), 'nama di hero chat private harus mengikuti warna peran');
+  assert.ok(hero.includes("title.style.color = '';"), 'judul ruang grup dan pemilih ruang harus kembali ke warna biasa');
+  const roomsFn = extractFunction(appJs, 'renderChatRooms');
+  assert.ok(roomsFn.includes('name.style.color = chatRoleNameColor(item.with);'), 'nama di baris private harus mengikuti warna peran');
+  assert.ok(roomsFn.includes('nameEl.style.color = chatRoleNameColor(lastMessage);'), 'nama pengirim di pratinjau harus mengikuti warna peran');
+  assert.ok(roomsFn.includes('fillPreview(preview, room.lastMessage);'), 'pratinjau kartu grup harus memakai pratinjau berwarna');
+  assert.ok(roomsFn.includes('fillPreview(preview, item.lastMessage);'), 'pratinjau baris private harus memakai pratinjau berwarna');
+  assert.ok(serverJs.includes('role: sender.role, isMainAdmin: isMainAdmin(sender)'), 'ringkasan pesan terakhir harus membawa peran pengirim untuk pratinjau');
+  assert.ok(css.includes('.rankbot-item.is-main-admin .rankbot-name{color:#53bdeb}'), 'nama di Rank Bot harus biru untuk Admin Utama');
+  assert.ok(css.includes('.member-account-item.is-main-admin .member-account-identity-text strong{color:#53bdeb}'), 'nama di List Pengguna harus biru untuk Admin Utama');
+  assert.ok(css.includes('.accountactivity-item.is-main-admin .accountactivity-name{color:#53bdeb}'), 'nama di Aktivitas Akun harus biru untuk Admin Utama');
+  assert.ok(css.includes('.data-akun-card.is-main-admin .data-akun-identity strong{color:#53bdeb}'), 'nama di Data Akun harus biru untuk Admin Utama');
+  assert.ok(appJs.includes("const ownNameColor = chatRoleNameColor(user);"), 'nama akun sendiri di dashboard harus mengikuti warna peran');
+  assert.ok(appJs.includes("document.querySelector('#forgot-account-name').style.color = chatRoleNameColor(account);"), 'nama di pemilih akun lupa-sandi harus mengikuti warna peran');
+  // Lencana peran tetap emas — yang biru hanya nama, bukan chip.
+  assert.ok(css.includes('.chat-role-chip.is-main-admin{--chip-glow:#f5c542;'), 'lencana peran Admin Utama harus tetap emas');
 });
 
 test('Obrolan: tombol @ mengambang di pojok kanan bawah daftar, ala WhatsApp', () => {

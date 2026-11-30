@@ -1715,7 +1715,7 @@ async function loadAdminUsers() {
         const pairingStatus = pairingLabels[user.whatsappStatus] || 'Belum tertaut';
         const roleLabel = user.isMainAdmin ? 'Admin Utama' : user.role === 'admin' ? 'Admin' : 'Member';
         const article = document.createElement('article');
-        article.className = `member-account-item${isOpen ? ' is-open' : ''}${user.isMainAdmin ? ' is-main-admin' : ''}`;
+        article.className = `member-account-item${isOpen ? ' is-open' : ''}${user.isMainAdmin ? ' is-main-admin' : ''}${!user.isMainAdmin && user.role === 'admin' ? ' is-admin' : ''}`;
         // Data filter Member: peran, status bot, dan status WhatsApp dibaca dari field yang sama dengan chip status di atas, supaya hitungan pil selalu sama dengan yang terlihat di kartu.
         article.dataset.memberRole = user.role === 'admin' ? 'admin' : 'member';
         article.dataset.memberBot = user.workerStatus === 'running' ? 'running' : 'stopped';
@@ -2574,7 +2574,7 @@ function renderRankBot() {
     // emas dan lencana "Kamu" supaya langsung ketemu saat mencari di daftar.
     const isSelf = Boolean(currentUser && String(currentUser.username || '') === username);
     const article = document.createElement('article');
-    article.className = `rankbot-item${position <= 3 ? ` rank-top-${position}` : ''}${user.isMainAdmin ? ' is-main-admin' : ''}${isSelf ? ' is-self' : ''}`;
+    article.className = `rankbot-item${position <= 3 ? ` rank-top-${position}` : ''}${user.isMainAdmin ? ' is-main-admin' : ''}${!user.isMainAdmin && user.role === 'admin' ? ' is-admin' : ''}${isSelf ? ' is-self' : ''}`;
     article.dataset.rankbotSearch = searchText;
     const positionBadge = document.createElement('span');
     positionBadge.className = `rankbot-position rank-${position <= 3 ? position : 'rest'}`;
@@ -2779,7 +2779,7 @@ function renderAccountActivity() {
     const timeLabel = accountActivityTimeLabel(accountActivityLoginValue(user));
     const isSelf = Boolean(viewer && username === viewer);
     const article = document.createElement('article');
-    article.className = `accountactivity-item${isSelf ? ' is-self' : ''}`;
+    article.className = `accountactivity-item${isSelf ? ' is-self' : ''}${user.isMainAdmin ? ' is-main-admin' : ''}${!user.isMainAdmin && user.role === 'admin' ? ' is-admin' : ''}`;
     const avatarWrap = document.createElement('span');
     avatarWrap.className = 'accountactivity-avatar-wrap';
     const avatarImage = document.createElement('img');
@@ -3209,7 +3209,7 @@ function buildBotControlCard(user) {
   const pairingStatus = pairingLabels[user.whatsappStatus] || 'Belum tertaut';
   const roleLabel = user.isMainAdmin ? 'Admin Utama' : user.role === 'admin' ? 'Admin' : 'Member';
   const article = document.createElement('article');
-  article.className = `member-account-item${isOpen ? ' is-open' : ''}${user.isMainAdmin ? ' is-main-admin' : ''}`;
+  article.className = `member-account-item${isOpen ? ' is-open' : ''}${user.isMainAdmin ? ' is-main-admin' : ''}${!user.isMainAdmin && user.role === 'admin' ? ' is-admin' : ''}`;
   // Data filter Kontrol Bot memakai field yang sama dengan chip status di
   // atas, supaya hitungan pil selalu sama dengan yang terlihat di kartu.
   article.dataset.memberRole = user.role === 'admin' ? 'admin' : 'member';
@@ -3473,7 +3473,7 @@ function buildDataAkunCard(account) {
   // (akordeon) supaya halaman tetap rapi dan sandi sementara tidak
   // terpampang semua sekaligus.
   const card = document.createElement('details');
-  card.className = 'data-akun-card';
+  card.className = `data-akun-card${account.isMainAdmin ? ' is-main-admin' : ''}${!account.isMainAdmin && account.role === 'admin' ? ' is-admin' : ''}`;
   card.dataset.search = `${account.displayName || ''} ${account.username || ''} ${account.email || ''}`.toLowerCase();
   // Penanda isi tiap kolom — dipakai filter kategori (Email, Nama pengguna,
   // Sandi sementara, dst.): '1' kalau kolom itu ada isinya, '0' kalau kosong.
@@ -5009,14 +5009,17 @@ function chatRoleLabel(user) {
 function chatRoleIconName(user) {
   return user?.isMainAdmin ? 'crown' : user?.role === 'admin' ? 'shield' : 'user';
 }
-// Warna nama pengirim ala grup WhatsApp: member biasa pakai warna hash dari
-// namanya (normal), tapi admin utama dan admin dibedakan — admin utama emas
-// dan admin hijau — supaya warnanya pas sama chip perannya, kuat dan beda.
-const CHAT_ROLE_NAME_COLORS = { mainAdmin: '#f5c542', admin: '#3ee69a' };
-function chatNameColor(name, message) {
-  if (message?.isMainAdmin) return CHAT_ROLE_NAME_COLORS.mainAdmin;
-  if (message?.role === 'admin') return CHAT_ROLE_NAME_COLORS.admin;
+// Warna nama pengirim ala grup WhatsApp: member biasa putih, admin hijau,
+// Admin Utama BIRU — beda jelas dari orang lain di semua halaman.
+// Lencana peran tetap emas (itu penanda peran, bukan nama).
+const CHAT_ROLE_NAME_COLORS = { mainAdmin: '#53bdeb', admin: '#3ee69a' };
+function chatRoleNameColor(user) {
+  if (user?.isMainAdmin) return CHAT_ROLE_NAME_COLORS.mainAdmin;
+  if (user?.role === 'admin') return CHAT_ROLE_NAME_COLORS.admin;
   return '#e9edef';
+}
+function chatNameColor(name, message) {
+  return chatRoleNameColor(message);
 }
 let chatLastTyping = [];
 function chatWaSubtitleNames() {
@@ -5045,6 +5048,7 @@ function renderChatWaSubtitle() {
         : `${names[0]}, ${names[1]} dan ${names.length - 2} lainnya sedang mengetik`;
     el.textContent = `${label}…`;
     el.classList.add('is-typing');
+    renderChatHeroOnlineDot();
     return;
   }
   el.classList.remove('is-typing');
@@ -5057,13 +5061,16 @@ function renderChatWaSubtitle() {
       const presence = chatPrivatePresence?.userId === other.id ? chatPrivatePresence : null;
       if (presence?.panelActive) {
         el.textContent = 'Online';
+        renderChatHeroOnlineDot();
         return;
       }
       if (presence?.lastSeen) {
         el.textContent = `terakhir dilihat ${chatLastSeenLabel(presence.lastSeen)}`;
+        renderChatHeroOnlineDot();
         return;
       }
       el.textContent = chatRoleLabel(other);
+      renderChatHeroOnlineDot();
       return;
     }
   }
@@ -5071,6 +5078,15 @@ function renderChatWaSubtitle() {
   el.textContent = names.length
     ? names.slice(0, 4).join(', ') + (names.length > 4 ? ` dan ${names.length - 4} lainnya` : '')
     : 'Semua akun';
+  renderChatHeroOnlineDot();
+}
+// Titik hijau online di avatar hero (chat private), ala WhatsApp: hanya
+// tampil kalau lawan bicara sedang online di panel.
+function renderChatHeroOnlineDot() {
+  const dot = document.querySelector('.chat-hero-online-dot');
+  if (!dot) return;
+  const other = chatRoomIsPrivate(chatActiveRoom) ? chatPrivateWith(chatActiveRoom) : null;
+  dot.hidden = !(other && chatPrivatePresence?.userId === other.id && chatPrivatePresence.panelActive);
 }
 // Label 'terakhir dilihat' ala WhatsApp, dihitung dalam WIB: hari ini jamnya
 // saja, kemarin pakai kata kemarin, selebihnya tanggal lengkap.
@@ -5133,7 +5149,8 @@ function renderChatBadge(count) {
   updateMenuToggleAlert();
   const item = document.querySelector('#chat-nav');
   if (!item) return;
-  let badge = item.querySelector('.nav-badge');
+  const wrap = chatNavBadgesWrap(item);
+  let badge = wrap.querySelector('.nav-badge');
   if (!chatUnreadCount) {
     badge?.remove();
     return;
@@ -5141,7 +5158,7 @@ function renderChatBadge(count) {
   if (!badge) {
     badge = document.createElement('span');
     badge.className = 'nav-badge';
-    item.append(badge);
+    wrap.append(badge);
   }
   // Angka notif tampil apa adanya, tanpa batas 99+: berapa pun pesan yang
   // belum dibaca, itulah yang ditampilkan secara realtime.
@@ -5156,7 +5173,8 @@ function renderChatRoomsBadge(total) {
   updateMenuToggleAlert();
   const item = document.querySelector('#chat-nav');
   if (!item) return;
-  let badge = item.querySelector('.nav-badge');
+  const wrap = chatNavBadgesWrap(item);
+  let badge = wrap.querySelector('.nav-badge');
   if (!total) {
     badge?.remove();
     return;
@@ -5164,9 +5182,22 @@ function renderChatRoomsBadge(total) {
   if (!badge) {
     badge = document.createElement('span');
     badge.className = 'nav-badge';
-    item.append(badge);
+    wrap.append(badge);
   }
   badge.textContent = String(total);
+}
+// Wadah lencana di menu Obrolan: semua lencana (jumlah belum dibaca + @)
+// duduk di dalam satu wadah yang menempel di ujung kanan menu — tanpa wadah,
+// dua lencana yang sama-sama punya margin-left:auto membagi ruang kosong
+// sehingga @1 jatuh di tengah menu, bukan di kanan.
+function chatNavBadgesWrap(item) {
+  let wrap = item.querySelector('.nav-badges');
+  if (!wrap) {
+    wrap = document.createElement('span');
+    wrap.className = 'nav-badges';
+    item.append(wrap);
+  }
+  return wrap;
 }
 function markChatSeen() {
   // Dipanggil saat ruang Obrolan dibuka: semua pesan yang sudah ada dianggap dibaca.
@@ -5251,27 +5282,45 @@ function pruneChatMentionsForRoom(room, messages) {
     renderChatMentionBadge();
   }
 }
+// @ tag/reply dibedakan warnanya menurut jenis ruang: balasan di Obrolan
+// Public/Admin (grup) kuning, balasan di chat private biru — supaya dari
+// menu saja sudah ketahuan @-nya dari grup atau dari private.
+function chatMentionIsPrivate(entry) {
+  return Boolean(entry?.room && String(entry.room).startsWith('private:'));
+}
 function renderChatMentionBadge() {
+  const groupCount = chatMentionIds.filter((entry) => !chatMentionIsPrivate(entry)).length;
+  const privateCount = chatMentionIds.filter((entry) => chatMentionIsPrivate(entry)).length;
   const count = chatMentionIds.length;
   const item = document.querySelector('#chat-nav');
   if (item) {
-    let badge = item.querySelector('.nav-mention-badge');
-    if (!count) {
-      badge?.remove();
-    } else {
+    const wrap = chatNavBadgesWrap(item);
+    const unreadBadge = wrap.querySelector('.nav-badge');
+    const syncBadge = (className, value) => {
+      let badge = wrap.querySelector(`.${className}`);
+      if (!value) {
+        badge?.remove();
+        return;
+      }
       if (!badge) {
         badge = document.createElement('span');
-        badge.className = 'nav-mention-badge';
-        item.append(badge);
+        badge.className = className;
       }
-      badge.textContent = `@${count}`;
-    }
+      badge.textContent = `@${value}`;
+      // @ duduk sebelum lencana jumlah belum dibaca, di dalam wadah kanan.
+      if (unreadBadge && badge.nextSibling !== unreadBadge) wrap.insertBefore(badge, unreadBadge);
+      else if (!unreadBadge && !wrap.contains(badge)) wrap.append(badge);
+    };
+    syncBadge('nav-mention-badge', groupCount);
+    syncBadge('nav-mention-badge-private', privateCount);
   }
   const jump = document.querySelector('#chat-mention-jump');
   if (jump) {
     jump.hidden = !count;
     const countEl = jump.querySelector('#chat-mention-count');
     if (countEl) countEl.textContent = String(count);
+    // Warna tombol @ mengikuti @ berikutnya: biru kalau dari private.
+    jump.classList.toggle('is-private', chatMentionIsPrivate(chatMentionIds[0]));
   }
 }
 function flashChatMessageRow(row) {
@@ -5667,13 +5716,16 @@ function renderChatHero() {
     // lewat menu Workspace.
     if (back) back.hidden = true;
     if (avatarWrap && chatHeroGroupAvatarHtml !== null) avatarWrap.innerHTML = chatHeroGroupAvatarHtml;
+    if (title) title.style.color = '';
     if (subtitle) {
       subtitle.textContent = 'Pilih ruang obrolan';
       subtitle.classList.remove('is-typing');
     }
+    renderChatHeroOnlineDot();
     return;
   }
   if (title) title.textContent = chatRoomDisplayName(chatActiveRoom);
+  if (title) title.style.color = '';
   if (chip) chip.textContent = chatActiveRoom === 'public' ? 'PUBLIC' : chatActiveRoom === 'admin' ? 'ADMIN' : 'PRIVATE';
   if (back) { back.hidden = false; back.setAttribute('aria-label', 'Kembali ke daftar ruang'); }
   if (chatRoomIsPrivate(chatActiveRoom)) {
@@ -5687,12 +5739,20 @@ function renderChatHero() {
       img.loading = 'lazy';
       img.addEventListener('error', () => { img.src = '/avatars/avatar-01.webp'; }, { once: true });
       avatarWrap.append(img);
+      // Titik hijau online di sudut avatar, ala WhatsApp.
+      const dot = document.createElement('span');
+      dot.className = 'chat-hero-online-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      avatarWrap.append(dot);
     }
     // Lencana peran di samping nama lawan bicara (semua peran).
     if (title && other) title.replaceChildren(document.createTextNode(title.textContent), chatRoleChipFor(other));
+    // Nama lawan bicara di hero mengikuti warna peran: Admin Utama biru.
+    if (title && other) title.style.color = chatRoleNameColor(other);
   } else if (avatarWrap && chatHeroGroupAvatarHtml !== null) {
     avatarWrap.innerHTML = chatHeroGroupAvatarHtml;
   }
+  renderChatHeroOnlineDot();
 }
 // Ikon ruang Obrolan memakai SVG (bukan emoji) supaya tampil rapi di HP dan PC.
 const CHAT_ROOM_PUBLIC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
@@ -5716,6 +5776,19 @@ function renderChatRooms() {
     const who = lastMessage.userId === currentUser?.id ? 'Kamu' : (lastMessage.displayName || '');
     return who ? `${who}: ${lastMessage.text}` : lastMessage.text;
   };
+  // Pratinjau pesan dengan nama pengirim berwarna menurut peran (Admin Utama
+  // biru, admin hijau, member putih) — bukan satu warna untuk semua nama.
+  const fillPreview = (preview, lastMessage) => {
+    preview.replaceChildren();
+    if (!lastMessage) { preview.textContent = 'Belum ada pesan'; return; }
+    if (lastMessage.userId === currentUser?.id) { preview.textContent = `Kamu: ${lastMessage.text}`; return; }
+    const who = lastMessage.displayName || '';
+    if (!who) { preview.textContent = lastMessage.text; return; }
+    const nameEl = document.createElement('span');
+    nameEl.textContent = who;
+    nameEl.style.color = chatRoleNameColor(lastMessage);
+    preview.append(nameEl, document.createTextNode(`: ${lastMessage.text}`));
+  };
   for (const room of chatRooms) {
     const isAdminRoom = room.id === 'admin';
     const locked = room.locked === true || (isAdminRoom && currentUser?.role !== 'admin');
@@ -5737,7 +5810,7 @@ function renderChatRooms() {
     desc.textContent = isAdminRoom ? 'Khusus Admin Utama & admin' : 'Semua akun bisa masuk';
     const preview = document.createElement('span');
     preview.className = 'chat-room-preview';
-    preview.textContent = makePreview(room.lastMessage);
+    fillPreview(preview, room.lastMessage);
     copy.append(name, desc, preview);
     card.append(icon, copy);
     if (locked) {
@@ -5749,6 +5822,16 @@ function renderChatRooms() {
     }
     const badge = makeBadge(room.unread);
     if (badge) card.append(badge);
+    // @ per ruang di kartu pemilih: kuning untuk grup, rapi di kanan atas
+    // di samping lencana jumlah belum dibaca.
+    const roomMentions = chatMentionIds.filter((entry) => entry.room === room.id).length;
+    if (roomMentions > 0) {
+      card.classList.add('has-mention');
+      const mentionBadge = document.createElement('span');
+      mentionBadge.className = 'chat-room-mention-badge';
+      mentionBadge.textContent = `@${roomMentions}`;
+      card.append(mentionBadge);
+    }
     card.addEventListener('click', () => openChatRoom(room.id));
     list.append(card);
   }
@@ -5808,19 +5891,35 @@ function renderChatRooms() {
     const name = document.createElement('strong');
     name.className = 'chat-room-name';
     name.textContent = item.with.displayName || item.with.username;
+    // Nama lawan bicara di baris private mengikuti warna peran: Admin Utama biru.
+    name.style.color = chatRoleNameColor(item.with);
     nameRow.append(name);
     // Lencana peran di samping nama (semua peran, seperti di Obrolan Public).
     nameRow.append(chatRoleChipFor(item.with));
     const preview = document.createElement('span');
     preview.className = 'chat-room-preview';
-    preview.textContent = makePreview(item.lastMessage);
+    fillPreview(preview, item.lastMessage);
     copy.append(nameRow, preview);
     row.append(avatarWrap, copy);
-    if (item.lastMessage?.createdAt) {
-      const time = document.createElement('span');
-      time.className = 'chat-room-time';
-      time.textContent = formatChatTime(item.lastMessage.createdAt);
-      row.append(time);
+    // Kolom kanan baris private: jam di atas, @ biru di bawahnya — rapi
+    // sejajar dengan jam, bukan menumpuk di tengah baris.
+    const privateMentions = chatMentionIds.filter((entry) => entry.room === `private:${item.with.id}`).length;
+    if (item.lastMessage?.createdAt || privateMentions > 0) {
+      const meta = document.createElement('span');
+      meta.className = 'chat-room-meta';
+      if (item.lastMessage?.createdAt) {
+        const time = document.createElement('span');
+        time.className = 'chat-room-time';
+        time.textContent = formatChatTime(item.lastMessage.createdAt);
+        meta.append(time);
+      }
+      if (privateMentions > 0) {
+        const mentionBadge = document.createElement('span');
+        mentionBadge.className = 'chat-private-mention-badge';
+        mentionBadge.textContent = `@${privateMentions}`;
+        meta.append(mentionBadge);
+      }
+      row.append(meta);
     }
     row.addEventListener('click', () => {
       rememberChatPrivate(item.with);
@@ -6097,34 +6196,55 @@ function renderChatMessages() {
     empty.className = 'chat-empty';
     empty.textContent = 'Belum ada obrolan. Sapa yang lain!';
     list.append(empty);
-    return;
-  }
-  let lastDay = null;
-  let prevMessage = null;
-  for (const message of chatMessages) {
-    const day = formatChatDay(message.createdAt);
-    const dayChanged = day && day !== lastDay;
-    if (dayChanged) {
-      lastDay = day;
-      const divider = document.createElement('div');
-      divider.className = 'chat-date-divider';
-      divider.textContent = day;
-      list.append(divider);
+  } else {
+    let lastDay = null;
+    let prevMessage = null;
+    for (const message of chatMessages) {
+      const day = formatChatDay(message.createdAt);
+      const dayChanged = day && day !== lastDay;
+      if (dayChanged) {
+        lastDay = day;
+        const divider = document.createElement('div');
+        divider.className = 'chat-date-divider';
+        divider.textContent = day;
+        list.append(divider);
+      }
+      // Bubble pertama dari satu pengirim berurutan dapat "ekor" (sudut rata)
+      // ala WhatsApp; bubble lanjutannya membulat penuh.
+      const isFirstInGroup = !prevMessage || prevMessage.userId !== message.userId || dayChanged;
+      list.append(buildChatMessageRow(message, isFirstInGroup));
+      prevMessage = message;
     }
-    // Bubble pertama dari satu pengirim berurutan dapat "ekor" (sudut rata)
-    // ala WhatsApp; bubble lanjutannya membulat penuh.
-    const isFirstInGroup = !prevMessage || prevMessage.userId !== message.userId || dayChanged;
-    list.append(buildChatMessageRow(message, isFirstInGroup));
-    prevMessage = message;
   }
+  syncChatTypingBubble(list);
   renderChatWaSubtitle();
   if (wasAtBottom) list.scrollTop = list.scrollHeight;
   else list.scrollTop = previousScrollTop;
+}
+// Gelembung mengetik ala WhatsApp di dalam daftar pesan: tiga titik
+// beranimasi, muncul saat lawan bicara mengetik dan hilang saat berhenti.
+function syncChatTypingBubble(list) {
+  const container = list || document.querySelector('#chat-messages');
+  if (!container) return;
+  const wasAtBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 80;
+  container.querySelector('.chat-typing-bubble-row')?.remove();
+  const entries = (chatLastTyping || []).filter((entry) => entry.displayName || entry.username);
+  if (!entries.length || !chatActiveRoom) return;
+  const row = document.createElement('div');
+  row.className = 'chat-row chat-typing-bubble-row';
+  const bubble = document.createElement('div');
+  bubble.className = 'chat-bubble chat-typing-bubble';
+  bubble.setAttribute('aria-label', 'sedang mengetik');
+  for (let i = 0; i < 3; i += 1) bubble.append(document.createElement('span'));
+  row.append(bubble);
+  container.append(row);
+  if (wasAtBottom) container.scrollTop = container.scrollHeight;
 }
 function renderChatTyping(typing) {
   const bar = document.querySelector('#chat-typing');
   chatLastTyping = Array.isArray(typing) ? typing : [];
   renderChatWaSubtitle();
+  syncChatTypingBubble();
   if (!bar) return;
   const entries = (typing || []).filter((entry) => entry.displayName || entry.username);
   if (!entries.length) {
@@ -6468,6 +6588,15 @@ async function showDashboard(user) {
   document.querySelector('#account-role').textContent = user.role === 'admin' ? 'Administrator' : 'Pengguna';
   document.querySelector('#account-email').textContent = user.email;
   document.querySelector('#profile-name').value = displayName;
+  // Nama akun sendiri berwarna menurut peran di semua tempat nama tampil:
+  // Admin Utama biru, admin hijau, member putih.
+  const ownNameColor = chatRoleNameColor(user);
+  for (const selector of ['#welcome-name', '#top-user-name', '#profile-display-title', '#sidebar-account-username']) {
+    const el = document.querySelector(selector);
+    if (el) el.style.color = ownNameColor;
+  }
+  const profileNameInput = document.querySelector('#profile-name');
+  if (profileNameInput) profileNameInput.style.color = ownNameColor;
   document.querySelector('#profile-username').value = user.username;
   document.querySelector('#profile-email').value = user.email;
   document.querySelector('#today-label').textContent = new Intl.DateTimeFormat('id-ID', {
@@ -7057,6 +7186,7 @@ forgotForm?.addEventListener('submit', async (event) => {
         avatar.alt = account.displayName || account.username || '';
       }
       document.querySelector('#forgot-account-name').textContent = account.displayName || account.username || '';
+      document.querySelector('#forgot-account-name').style.color = chatRoleNameColor(account);
       document.querySelector('#forgot-account-username').textContent = `@${account.username || ''}`;
       const roleEl = document.querySelector('#forgot-account-role');
       roleEl.textContent = account.isMainAdmin ? 'ADMIN UTAMA' : account.role === 'admin' ? 'ADMIN' : 'MEMBER';

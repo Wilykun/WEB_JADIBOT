@@ -3094,8 +3094,9 @@ async function handleApi(req, res, url) {
         id: room,
         // id + replyTo pesan terakhir dipakai deteksi @ realtime di pemilih
         // ruang: tanpa ini, balasan di ruang yang belum dibuka tidak pernah
-        // terhitung sampai ruangnya dibuka.
-        lastMessage: last ? { id: last.id, text: last.text, createdAt: last.createdAt, userId: last.userId, displayName: resolveSender(last).displayName, replyTo: last.replyTo ? { userId: last.replyTo.userId } : null } : null,
+        // terhitung sampai ruangnya dibuka. role + isMainAdmin dipakai
+        // mewarnai nama pengirim di pratinjau (Admin Utama biru).
+        lastMessage: last ? (() => { const sender = resolveSender(last); return { id: last.id, text: last.text, createdAt: last.createdAt, userId: last.userId, displayName: sender.displayName, role: sender.role, isMainAdmin: isMainAdmin(sender), replyTo: last.replyTo ? { userId: last.replyTo.userId } : null }; })() : null,
         unread: chatRoomUnread(user.id, room, messages),
       };
     };

@@ -50,7 +50,7 @@ test('halaman Aktivitas Akun hanya menampilkan nama, avatar, dan waktu login web
   assert.ok(appJs.includes('function loadAccountActivity()'), 'harus ada pemuat daftar Aktivitas Akun');
   assert.ok(appJs.includes("const result = await api('/api/members');"), 'Aktivitas Akun harus dibaca dari /api/members yang bisa dibuka semua akun yang login');
   assert.ok(appJs.includes('function renderAccountActivity()'), 'harus ada perender daftar Aktivitas Akun');
-  assert.ok(appJs.includes("article.className = `accountactivity-item${isSelf ? ' is-self' : ''}`;"), 'setiap baris harus berbentuk kartu akun, baris sendiri dibedakan');
+  assert.ok(appJs.includes("article.className = `accountactivity-item${isSelf ? ' is-self' : ''}${user.isMainAdmin ? ' is-main-admin' : ''}${!user.isMainAdmin && user.role === 'admin' ? ' is-admin' : ''}`;"), 'setiap baris harus berbentuk kartu akun, baris sendiri dibedakan, peran diwarnai di nama');
   assert.ok(appJs.includes("avatarImage.className = 'accountactivity-avatar';"), 'setiap baris harus menampilkan avatar profil');
   assert.ok(appJs.includes("name.className = 'accountactivity-name';"), 'setiap baris harus menampilkan nama pemilik');
   assert.ok(appJs.includes("loginLine.className = 'accountactivity-login';"), 'setiap baris harus menampilkan baris waktu login');
@@ -243,20 +243,20 @@ test('server: /api/members mengembalikan waktu login terakhir tiap akun', () => 
 });
 
 test('versi aset baru terpasang supaya kedua halaman benar-benar sampai ke HP', () => {
-  assert.ok(html.includes('/app.js?v=notif-pembaruan-timer-muat-ulang-20261130'), 'app.js harus memakai ?v=notif-pembaruan-timer-muat-ulang-20261130');
-  assert.ok(html.includes('/style.css?v=notif-pembaruan-timer-muat-ulang-20261130'), 'style.css harus memakai ?v=notif-pembaruan-timer-muat-ulang-20261130');
+  assert.ok(html.includes('/app.js?v=nama-admin-utama-biru-semua-halaman-20261130'), 'app.js harus memakai ?v=nama-admin-utama-biru-semua-halaman-20261130');
+  assert.ok(html.includes('/style.css?v=nama-admin-utama-biru-semua-halaman-20261130'), 'style.css harus memakai ?v=nama-admin-utama-biru-semua-halaman-20261130');
 });
 
 test('entri Info Update status Rank Bot dan halaman Aktivitas Akun kini di posisi kedua puluh', () => {
   const data = JSON.parse(read('public/info-updates.json'));
-  assert.equal(data.updatedAt, '2026-11-30T14:59:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
-  assert.equal(data.updates.length, 168, 'daftar harus bertambah lima entri');
+  assert.equal(data.updatedAt, '2026-11-30T16:09:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
+  assert.equal(data.updates.length, 171, 'daftar harus bertambah lima entri');
   const newest = data.updates[0];
-  assert.equal(newest.title, 'Notifikasi Pembaruan kini hitung mundur 5 detik lalu muat ulang otomatis', 'entri terbaru harus soal batas 10 detik indikator mengetik');
+  assert.equal(newest.title, 'Nama Admin Utama kini biru di semua halaman', 'entri terbaru harus soal batas 10 detik indikator mengetik');
   assert.equal(newest.tag, 'Perubahan', 'entri terbaru harus bertag Perubahan');
   assert.equal(newest.day, 'Senin, 30 Nov 2026', 'hari entri terbaru harus cocok');
-  assert.equal(newest.time, '14.59 WIB', 'waktu entri terbaru harus cocok');
-  const status = data.updates[101];
+  assert.equal(newest.time, '16.09 WIB', 'waktu entri terbaru harus cocok');
+  const status = data.updates[104];
   assert.equal(status.title, 'Status pemilik & bot di Rank Bot, plus halaman Aktivitas Akun', 'entri status Rank Bot kini di posisi kedua puluh');
   assert.equal(status.tag, 'Fitur baru', 'entri status Rank Bot harus bertag Bug');
   assert.equal(status.time, '19.46 WIB', 'waktu entri status Rank Bot harus cocok');
