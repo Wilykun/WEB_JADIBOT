@@ -48,18 +48,20 @@ test('pengingat tautan hanya untuk member biasa dan mengikuti status tautan real
   assert.ok(js.includes("if (noticeContext?.kind === 'link') hideNoticeOverlay();"), 'notifikasi harus hilang begitu WhatsApp tertaut');
   assert.ok(js.includes('if (isBotLockedForMember()) return;'), 'notifikasi reaksi harus menunggu sampai WhatsApp tertaut');
   assert.ok(js.includes("if (activeWorkspacePage !== 'mode') return;"), 'notifikasi hanya boleh muncul saat member sedang di halaman Fitur Bot, bukan di dashboard');
-  assert.ok(js.includes("if (page === 'mode') {\n    syncPlanCarouselPosition();\n    syncBotLinkNotice();\n  }"), 'membuka Fitur Bot harus langsung mengecek pengingat tautan');
+  assert.ok(js.includes("if (page === 'mode') {\n    syncBotLinkNotice();\n  }"), 'membuka Fitur Bot harus langsung mengecek pengingat tautan');
   assert.ok(js.includes('syncBotLinkNotice();'), 'sinkronisasi harus dipanggil dari renderLinkGate agar realtime mengikuti poll pairing');
 });
 
-test('tombol Aktifkan di semua kartu mode memakai warna aksi yang sama', () => {
+test('saklar di semua kartu mode memakai warna aksi yang sama', () => {
   const js = read('public/app.js');
-  assert.ok(js.includes("button.classList.add('button-primary');"), 'tombol mode harus selalu hijau primer');
-  assert.ok(!js.includes("button.classList.toggle('button-primary', active || card.dataset.planCard === 'readonly_readsw')"), 'tidak boleh ada lagi tombol mode abu-abu sekunder');
+  assert.ok(js.includes("button.classList.toggle('is-on', active);"), 'saklar mode harus menyala lewat class is-on');
+  assert.ok(!js.includes("button.classList.add('button-primary');"), 'tidak boleh ada lagi tombol mode hijau primer lama');
   const html = read('public/index.html');
-  assert.ok(html.includes('<button class="button button-primary select-plan" type="button" data-plan="readonly">'), 'kartu Read Only harus hijau sejak HTML awal');
-  assert.ok(html.includes('<button class="button button-primary online24-toggle"'), 'kartu Online 24 Jam harus hijau sejak HTML awal');
-  assert.ok(!html.includes('button-secondary select-plan'), 'tidak boleh ada lagi tombol mode sekunder di HTML');
+  assert.ok(html.includes('<button class="fitur-toggle-btn select-plan" type="button" data-plan="readonly"'), 'kartu Read Only harus jadi saklar sejak HTML awal');
+  assert.ok(html.includes('<button class="fitur-toggle-btn select-plan" type="button" data-plan="readonly_readsw"'), 'kartu Read Only + ReadSW harus jadi saklar sejak HTML awal');
+  assert.ok(html.includes('<button class="fitur-toggle-btn online24-toggle"'), 'kartu Online 24 Jam harus jadi saklar hijau sejak HTML awal');
+  assert.ok(read('public/style.css').includes('.fitur-toggle-btn.is-on .fitur-toggle-track{background:linear-gradient(135deg,#3ee69a,#22bd78);'), 'saklar mode dan Online 24 Jam harus hijau primer saat aktif');
+  assert.ok(!html.includes('button-primary select-plan'), 'tidak boleh ada lagi tombol mode hijau primer lama di HTML');
   const css = read('public/style.css');
   assert.ok(css.includes('.select-plan.is-locked'), 'tombol terkunci harus tampak redup');
 });
@@ -75,16 +77,16 @@ test('member belum tertaut tidak bisa masuk Fitur Bot, admin tetap bisa', () => 
 test('entri Info Update terbaru kini soal sesi WhatsApp pulih dari cadangan', () => {
   const data = JSON.parse(read('public/info-updates.json'));
   const html = read('public/index.html');
-  assert.equal(data.updatedAt, '2026-11-30T16:09:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
-  assert.equal(data.updates.length, 171, 'daftar harus bertambah lima entri');
+  assert.equal(data.updatedAt, '2026-11-30T21:59:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
+  assert.equal(data.updates.length, 176, 'daftar harus bertambah lima entri');
   const newest = data.updates[0];
-  assert.equal(newest.title, 'Nama Admin Utama kini biru di semua halaman', 'entri terbaru harus soal batas 10 detik indikator mengetik');
-  assert.equal(newest.tag, 'Perubahan', 'entri terbaru harus bertag Perubahan');
-  assert.equal(newest.time, '16.09 WIB', 'waktu entri terbaru harus cocok');
+  assert.equal(newest.title, 'Nama fitur kini kecil juga di HP', 'entri terbaru harus soal batas 10 detik indikator mengetik');
+  assert.equal(newest.tag, 'Perbaikan', 'entri terbaru harus bertag Perbaikan');
+  assert.equal(newest.time, '21.59 WIB', 'waktu entri terbaru harus cocok');
   assert.ok(html.includes('<h4>Log privat kini jadi Log Bot dan ada notif story baru</h4>'), 'fallback harus memuat judul entri terbaru');
-  const rankbotEntry = data.updates[112];
+  const rankbotEntry = data.updates[117];
   assert.equal(rankbotEntry.title, 'Halaman Rank Bot untuk melihat bot teraktif', 'entri Rank Bot kini di posisi kedua puluh delapan');
   const linkEntry = data.updates.find((item) => item.title === 'Pemberitahuan tautan WhatsApp kini muncul di layar');
   assert.ok(linkEntry, 'entri notifikasi tautan di layar harus tetap ada');
-  assert.equal(data.updates.indexOf(linkEntry), 114, 'entri notifikasi tautan di layar kini di posisi kedua puluh delapan');
+  assert.equal(data.updates.indexOf(linkEntry), 119, 'entri notifikasi tautan di layar kini di posisi kedua puluh delapan');
 });

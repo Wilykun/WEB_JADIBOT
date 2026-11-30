@@ -1,6 +1,41 @@
 {
-  "updatedAt": "2026-11-30T16:09:00+07:00",
+  "updatedAt": "2026-11-30T21:59:00+07:00",
   "updates": [
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "21.59 WIB",
+      "title": "Nama fitur kini kecil juga di HP",
+      "tag": "Perbaikan",
+      "description": "Koreksi: nama fitur sudah kecil di desktop tapi di HP masih 17px karena aturan lama di blok media HP menang — spesifisitas aturan judul dinaikkan supaya 13px berlaku di semua ukuran. Sekarang nama Read Only, Read Only + ReadSW, dan Online 24 Jam kecil dan rapi di HP maupun desktop."
+    },
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "21.56 WIB",
+      "title": "Fitur Bot kini satu kolom gaya mod menu, nama lebih kecil",
+      "tag": "Perubahan",
+      "description": "Kartu mode Fitur Bot kini gaya mod menu: satu kolom di semua ukuran (terpusat, maks 720px), nama fitur lebih kecil, kartu lebih ringkas, daftar fitur dua kolom. Saklar on/off dan accordion tidak berubah."
+    },
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "21.45 WIB",
+      "title": "Tombol pilih mode kini saklar seperti Online 24 Jam",
+      "tag": "Perubahan",
+      "description": "Tombol pilih mode (Read Only, Read Only + ReadSW) kini memakai saklar yang sama seperti Online 24 Jam: label Aktif/Aktifkan dengan kenop hijau yang bergeser, state dari class .is-on. Pemilihan mode tetap eksklusif — memilih satu mode mematikan saklar mode lain. Tombol hijau lama sudah tidak ada."
+    },
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "21.38 WIB",
+      "title": "Tampilan desktop kembali normal setelah CSS Fitur Bot diperbaiki",
+      "tag": "Perbaikan",
+      "description": "Perbaikan darurat: satu kurung tutup CSS hilang saat menghapus carousel Fitur Bot, sehingga sebagian besar aturan gaya setelahnya hanya berlaku di HP — di desktop, kotak pencarian dan pil kategori jadi tanpa gaya, judul hilang, dan halaman Rank Bot kosong. Kurungnya sudah dipasang lagi dan tampilan desktop sudah dicek langsung: Fitur Bot, Rank Bot, dan Profil kembali normal. Versi CSS juga diganti supaya browser langsung mengambil CSS yang sudah diperbaiki."
+    },
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "21.30 WIB",
+      "title": "Kartu mode Fitur Bot tersusun ke bawah, on/off jadi saklar",
+      "tag": "Perubahan",
+      "description": "Tiga kartu mode di halaman Fitur Bot kini tersusun ke bawah di HP, bukan lagi digeser ke samping seperti carousel — semua kartu terlihat dengan scroll biasa, tanpa titik indikator. Saklar on/off juga baru: Reaksi emoji otomatis dan Online 24 Jam kini memakai saklar gaya iOS dari pola toggle switch populer di GitHub — track hijau panel dan kenop yang bergeser saat aktif, dengan cincin fokus untuk keyboard. Tombol Aktifkan untuk memilih mode tetap seperti biasa."
+    },
     {
       "day": "Senin, 30 Nov 2026",
       "time": "16.09 WIB",

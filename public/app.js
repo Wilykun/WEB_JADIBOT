@@ -867,92 +867,19 @@ function modeSummary(mode) {
   return modeDescriptions[mode] || 'Pilih preferensi bot untuk menyimpannya.';
 }
 
-// Carousel horizontal kartu mode di HP (<=560px): kartu digeser ke samping dengan
-// snap, titik indikator mengikuti kartu yang terlihat, dan kartu yang terbuka
-// mengikuti kartu yang terlihat. Di desktop carousel tidak aktif dan kartu tetap
-// accordion vertikal seperti biasa.
-const planCarouselMedia = window.matchMedia('(max-width: 560px)');
-const planCarouselGrid = document.querySelector('.plan-grid[data-page-view="mode"]');
-const planCarouselDots = document.querySelector('.plan-carousel-dots');
-let planCarouselScrollTimer = null;
-function planCarouselActive() {
-  return planCarouselMedia.matches && !!planCarouselGrid;
-}
-function planCarouselCards() {
+// Kartu mode di HP tersusun ke bawah (grid satu kolom), bukan lagi carousel
+// geser ke samping — jadi tidak ada lagi logika posisi, titik indikator, atau
+// kartu terbuka yang mengikuti scroll. Dua helper di bawah dipakai filter
+// Fitur Bot untuk mengetahui kartu mana yang masih terlihat.
+function planModeCards() {
   return [...document.querySelectorAll('.plan-card')];
 }
-function planCarouselVisibleCards() {
-  return planCarouselCards().filter((card) => !card.classList.contains('is-filtered-out'));
+function planModeVisibleCards() {
+  return planModeCards().filter((card) => !card.classList.contains('is-filtered-out'));
 }
-function planCarouselCardTargetLeft(card) {
-  const gridRect = planCarouselGrid.getBoundingClientRect();
-  const cardRect = card.getBoundingClientRect();
-  return planCarouselGrid.scrollLeft + (cardRect.left - gridRect.left);
-}
-function scrollToPlanCard(card, behavior = 'smooth') {
-  if (!planCarouselActive() || !card) return;
-  planCarouselGrid.scrollTo({ left: planCarouselCardTargetLeft(card), behavior });
-}
-function planCarouselMostVisibleCard() {
-  const visible = planCarouselVisibleCards();
-  if (!visible.length) return null;
-  const left = planCarouselGrid.scrollLeft;
-  return visible.reduce((best, card) => (Math.abs(planCarouselCardTargetLeft(card) - left) < Math.abs(planCarouselCardTargetLeft(best) - left) ? card : best));
-}
-function syncPlanCarouselDots() {
-  if (!planCarouselDots) return;
-  const visible = planCarouselVisibleCards();
-  const active = planCarouselMostVisibleCard();
-  const showDots = planCarouselActive() && visible.length >= 2;
-  planCarouselDots.classList.toggle('is-hidden', !showDots);
-  const cards = planCarouselCards();
-  [...planCarouselDots.querySelectorAll('.plan-carousel-dot')].forEach((dot) => {
-    const card = cards[Number(dot.dataset.planDot)];
-    dot.toggleAttribute('hidden', !card || card.classList.contains('is-filtered-out'));
-    const isActive = showDots && card === active;
-    dot.classList.toggle('is-active', isActive);
-    if (isActive) dot.setAttribute('aria-current', 'true'); else dot.removeAttribute('aria-current');
-  });
-}
-function syncPlanCarouselOpenCard() {
-  if (!planCarouselActive()) return;
-  const card = planCarouselMostVisibleCard();
-  if (!card || !card.classList.contains('is-collapsed')) return;
-  planAccordionUserTouched = true;
-  planCarouselCards().forEach((other) => setPlanCardOpen(other, false));
-  setPlanCardOpen(card, true);
-}
-function syncPlanCarouselPosition() {
-  if (!planCarouselActive()) return;
-  const openCard = planCarouselCards().find((card) => !card.classList.contains('is-collapsed'))
-    || planCarouselCards().find((card) => card.classList.contains('selected'))
-    || planCarouselVisibleCards()[0];
-  if (openCard) scrollToPlanCard(openCard, 'auto');
-  syncPlanCarouselDots();
-}
-planCarouselGrid?.addEventListener('scroll', () => {
-  window.clearTimeout(planCarouselScrollTimer);
-  planCarouselScrollTimer = window.setTimeout(() => {
-    syncPlanCarouselDots();
-    syncPlanCarouselOpenCard();
-  }, 120);
-}, { passive: true });
-planCarouselGrid?.addEventListener('scrollend', () => {
-  window.clearTimeout(planCarouselScrollTimer);
-  syncPlanCarouselDots();
-  syncPlanCarouselOpenCard();
-});
-document.querySelector('.plan-carousel-dots')?.addEventListener('click', (event) => {
-  const dot = event.target.closest('.plan-carousel-dot');
-  if (!dot) return;
-  const card = planCarouselCards()[Number(dot.dataset.planDot)];
-  if (!card || card.classList.contains('is-filtered-out')) return;
-  scrollToPlanCard(card, 'smooth');
-});
 
 // Pencarian + pil kategori Fitur Bot: memfilter 6 item (3 kartu mode, 2 delay,
-// 1 emoji) berdasarkan kategori dan kata kunci, dan menyesuaikan carousel HP
-// (kartu tersembunyi tidak ikut snap maupun titik indikator).
+// 1 emoji) berdasarkan kategori dan kata kunci.
 let fiturbotFilterCategory = 'all';
 let fiturbotFilterQuery = '';
 function fiturbotFilterCounts() {
@@ -992,19 +919,16 @@ function applyFiturbotFilter() {
   storyCard?.classList.toggle('is-filtered-out', !storyVisible);
   // Wadah kartu disembunyikan bila tidak ada kartu yang lolos filter.
   const cardsVisible = items.some((item) => item.classList.contains('plan-card') && !item.classList.contains('is-filtered-out'));
-  planCarouselGrid?.classList.toggle('is-filtered-out', !cardsVisible);
+  document.querySelector('.plan-grid[data-page-view="mode"]')?.classList.toggle('is-filtered-out', !cardsVisible);
   // Bila kartu yang terbuka ikut tersembunyi, buka kartu pertama yang masih terlihat.
-  const openCard = planCarouselCards().find((card) => !card.classList.contains('is-collapsed'));
+  const openCard = planModeCards().find((card) => !card.classList.contains('is-collapsed'));
   if (openCard?.classList.contains('is-filtered-out')) {
-    const firstVisible = planCarouselVisibleCards()[0];
-    planCarouselCards().forEach((other) => setPlanCardOpen(other, false));
+    const firstVisible = planModeVisibleCards()[0];
+    planModeCards().forEach((other) => setPlanCardOpen(other, false));
     if (firstVisible) setPlanCardOpen(firstVisible, true);
   }
   document.querySelector('#fiturbot-filter-empty')?.toggleAttribute('hidden', visibleCount !== 0);
   updateFiturbotFilterCounts();
-  syncPlanCarouselDots();
-  const visibleOpenCard = planCarouselCards().find((card) => !card.classList.contains('is-collapsed') && !card.classList.contains('is-filtered-out'));
-  if (visibleOpenCard) scrollToPlanCard(visibleOpenCard, 'auto');
 }
 document.querySelector('#fiturbot-search')?.addEventListener('input', (event) => {
   fiturbotFilterQuery = String(event.target.value || '').trim().toLowerCase();
@@ -1050,9 +974,6 @@ function syncPlanAccordionDefault() {
     || cards.find((card) => card.classList.contains('plan-featured'))
     || cards[0];
   cards.forEach((card) => setPlanCardOpen(card, card === openCard));
-  // Di HP, carousel langsung diposisikan ke kartu yang terbuka bawaan tanpa animasi kasar.
-  scrollToPlanCard(openCard, 'auto');
-  syncPlanCarouselDots();
 }
 
 function applyBot(bot) {
@@ -1065,24 +986,25 @@ function applyBot(bot) {
     const button = card.querySelector('.select-plan');
     if (button) {
       const active = card.dataset.planCard === selectedMode;
-      button.innerHTML = active ? 'Aktif <span>✓</span>' : 'Aktifkan <span>→</span>';
+      // Saklar mode: kenop bergeser lewat class .is-on, label ikut state
+      // (sama seperti saklar Online 24 Jam; pemilihan mode tetap eksklusif).
+      button.classList.toggle('is-on', active);
       button.setAttribute('aria-pressed', String(active));
       button.setAttribute('aria-label', active ? `${modeNames[card.dataset.planCard]} sedang aktif` : `Aktifkan ${modeNames[card.dataset.planCard]}`);
-      // Tombol Aktifkan selalu hijau primer di semua kartu: bedanya dengan kartu
-      // aktif terlihat dari label "Aktif ✓" dan garis hijau kartu yang terpilih.
-      button.classList.add('button-primary');
-      button.classList.remove('button-secondary');
+      const modeLabel = button.querySelector('.fitur-toggle-label');
+      if (modeLabel) modeLabel.textContent = active ? 'Aktif' : 'Aktifkan';
     }
   });
   const onlineCard = document.querySelector('[data-online-addon]');
   const onlineButton = onlineCard?.querySelector('[data-online24-toggle]');
   onlineCard?.classList.toggle('selected', online24);
   if (onlineButton) {
-    onlineButton.innerHTML = online24 ? 'Aktif <span>✓</span>' : 'Aktifkan <span>→</span>';
+    // Saklar on/off: kenop bergeser lewat class .is-on, label ikut state.
+    onlineButton.classList.toggle('is-on', online24);
     onlineButton.setAttribute('aria-pressed', String(online24));
     onlineButton.setAttribute('aria-label', online24 ? 'Online 24 Jam sedang aktif' : 'Aktifkan Online 24 Jam');
-    onlineButton.classList.add('button-primary');
-    onlineButton.classList.remove('button-secondary');
+    const onlineLabel = onlineButton.querySelector('.fitur-toggle-label');
+    if (onlineLabel) onlineLabel.textContent = online24 ? 'Aktif' : 'Aktifkan';
   }
   // Penanda status di header kartu accordion selalu mengikuti state mode yang
   // sama dengan tombol di dalam kartu, dan kartu mode yang aktif terbuka bawaan.
@@ -4335,9 +4257,8 @@ function setWorkspacePage(page, smoothScroll = true, options = {}) {
   if (page === 'pairing') {
     void ensureLibphonenumber();
   }
-  // Halaman Fitur Bot dibuka: posisikan carousel HP ke kartu yang terbuka dan segarkan titik indikatornya.
+  // Halaman Fitur Bot dibuka: segarkan penanda kunci sesi (bila ada).
   if (page === 'mode') {
-    syncPlanCarouselPosition();
     syncBotLinkNotice();
   }
   setMenu(false);
@@ -8133,8 +8054,6 @@ document.addEventListener('click', async (event) => {
     document.querySelectorAll('.plan-card').forEach((other) => setPlanCardOpen(other, false));
     if (card && !wasOpen) {
       setPlanCardOpen(card, true);
-      // Di HP, kartu yang dibuka ikut digeser ke posisi terlihat di carousel.
-      scrollToPlanCard(card, 'smooth');
     }
     return;
   }
