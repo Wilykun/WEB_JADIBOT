@@ -1,6 +1,20 @@
 {
-  "updatedAt": "2026-11-30T12:17:00+07:00",
+  "updatedAt": "2026-11-30T14:16:00+07:00",
   "updates": [
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "14.16 WIB",
+      "title": "Scroll modal Pembaruan kini ringan dan tidak merambat",
+      "tag": "Perubahan",
+      "description": "Saat notif Pembaruan baru muncul, scroll halaman di belakang modal kini terkunci, jadi scroll daftar tidak lagi menggerakkan halaman — itu yang membuat scroll terasa berat. Daftar modal juga menahan rambatan scroll sendiri dan memakai scrollbar tipis seperti daftar lain di panel. Tampilan modal tidak berubah."
+    },
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "14.07 WIB",
+      "title": "Terakhir dilihat kini memakai label waktu Indonesia",
+      "tag": "Perubahan",
+      "description": "Di chat private, \"terakhir dilihat\" kini memakai label waktu Indonesia, bukan AM/PM: tengah malam 00–04, pagi 05–10, siang 11–14, sore 15–18, malam 19–23 — realtime mengikuti jam WIB. Daftar chat private yang masih kosong kini menampilkan ikon, judul \"Belum ada chat private\", dan petunjuk cara mulai chat berdua lewat avatar di Obrolan Public."
+    },
     {
       "day": "Senin, 30 Nov 2026",
       "time": "12.17 WIB",

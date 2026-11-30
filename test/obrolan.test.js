@@ -919,6 +919,11 @@ test('Obrolan: pemilih ruang, buka ruang, dan menu avatar di klien', () => {
   // kepala pesan.
   assert.ok(css.includes('#chat-page-title .chat-role-chip{margin-left:8px;vertical-align:middle}'), 'lencana di samping judul hero harus berjarak dari nama');
   assert.ok(css.includes('.chat-bubble-head{display:flex;align-items:center;gap:8px;margin-bottom:2px;min-width:0}'), 'kepala pesan harus memberi jarak antara nama dan lencana');
+  // Daftar private kosong harus jelas dan memberi tahu cara mulai chat.
+  assert.ok(appJs.includes("empty.className = 'chat-rooms-empty-state';"), 'daftar private kosong harus memakai keadaan kosong baru');
+  assert.ok(appJs.includes("title.textContent = 'Belum ada chat private';"), 'keadaan kosong harus berjudul Belum ada chat private');
+  assert.ok(appJs.includes("hint.textContent = 'Ketuk avatar seseorang di Obrolan Public untuk mulai chat berdua.';"), 'keadaan kosong harus memberi tahu cara mulai chat private');
+  assert.ok(css.includes('.chat-rooms-empty-state{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 12px;text-align:center}'), 'keadaan kosong harus rapi dan di tengah');
   // Avatar hero berlatar sama dengan hero supaya GIF transparan tidak
   // menampilkan gradien hijau wadah grup di belakangnya.
   assert.ok(css.includes('.chat-hero-avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;background:#202c33}'), 'avatar hero harus berlatar sama dengan hero');
@@ -927,6 +932,27 @@ test('Obrolan: pemilih ruang, buka ruang, dan menu avatar di klien', () => {
   assert.ok(appJs.includes("return `readsw-chat-unread-${currentUser?.id || 'anon'}-${chatRoomStorageSuffix()}`;"), 'badge lokal harus per ruang');
   // Kirim, ketik, hapus, dan edit membawa ruangnya.
   assert.ok(appJs.includes('room: chatActiveRoom'), 'kirim/ketik/hapus/edit harus menyertakan ruang aktif');
+});
+
+test('Obrolan: terakhir dilihat memakai label waktu Indonesia, bukan AM/PM', () => {
+  const src = [
+    extractFunction(appJs, 'chatTimeOfDayLabel'),
+    extractFunction(appJs, 'chatLastSeenLabel'),
+  ].join('\n');
+  const { chatLastSeenLabel } = new Function(`${src}; return { chatLastSeenLabel };`)();
+  const cases = [
+    ['2026-11-29T00:30:00+07:00', 'tengah malam'],
+    ['2026-11-29T04:52:00+07:00', 'tengah malam'],
+    ['2026-11-29T07:30:00+07:00', 'pagi'],
+    ['2026-11-29T13:15:00+07:00', 'siang'],
+    ['2026-11-29T16:45:00+07:00', 'sore'],
+    ['2026-11-29T20:30:00+07:00', 'malam'],
+  ];
+  for (const [ts, period] of cases) {
+    const label = chatLastSeenLabel(ts);
+    assert.ok(label.endsWith(period), `${ts} harus berakhir dengan ${period}, dapat: ${label}`);
+    assert.ok(!/[AP]M/.test(label), `label tidak boleh mengandung AM/PM: ${label}`);
+  }
 });
 
 test('Obrolan: pemilih ruang rapi di HP 390px', () => {

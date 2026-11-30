@@ -40,6 +40,7 @@ test('satu entri Info Update baru hanya memunculkan modal sekali, dengan semua u
   const dismissedDecl = pick(/let infoUpdateNoticeDismissedMarker = null;/, 'penanda yang sudah ditutup harus ada');
   const shownDecl = pick(/let infoUpdateNoticeShownMarker = null;/, 'penanda yang sedang tampil harus ada');
   const unseenDecl = pick(/let infoUpdateNoticeUnseen = \[\];/, 'daftar update belum dibaca di modal harus ada');
+  const prevOverflowDecl = pick(/let infoUpdateNoticePreviousOverflow = '';/, 'penanda overflow sebelumnya harus ada');
   const markerFn = pick(/function infoUpdateMarker\(update\) \{[\s\S]*?\n\}/, 'fungsi infoUpdateMarker harus bisa diekstrak');
   const countFn = pick(/function countUnreadInfoUpdates\(updates, seen\) \{[\s\S]*?\n\}/, 'fungsi countUnreadInfoUpdates harus bisa diekstrak');
   const unseenFn = pick(/function unseenInfoUpdates\(updates, seen\) \{[\s\S]*?\n\}/, 'fungsi unseenInfoUpdates harus bisa diekstrak');
@@ -52,6 +53,7 @@ test('satu entri Info Update baru hanya memunculkan modal sekali, dengan semua u
     ${dismissedDecl}
     ${shownDecl}
     ${unseenDecl}
+    ${prevOverflowDecl}
     function makeEl() {
       const el = {
         classList: { _s: new Set(['hidden']), contains(c) { return this._s.has(c); }, add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); } },
@@ -65,7 +67,7 @@ test('satu entri Info Update baru hanya memunculkan modal sekali, dengan semua u
     const overlay = makeEl();
     const list = makeEl();
     const countEl = makeEl();
-    const document = { querySelector(sel) {
+    const document = { body: { style: { overflow: '' } }, querySelector(sel) {
       if (sel === '#info-update-notice-overlay') return overlay;
       if (sel === '#info-update-notice-list') return list;
       if (sel === '#info-update-notice-count') return countEl;
@@ -87,6 +89,7 @@ test('satu entri Info Update baru hanya memunculkan modal sekali, dengan semua u
     const out = {};
     notifyNewInfoUpdate(entryA, null);
     out.firstShown = !overlay.classList.contains('hidden');
+    out.bodyLockedAfterShow = document.body.style.overflow;
     out.firstCount = countEl.textContent;
     out.firstItems = list.children.length;
     out.firstRenders = renders;
@@ -97,6 +100,7 @@ test('satu entri Info Update baru hanya memunculkan modal sekali, dengan semua u
     out.thirdRenders = renders;
     hideInfoUpdateNoticeModal();
     out.afterHideHidden = overlay.classList.contains('hidden');
+    out.bodyRestoredAfterHide = document.body.style.overflow;
     notifyNewInfoUpdate(entryB, null);
     out.afterDismissRenders = renders;
     out.afterDismissHidden = overlay.classList.contains('hidden');
@@ -104,6 +108,8 @@ test('satu entri Info Update baru hanya memunculkan modal sekali, dengan semua u
   `;
   const out = eval(program);
   assert.equal(out.firstShown, true, 'modal harus muncul saat ada update belum dibaca');
+  assert.equal(out.bodyLockedAfterShow, 'hidden', 'scroll halaman di belakang modal harus terkunci saat modal tampil');
+  assert.equal(out.bodyRestoredAfterHide, '', 'scroll halaman harus kembali setelah modal ditutup');
   assert.equal(out.firstCount, '1 pembaruan baru belum dibaca.', 'hitungan modal harus akurat untuk satu update');
   assert.equal(out.firstItems, 1, 'modal harus menampilkan satu update yang belum dibaca');
   assert.equal(out.secondRenders, out.firstRenders, 'entri yang sama tidak boleh memunculkan ulang modal');
@@ -135,6 +141,11 @@ test('modal notifikasi Info Update ada di HTML dan memakai ikon kategori', async
   assert.ok(js.includes('function dismissAllInfoUpdateNotice()'), 'Tutup semua harus menandai semua update sebagai dibaca');
   assert.ok(css.includes('.info-update-notice-list'), 'daftar modal harus bisa digulir');
   assert.ok(css.includes('.info-update-notice-card'), 'kartu modal harus punya lebar sendiri');
+  // Scroll modal tidak boleh merambat ke halaman di belakangnya.
+  assert.ok(css.includes('overscroll-behavior:contain'), 'daftar dan kartu modal harus menahan rambatan scroll');
+  assert.ok(css.includes('.info-update-notice-list{list-style:none;margin:0 0 10px;padding:0;max-height:min(46dvh,360px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(104,190,132,.42) transparent;display:flex;flex-direction:column;gap:10px}'), 'daftar modal harus memakai scrollbar tipis dan menahan rambatan scroll');
+  assert.ok(js.includes("document.body.style.overflow = 'hidden';"), 'modal tampil harus mengunci scroll halaman');
+  assert.ok(js.includes('document.body.style.overflow = infoUpdateNoticePreviousOverflow;'), 'modal ditutup harus mengembalikan scroll halaman');
 });
 
 test('ronde 46: Tutup menyimpan penanda tutup ke server supaya modal tidak muncul lagi setelah refresh', async () => {
@@ -160,6 +171,7 @@ test('ronde 46: penanda tutup dari server mencegah modal muncul lagi, entri baru
   const dismissedDecl = pick(/let infoUpdateNoticeDismissedMarker = null;/, 'penanda yang sudah ditutup harus ada');
   const shownDecl = pick(/let infoUpdateNoticeShownMarker = null;/, 'penanda yang sedang tampil harus ada');
   const unseenDecl = pick(/let infoUpdateNoticeUnseen = \[\];/, 'daftar update belum dibaca di modal harus ada');
+  const prevOverflowDecl = pick(/let infoUpdateNoticePreviousOverflow = '';/, 'penanda overflow sebelumnya harus ada');
   const markerFn = pick(/function infoUpdateMarker\(update\) \{[\s\S]*?\n\}/, 'fungsi infoUpdateMarker harus bisa diekstrak');
   const countFn = pick(/function countUnreadInfoUpdates\(updates, seen\) \{[\s\S]*?\n\}/, 'fungsi countUnreadInfoUpdates harus bisa diekstrak');
   const unseenFn = pick(/function unseenInfoUpdates\(updates, seen\) \{[\s\S]*?\n\}/, 'fungsi unseenInfoUpdates harus bisa diekstrak');
@@ -169,6 +181,7 @@ test('ronde 46: penanda tutup dari server mencegah modal muncul lagi, entri baru
     ${dismissedDecl}
     ${shownDecl}
     ${unseenDecl}
+    ${prevOverflowDecl}
     let lastNotifiedInfoUpdateMarker = null;
     function makeEl() {
       const el = {
@@ -183,7 +196,7 @@ test('ronde 46: penanda tutup dari server mencegah modal muncul lagi, entri baru
     const overlay = makeEl();
     const list = makeEl();
     const countEl = makeEl();
-    const document = { querySelector(sel) {
+    const document = { body: { style: { overflow: '' } }, querySelector(sel) {
       if (sel === '#info-update-notice-overlay') return overlay;
       if (sel === '#info-update-notice-list') return list;
       if (sel === '#info-update-notice-count') return countEl;

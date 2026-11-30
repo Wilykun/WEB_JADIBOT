@@ -5073,6 +5073,16 @@ function renderChatWaSubtitle() {
 }
 // Label 'terakhir dilihat' ala WhatsApp, dihitung dalam WIB: hari ini jamnya
 // saja, kemarin pakai kata kemarin, selebihnya tanggal lengkap.
+// Label waktu Indonesia untuk jam WIB: tengah malam 00–04, pagi 05–10,
+// siang 11–14, sore 15–18, malam 19–23 — dipakai di "terakhir dilihat"
+// sebagai pengganti AM/PM.
+function chatTimeOfDayLabel(hour) {
+  if (hour < 5) return 'tengah malam';
+  if (hour < 11) return 'pagi';
+  if (hour < 15) return 'siang';
+  if (hour < 19) return 'sore';
+  return 'malam';
+}
 function chatLastSeenLabel(lastSeen) {
   try {
     const date = new Date(lastSeen);
@@ -5082,10 +5092,12 @@ function chatLastSeenLabel(lastSeen) {
     const nowParts = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const yesterdayKey = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(yesterday);
-    const time = fmt({ hour: '2-digit', minute: '2-digit', hour12: true });
-    if (dayKey === nowParts) return `hari ini ${time}`;
-    if (dayKey === yesterdayKey) return `kemarin ${time}`;
-    return `${fmt({ day: 'numeric', month: 'short', year: 'numeric' })} ${time}`;
+    const hour24 = Number(fmt({ hour: '2-digit', hourCycle: 'h23' })) % 24;
+    const period = chatTimeOfDayLabel(hour24);
+    const time = fmt({ hour: '2-digit', minute: '2-digit', hour12: true }).replace(/\s*[A-Za-z]+$/, '');
+    if (dayKey === nowParts) return `hari ini ${time} ${period}`;
+    if (dayKey === yesterdayKey) return `kemarin ${time} ${period}`;
+    return `${fmt({ day: 'numeric', month: 'short', year: 'numeric' })} ${time} ${period}`;
   } catch { return ''; }
 }
 // Penanda baca lokal disimpan per ruang: badge Public tidak boleh tercampur
@@ -5699,9 +5711,18 @@ function renderChatRooms() {
     ...recents.map((item) => ({ with: item, lastMessage: null, unread: 0 })),
   ];
   if (!allPrivates.length) {
-    const empty = document.createElement('p');
-    empty.className = 'chat-rooms-empty';
-    empty.textContent = 'Belum ada chat private. Ketuk avatar seseorang di Obrolan Public untuk mulai chat berdua.';
+    // Keadaan kosong harus jelas dan memberi tahu caranya: ikon + judul +
+    // petunjuk mulai chat private, rapi di HP.
+    const empty = document.createElement('div');
+    empty.className = 'chat-rooms-empty-state';
+    const icon = document.createElement('span');
+    icon.className = 'chat-rooms-empty-icon';
+    icon.innerHTML = CHAT_PRIVATE_ICON;
+    const title = document.createElement('strong');
+    title.textContent = 'Belum ada chat private';
+    const hint = document.createElement('span');
+    hint.textContent = 'Ketuk avatar seseorang di Obrolan Public untuk mulai chat berdua.';
+    empty.append(icon, title, hint);
     section.append(empty);
   }
   for (const item of allPrivates) {
@@ -8429,6 +8450,7 @@ function infoUpdateMarker(update) {
 let infoUpdateNoticeDismissedMarker = null;
 let infoUpdateNoticeShownMarker = null;
 let infoUpdateNoticeUnseen = [];
+let infoUpdateNoticePreviousOverflow = '';
 function unseenInfoUpdates(updates, seen) {
   const count = countUnreadInfoUpdates(updates, seen);
   return count > 0 ? updates.slice(0, count) : [];
@@ -8447,6 +8469,14 @@ function showInfoUpdateNoticeModal(unseen) {
     : `${unseen.length} pembaruan baru belum dibaca.`;
   list.replaceChildren();
   unseen.forEach((update) => list.append(createInfoUpdateItem(update)));
+  // Kunci scroll halaman di belakang modal supaya scroll daftar tidak
+  // merambat ke halaman (itu yang membuat scroll terasa berat). Simpan
+  // overflow lama hanya saat modal baru dibuka — entri baru yang datang
+  // saat modal sudah terbuka tidak boleh menimpa simpanan itu.
+  if (overlay.classList.contains('hidden')) {
+    infoUpdateNoticePreviousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+  }
   overlay.classList.remove('hidden');
   overlay.querySelector('[data-info-update-notice-reload]')?.focus();
 }
@@ -8456,6 +8486,7 @@ function hideInfoUpdateNoticeModal() {
   infoUpdateNoticeDismissedMarker = infoUpdateNoticeShownMarker;
   infoUpdateNoticeShownMarker = null;
   overlay.classList.add('hidden');
+  document.body.style.overflow = infoUpdateNoticePreviousOverflow;
   void markInfoUpdateNoticeDismissed();
 }
 
@@ -8480,6 +8511,7 @@ async function dismissAllInfoUpdateNotice() {
   infoUpdateNoticeDismissedMarker = infoUpdateNoticeShownMarker;
   infoUpdateNoticeShownMarker = null;
   document.querySelector('#info-update-notice-overlay')?.classList.add('hidden');
+  document.body.style.overflow = infoUpdateNoticePreviousOverflow;
   if (Array.isArray(unseen) && unseen.length) {
     await markInfoUpdatesSeen(unseen);
     void refreshInfoUpdateBadge(unseen);
