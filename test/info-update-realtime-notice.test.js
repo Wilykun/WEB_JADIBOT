@@ -71,8 +71,18 @@ test('satu entri Info Update baru hanya memunculkan modal sekali, dengan semua u
       if (sel === '#info-update-notice-overlay') return overlay;
       if (sel === '#info-update-notice-list') return list;
       if (sel === '#info-update-notice-count') return countEl;
+      if (sel === '#info-update-notice-timer-text') return timerText;
+      if (sel === '#info-update-notice-timer-fill') return timerFill;
       return null;
     } };
+    const timerText = makeEl();
+    const timerFill = makeEl();
+    timerFill.style = {};
+    // Hitung mundur 5 detik: show memulai, entri baru me-restart, Tutup menghentikan.
+    let autoReloadStarts = 0;
+    let autoReloadStops = 0;
+    function startInfoUpdateNoticeAutoReload() { autoReloadStarts += 1; }
+    function stopInfoUpdateNoticeAutoReload() { autoReloadStops += 1; }
     let renders = 0;
     function createInfoUpdateItem(update) { renders += 1; return { title: update.title }; }
     // RONDE 46: hide memanggil markInfoUpdateNoticeDismissed (fetch ke server).
@@ -93,14 +103,18 @@ test('satu entri Info Update baru hanya memunculkan modal sekali, dengan semua u
     out.firstCount = countEl.textContent;
     out.firstItems = list.children.length;
     out.firstRenders = renders;
+    out.autoReloadStartsAfterFirst = autoReloadStarts;
     notifyNewInfoUpdate(entryA, null);
     out.secondRenders = renders;
+    out.autoReloadStartsAfterSame = autoReloadStarts;
     notifyNewInfoUpdate(entryB, null);
     out.thirdItems = list.children.length;
     out.thirdRenders = renders;
+    out.autoReloadStartsAfterNew = autoReloadStarts;
     hideInfoUpdateNoticeModal();
     out.afterHideHidden = overlay.classList.contains('hidden');
     out.bodyRestoredAfterHide = document.body.style.overflow;
+    out.autoReloadStopsAfterHide = autoReloadStops;
     notifyNewInfoUpdate(entryB, null);
     out.afterDismissRenders = renders;
     out.afterDismissHidden = overlay.classList.contains('hidden');
@@ -118,6 +132,10 @@ test('satu entri Info Update baru hanya memunculkan modal sekali, dengan semua u
   assert.equal(out.afterHideHidden, true, 'Tutup harus menyembunyikan modal');
   assert.equal(out.afterDismissRenders, out.thirdRenders, 'entri yang sudah ditutup tidak boleh memunculkan ulang modal');
   assert.equal(out.afterDismissHidden, true, 'modal tetap tersembunyi setelah ditutup');
+  assert.equal(out.autoReloadStartsAfterFirst, 1, 'modal tampil harus memulai hitung mundur muat ulang');
+  assert.equal(out.autoReloadStartsAfterSame, 1, 'entri yang sama tidak boleh me-restart hitung mundur');
+  assert.equal(out.autoReloadStartsAfterNew, 2, 'entri baru harus me-restart hitung mundur dari 5 detik');
+  assert.equal(out.autoReloadStopsAfterHide, 1, 'Tutup harus menghentikan hitung mundur supaya halaman tidak termuat ulang');
 });
 
 test('badge Info Update bisa memakai daftar yang sudah diunduh pemeriksa notifikasi', async () => {
@@ -200,8 +218,15 @@ test('ronde 46: penanda tutup dari server mencegah modal muncul lagi, entri baru
       if (sel === '#info-update-notice-overlay') return overlay;
       if (sel === '#info-update-notice-list') return list;
       if (sel === '#info-update-notice-count') return countEl;
+      if (sel === '#info-update-notice-timer-text') return timerText;
+      if (sel === '#info-update-notice-timer-fill') return timerFill;
       return null;
     } };
+    const timerText = makeEl();
+    const timerFill = makeEl();
+    timerFill.style = {};
+    function startInfoUpdateNoticeAutoReload() {}
+    function stopInfoUpdateNoticeAutoReload() {}
     let renders = 0;
     function createInfoUpdateItem(update) { renders += 1; return { title: update.title }; }
     ${markerFn}
@@ -235,4 +260,82 @@ test('ronde 46: penanda tutup dari server mencegah modal muncul lagi, entri baru
   assert.equal(out.rendersAfterDismiss, out.rendersAfterFirst, 'entri yang sudah ditutup tidak boleh me-render ulang modal');
   assert.equal(out.shownForNewer, true, 'entri baru harus tetap memunculkan modal walau entri lama sudah ditutup');
   assert.equal(out.itemsForNewer, 2, 'entri baru harus menampilkan semua update yang belum dibaca');
+});
+
+test('hitung mundur 5 detik di modal Pembaruan lalu muat ulang otomatis, penanda tutup disimpan dulu', async () => {
+  const js = await read('public/app.js');
+  const pick = (re, label) => {
+    const m = js.match(re);
+    assert.ok(m, label);
+    return m[0];
+  };
+  const timerDecl = pick(/let infoUpdateNoticeAutoReloadTimer = null;/, 'timer muat ulang harus ada');
+  const remainingDecl = pick(/let infoUpdateNoticeAutoReloadRemaining = 0;/, 'sisa hitung mundur harus ada');
+  const secondsDecl = pick(/const INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS = 5;/, 'hitung mundur harus 5 detik');
+  const renderFn = pick(/function renderInfoUpdateNoticeTimer\(\) \{[\s\S]*?\n\}/, 'fungsi render timer harus bisa diekstrak');
+  const stopFn = pick(/function stopInfoUpdateNoticeAutoReload\(\) \{[\s\S]*?\n\}/, 'fungsi stop timer harus bisa diekstrak');
+  const startFn = pick(/function startInfoUpdateNoticeAutoReload\(\) \{[\s\S]*?\n\}/, 'fungsi start timer harus bisa diekstrak');
+  const reloadFn = pick(/async function reloadAfterInfoUpdateNotice\(\) \{[\s\S]*?\n\}/, 'fungsi muat ulang setelah notif harus bisa diekstrak');
+  const program = `
+    ${timerDecl}
+    ${remainingDecl}
+    ${secondsDecl}
+    const timerText = { textContent: '' };
+    const timerFill = { style: { width: '' } };
+    const document = { querySelector(sel) {
+      if (sel === '#info-update-notice-timer-text') return timerText;
+      if (sel === '#info-update-notice-timer-fill') return timerFill;
+      return null;
+    } };
+    let capturedCb = null;
+    const cleared = [];
+    const window = {
+      setInterval(cb) { capturedCb = cb; return 7; },
+      clearInterval(id) { cleared.push(id); },
+    };
+    const order = [];
+    async function markInfoUpdateNoticeDismissed() { order.push('dismissed'); }
+    const location = { reload() { order.push('reload'); } };
+    ${renderFn}
+    ${stopFn}
+    ${startFn}
+    ${reloadFn}
+    const out = {};
+    startInfoUpdateNoticeAutoReload();
+    out.textAtStart = timerText.textContent;
+    out.fillAtStart = timerFill.style.width;
+    for (let i = 0; i < 10; i += 1) capturedCb();
+    out.textAfter1s = timerText.textContent;
+    out.fillAfter1s = timerFill.style.width;
+    for (let i = 0; i < 40; i += 1) capturedCb();
+    out.order = order;
+    out.clearedAfterFinish = cleared.slice();
+    startInfoUpdateNoticeAutoReload();
+    out.textAfterRestart = timerText.textContent;
+    stopInfoUpdateNoticeAutoReload();
+    out.clearedAfterStop = cleared.slice();
+    out;
+  `;
+  const out = eval(program);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(out.textAtStart, 'Halaman dimuat ulang otomatis dalam 5 detik', 'timer harus mulai dari 5 detik');
+  assert.equal(out.fillAtStart, '100%', 'bilah timer harus penuh saat mulai');
+  assert.equal(out.textAfter1s, 'Halaman dimuat ulang otomatis dalam 4 detik', 'timer harus berkurang tiap detik');
+  assert.equal(out.fillAfter1s, '80%', 'bilah timer harus menyusut mengikuti sisa waktu');
+  assert.deepEqual(out.order, ['dismissed', 'reload'], 'habis hitung mundur harus simpan penanda tutup dulu baru muat ulang, supaya modal tidak muncul lagi tanpa henti');
+  assert.equal(out.clearedAfterFinish.length, 1, 'interval harus dibersihkan saat hitung mundur habis');
+  assert.equal(out.textAfterRestart, 'Halaman dimuat ulang otomatis dalam 5 detik', 'hitung mundur harus mulai lagi dari 5 detik');
+  assert.equal(out.clearedAfterStop.length, 2, 'stop harus membersihkan interval');
+});
+
+test('modal Pembaruan menampilkan timer hitung mundur yang rapi di layar kecil', async () => {
+  const html = await read('public/index.html');
+  const css = await read('public/style.css');
+  const js = await read('public/app.js');
+  assert.ok(html.includes('id="info-update-notice-timer-text"'), 'teks timer hitung mundur harus ada di modal');
+  assert.ok(html.includes('id="info-update-notice-timer-fill"'), 'bilah timer hitung mundur harus ada di modal');
+  assert.ok(css.includes('.info-update-notice-timer{'), 'timer harus punya gaya sendiri');
+  assert.ok(css.includes('.info-update-notice-timer-bar{'), 'bilah timer harus punya gaya sendiri');
+  assert.ok(css.includes('.info-update-notice-timer-bar span{'), 'isi bilah timer harus punya gaya sendiri');
+  assert.ok(js.includes('void reloadAfterInfoUpdateNotice();'), 'tombol Muat ulang harus lewat jalur yang menyimpan penanda tutup dulu');
 });

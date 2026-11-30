@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-11-30T14:48:00+07:00",
+  "updatedAt": "2026-11-30T14:59:00+07:00",
   "updates": [
+    {
+      "day": "Senin, 30 Nov 2026",
+      "time": "14.59 WIB",
+      "title": "Notifikasi Pembaruan kini hitung mundur 5 detik lalu muat ulang otomatis",
+      "tag": "Perubahan",
+      "description": "Saat notif Pembaruan baru muncul, kini ada hitung mundur 5 detik yang terlihat di kartunya — teks dan bilah hijau yang menyusut — lalu halaman dimuat ulang otomatis supaya perubahan langsung terlihat. Tutup atau Tutup semua membatalkan hitung mundurnya, dan setelah muat ulang notif tidak muncul lagi untuk entri yang sama."
+    },
     {
       "day": "Senin, 30 Nov 2026",
       "time": "14.48 WIB",

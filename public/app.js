@@ -352,7 +352,7 @@ document.querySelector('#info-update-notice-overlay')?.addEventListener('click',
   if (event.target === event.currentTarget) { hideInfoUpdateNoticeModal(); return; }
   if (event.target.closest('[data-info-update-notice-close]')) { hideInfoUpdateNoticeModal(); return; }
   if (event.target.closest('[data-info-update-notice-dismiss-all]')) { void dismissAllInfoUpdateNotice(); return; }
-  if (event.target.closest('[data-info-update-notice-reload]')) { location.reload(); return; }
+  if (event.target.closest('[data-info-update-notice-reload]')) { void reloadAfterInfoUpdateNotice(); return; }
   if (event.target.closest('[data-info-update-notice-more]')) {
     hideInfoUpdateNoticeModal();
     setWorkspacePage('infoupdate');
@@ -8506,6 +8506,48 @@ let infoUpdateNoticeDismissedMarker = null;
 let infoUpdateNoticeShownMarker = null;
 let infoUpdateNoticeUnseen = [];
 let infoUpdateNoticePreviousOverflow = '';
+// Hitung mundur muat ulang otomatis modal Pembaruan baru: 5 detik setelah
+// modal muncul, halaman dimuat ulang supaya perubahan langsung terlihat.
+// Timer berhenti kalau modal ditutup — kalau tidak, halaman bisa termuat
+// ulang saat pengguna sedang mengetik atau membaca.
+let infoUpdateNoticeAutoReloadTimer = null;
+let infoUpdateNoticeAutoReloadRemaining = 0;
+const INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS = 5;
+function renderInfoUpdateNoticeTimer() {
+  const left = Math.ceil(infoUpdateNoticeAutoReloadRemaining / 1000);
+  const text = document.querySelector('#info-update-notice-timer-text');
+  const fill = document.querySelector('#info-update-notice-timer-fill');
+  if (text) text.textContent = `Halaman dimuat ulang otomatis dalam ${left} detik`;
+  if (fill) fill.style.width = `${Math.max(0, (infoUpdateNoticeAutoReloadRemaining / (INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS * 1000)) * 100)}%`;
+}
+function stopInfoUpdateNoticeAutoReload() {
+  if (infoUpdateNoticeAutoReloadTimer) {
+    window.clearInterval(infoUpdateNoticeAutoReloadTimer);
+    infoUpdateNoticeAutoReloadTimer = null;
+  }
+}
+function startInfoUpdateNoticeAutoReload() {
+  stopInfoUpdateNoticeAutoReload();
+  infoUpdateNoticeAutoReloadRemaining = INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS * 1000;
+  renderInfoUpdateNoticeTimer();
+  infoUpdateNoticeAutoReloadTimer = window.setInterval(() => {
+    infoUpdateNoticeAutoReloadRemaining -= 100;
+    if (infoUpdateNoticeAutoReloadRemaining <= 0) {
+      stopInfoUpdateNoticeAutoReload();
+      void reloadAfterInfoUpdateNotice();
+      return;
+    }
+    renderInfoUpdateNoticeTimer();
+  }, 100);
+}
+// Muat ulang setelah notif Pembaruan: simpan dulu penanda tutup supaya
+// modal tidak muncul lagi untuk entri yang sama setelah halaman dimuat
+// ulang — kalau tidak, hitung mundur akan jalan lagi tanpa henti.
+async function reloadAfterInfoUpdateNotice() {
+  stopInfoUpdateNoticeAutoReload();
+  await markInfoUpdateNoticeDismissed();
+  location.reload();
+}
 function unseenInfoUpdates(updates, seen) {
   const count = countUnreadInfoUpdates(updates, seen);
   return count > 0 ? updates.slice(0, count) : [];
@@ -8533,11 +8575,13 @@ function showInfoUpdateNoticeModal(unseen) {
     document.body.style.overflow = 'hidden';
   }
   overlay.classList.remove('hidden');
+  startInfoUpdateNoticeAutoReload();
   overlay.querySelector('[data-info-update-notice-reload]')?.focus();
 }
 function hideInfoUpdateNoticeModal() {
   const overlay = document.querySelector('#info-update-notice-overlay');
   if (!overlay || overlay.classList.contains('hidden')) return;
+  stopInfoUpdateNoticeAutoReload();
   infoUpdateNoticeDismissedMarker = infoUpdateNoticeShownMarker;
   infoUpdateNoticeShownMarker = null;
   overlay.classList.add('hidden');
@@ -8563,6 +8607,7 @@ async function markInfoUpdateNoticeDismissed() {
 async function dismissAllInfoUpdateNotice() {
   const unseen = infoUpdateNoticeUnseen;
   infoUpdateNoticeUnseen = [];
+  stopInfoUpdateNoticeAutoReload();
   infoUpdateNoticeDismissedMarker = infoUpdateNoticeShownMarker;
   infoUpdateNoticeShownMarker = null;
   document.querySelector('#info-update-notice-overlay')?.classList.add('hidden');
