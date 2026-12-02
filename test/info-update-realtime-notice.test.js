@@ -272,3 +272,20 @@ test('modal Pembaruan tidak lagi punya timer hitung mundur, tombol Muat ulang ma
   assert.ok(!js.includes('startInfoUpdateNoticeAutoReload'), 'modal tidak boleh memulai hitung mundur muat ulang otomatis');
   assert.ok(js.includes('void reloadAfterInfoUpdateNotice();'), 'tombol Muat ulang harus lewat jalur yang menyimpan penanda tutup dulu');
 });
+
+test('modal Pembaruan menempel: ketuk latar tidak menutup, fokus awal ke Tutup bukan Muat ulang', async () => {
+  const js = await read('public/app.js');
+  // Ketuk latar (backdrop) TIDAK boleh menutup modal: ketukan tak sengaja di
+  // luar kartu membuat notif hilang sebelum sempat dibaca dan menyimpan
+  // penanda tutup — modal hanya tertutup lewat tombolnya sendiri.
+  const overlayHandler = js.match(/document\.querySelector\('#info-update-notice-overlay'\)\?\.addEventListener\('click', \(event\) => \{[\s\S]*?\n\}\);/);
+  assert.ok(overlayHandler, 'penangan klik overlay notif harus bisa diekstrak');
+  assert.ok(!overlayHandler[0].includes('event.target === event.currentTarget'), 'ketuk latar tidak boleh menutup modal');
+  assert.ok(overlayHandler[0].includes("event.target.closest('[data-info-update-notice-close]')"), 'tombol Tutup tetap menutup modal');
+  assert.ok(overlayHandler[0].includes("event.target.closest('[data-info-update-notice-dismiss-all]')"), 'tombol Tutup semua tetap berfungsi');
+  assert.ok(overlayHandler[0].includes("event.target.closest('[data-info-update-notice-reload]')"), 'tombol Muat ulang tetap berfungsi');
+  // Fokus awal jatuh ke Tutup (bukan Muat ulang): Enter/Space tak sengaja
+  // tidak boleh memuat ulang halaman dan menghilangkan modal.
+  assert.ok(js.includes("overlay.querySelector('[data-info-update-notice-close]')?.focus();"), 'fokus awal modal harus ke tombol Tutup');
+  assert.ok(!js.includes("overlay.querySelector('[data-info-update-notice-reload]')?.focus();"), 'fokus awal modal tidak boleh ke tombol Muat ulang');
+});

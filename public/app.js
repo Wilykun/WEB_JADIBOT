@@ -349,7 +349,10 @@ document.querySelector('#emoji-notice-overlay')?.addEventListener('click', (even
   }
 });
 document.querySelector('#info-update-notice-overlay')?.addEventListener('click', (event) => {
-  if (event.target === event.currentTarget) { hideInfoUpdateNoticeModal(); return; }
+  // Ketuk latar (backdrop) TIDAK lagi menutup modal: ketukan tak sengaja di
+  // luar kartu (apalagi di HP) membuat notif hilang sebelum sempat dibaca dan
+  // menyimpan penanda tutup ke server — modal hanya tertutup lewat tombolnya
+  // sendiri (Tutup / Tutup semua / Muat ulang / Lihat update sebelumnya).
   if (event.target.closest('[data-info-update-notice-close]')) { hideInfoUpdateNoticeModal(); return; }
   if (event.target.closest('[data-info-update-notice-dismiss-all]')) { void dismissAllInfoUpdateNotice(); return; }
   if (event.target.closest('[data-info-update-notice-reload]')) { void reloadAfterInfoUpdateNotice(); return; }
@@ -8605,7 +8608,10 @@ function showInfoUpdateNoticeModal(unseen) {
     document.body.style.overflow = 'hidden';
   }
   overlay.classList.remove('hidden');
-  overlay.querySelector('[data-info-update-notice-reload]')?.focus();
+  // Fokus awal jatuh ke tombol Tutup (bukan Muat ulang): Enter/Space tak
+  // sengaja tidak boleh memuat ulang halaman — itu menyimpan penanda tutup
+  // dan membuat modal hilang sebelum sempat dibaca.
+  overlay.querySelector('[data-info-update-notice-close]')?.focus();
 }
 function hideInfoUpdateNoticeModal() {
   const overlay = document.querySelector('#info-update-notice-overlay');
