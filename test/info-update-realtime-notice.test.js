@@ -67,16 +67,25 @@ test('satu entri Info Update baru hanya memunculkan modal sekali, dengan semua u
     const overlay = makeEl();
     const list = makeEl();
     const countEl = makeEl();
+    const timerText = makeEl();
+    const timerFill = makeEl();
+    timerFill.style = {};
     const document = { body: { style: { overflow: '' } }, querySelector(sel) {
       if (sel === '#info-update-notice-overlay') return overlay;
       if (sel === '#info-update-notice-list') return list;
       if (sel === '#info-update-notice-count') return countEl;
+      if (sel === '#info-update-notice-timer-text') return timerText;
+      if (sel === '#info-update-notice-timer-fill') return timerFill;
       return null;
     } };
     let renders = 0;
     function createInfoUpdateItem(update) { renders += 1; return { title: update.title }; }
     // RONDE 46: hide memanggil markInfoUpdateNoticeDismissed (fetch ke server).
     async function fetch() { return { ok: true }; }
+    // Timer hitung mundur di-stub: show memanggilnya, tapi interval asli
+    // tidak dijalankan di eval ini (diuji terpisah lewat sim + tes timer).
+    function startInfoUpdateNoticeAutoReload() {}
+    function stopInfoUpdateNoticeAutoReload() {}
     ${markerFn}
     ${countFn}
     ${unseenFn}
@@ -118,8 +127,11 @@ test('satu entri Info Update baru hanya memunculkan modal sekali, dengan semua u
   assert.equal(out.afterHideHidden, true, 'Tutup harus menyembunyikan modal');
   assert.equal(out.afterDismissRenders, out.thirdRenders, 'entri yang sudah ditutup tidak boleh memunculkan ulang modal');
   assert.equal(out.afterDismissHidden, true, 'modal tetap tersembunyi setelah ditutup');
-  assert.ok(!js.includes('startInfoUpdateNoticeAutoReload'), 'modal tidak boleh lagi memulai hitung mundur muat ulang otomatis');
-  assert.ok(!js.includes('INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS'), 'tidak boleh ada lagi konstanta hitung mundur muat ulang otomatis');
+  // Hitung mundur 5 detik ADA (dikembalikan atas permintaan Wily) — tapi
+  // hanya berjalan saat tab terlihat (lihat tes timer di bawah).
+  assert.ok(js.includes('const INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS = 5'), 'hitung mundur muat ulang otomatis harus 5 detik');
+  assert.ok(js.includes('function startInfoUpdateNoticeAutoReload()'), 'modal harus memulai hitung mundur saat tampil');
+  assert.ok(js.includes("if (document.visibilityState !== 'visible') return;"), 'hitung mundur harus jeda saat tab di latar');
 });
 
 test('badge Info Update bisa memakai daftar yang sudah diunduh pemeriksa notifikasi', async () => {
@@ -246,12 +258,27 @@ test('ronde 46: penanda tutup dari server mencegah modal muncul lagi, entri baru
   assert.equal(out.itemsForNewer, 2, 'entri baru harus menampilkan semua update yang belum dibaca');
 });
 
-test('modal Pembaruan tidak muat ulang otomatis: tetap tampil sampai pengguna menutupnya', async () => {
+test('modal Pembaruan punya hitung mundur 5 detik yang hanya jalan saat tab terlihat', async () => {
   const js = await read('public/app.js');
-  assert.ok(!js.includes('startInfoUpdateNoticeAutoReload'), 'modal tidak boleh memulai hitung mundur muat ulang otomatis');
-  assert.ok(!js.includes('stopInfoUpdateNoticeAutoReload'), 'tidak boleh ada lagi penghenti hitung mundur');
-  assert.ok(!js.includes('INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS'), 'tidak boleh ada lagi konstanta hitung mundur');
-  assert.ok(!js.includes('renderInfoUpdateNoticeTimer'), 'tidak boleh ada lagi render timer hitung mundur');
+  // Hitung mundur ADA (dikembalikan atas permintaan Wily): tampilkan teks +
+  // bilah, lalu muat ulang otomatis sesudah 5 detik — TAPI hanya saat tab
+  // terlihat. Bila tab di latar, hitung mundur jeda supaya modal tidak hilang
+  // sebelum pengguna sempat melihatnya.
+  assert.ok(js.includes('const INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS = 5'), 'hitung mundur harus 5 detik');
+  assert.ok(js.includes('function startInfoUpdateNoticeAutoReload()'), 'harus ada pemulai hitung mundur');
+  assert.ok(js.includes('function stopInfoUpdateNoticeAutoReload()'), 'harus ada penghenti hitung mundur');
+  assert.ok(js.includes('function renderInfoUpdateNoticeTimer()'), 'harus ada render teks + bilah hitung mundur');
+  assert.ok(js.includes("if (document.visibilityState !== 'visible') return;"), 'hitung mundur harus jeda saat tab tidak terlihat');
+  assert.ok(js.includes('infoUpdateNoticeAutoReloadRemaining -= 1;'), 'hitung mundur harus berkurang tiap detik saat tab terlihat');
+  assert.ok(js.includes('void reloadAfterInfoUpdateNotice();'), 'sesudah hitung mundur habis halaman dimuat ulang otomatis');
+  // Timer dimulai saat modal tampil dan dihentikan saat modal ditutup.
+  assert.ok(js.includes('startInfoUpdateNoticeAutoReload();'), 'modal tampil harus memulai hitung mundur');
+  const hideFn = js.match(/function hideInfoUpdateNoticeModal\(\) \{[\s\S]*?\n\}/);
+  assert.ok(hideFn, 'fungsi sembunyikan modal harus bisa diekstrak');
+  assert.ok(hideFn[0].includes('stopInfoUpdateNoticeAutoReload();'), 'modal ditutup harus menghentikan hitung mundur');
+  const dismissAllFn = js.match(/async function dismissAllInfoUpdateNotice\(\) \{[\s\S]*?\n\}/);
+  assert.ok(dismissAllFn, 'fungsi Tutup semua harus bisa diekstrak');
+  assert.ok(dismissAllFn[0].includes('stopInfoUpdateNoticeAutoReload();'), 'Tutup semua harus menghentikan hitung mundur');
   // Tombol "Muat ulang" manual tetap ada dan tetap menyimpan penanda tutup
   // dulu sebelum memuat ulang — itu pilihan pengguna, bukan otomatis.
   assert.ok(js.includes('async function reloadAfterInfoUpdateNotice()'), 'fungsi muat ulang manual harus tetap ada');
@@ -261,15 +288,15 @@ test('modal Pembaruan tidak muat ulang otomatis: tetap tampil sampai pengguna me
   assert.ok(reloadFn[0].includes('location.reload();'), 'muat ulang manual harus memuat ulang halaman');
 });
 
-test('modal Pembaruan tidak lagi punya timer hitung mundur, tombol Muat ulang manual tetap ada', async () => {
+test('modal Pembaruan punya timer hitung mundur (teks + bilah) dan tombol Muat ulang manual tetap ada', async () => {
   const html = await read('public/index.html');
   const css = await read('public/style.css');
   const js = await read('public/app.js');
-  assert.ok(!html.includes('id="info-update-notice-timer-text"'), 'teks timer hitung mundur tidak boleh ada lagi di modal');
-  assert.ok(!html.includes('id="info-update-notice-timer-fill"'), 'bilah timer hitung mundur tidak boleh ada lagi di modal');
-  assert.ok(!css.includes('.info-update-notice-timer{'), 'timer tidak boleh punya gaya lagi');
-  assert.ok(!css.includes('.info-update-notice-timer-bar{'), 'bilah timer tidak boleh punya gaya lagi');
-  assert.ok(!js.includes('startInfoUpdateNoticeAutoReload'), 'modal tidak boleh memulai hitung mundur muat ulang otomatis');
+  assert.ok(html.includes('id="info-update-notice-timer-text"'), 'teks timer hitung mundur harus ada di modal');
+  assert.ok(html.includes('id="info-update-notice-timer-fill"'), 'bilah timer hitung mundur harus ada di modal');
+  assert.ok(css.includes('.info-update-notice-timer{'), 'timer harus punya gaya');
+  assert.ok(css.includes('.info-update-notice-timer-bar{'), 'bilah timer harus punya gaya');
+  assert.ok(js.includes('startInfoUpdateNoticeAutoReload'), 'modal harus memulai hitung mundur muat ulang otomatis');
   assert.ok(js.includes('void reloadAfterInfoUpdateNotice();'), 'tombol Muat ulang harus lewat jalur yang menyimpan penanda tutup dulu');
 });
 

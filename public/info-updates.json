@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-02T15:53:00+07:00",
+  "updatedAt": "2026-12-02T16:16:00+07:00",
   "updates": [
+    {
+      "day": "Rabu, 2 Des 2026",
+      "time": "16.16 WIB",
+      "title": "Timer 5 detik kembali di modal Pembaruan, badge tidak hilang saat reload",
+      "tag": "Perbaikan",
+      "description": "Timer 5 detik + muat ulang otomatis kembali di modal Pembaruan: hitung mundur hanya berjalan saat tab terlihat, dan berhenti sementara saat tab di latar supaya modal tidak hilang sebelum sempat dilihat. Badge Pembaruan juga diperbaiki: pemulihan halaman setelah reload tidak lagi menandai entri sebagai sudah dibaca — badge hanya hilang saat akun benar-benar masuk ke halaman Pembaruan (atau menutup semua / menandai sudah dibaca)."
+    },
     {
       "day": "Rabu, 2 Des 2026",
       "time": "15.53 WIB",

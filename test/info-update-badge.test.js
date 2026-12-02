@@ -39,7 +39,13 @@ test('Info Update unread badge is stored per account on the server, never shared
   // 60 detik, supaya entri baru tidak tertandai sebelum modal notifnya muncul.
   assert.ok(loadInfoUpdatesBody.includes('markSeenOnView'), 'loadInfoUpdates harus bisa menandai dibaca saat halaman dibuka');
   assert.ok(loadInfoUpdatesBody.includes('await markInfoUpdatesSeen(updates);'), 'saat halaman dibuka dan dilihat, entri terbaru harus ditandai dibaca');
-  assert.ok(js.includes('void loadInfoUpdates({ markSeenOnView: true });'), 'navigasi ke halaman Pembaruan harus menandai dibaca');
+  assert.ok(js.includes('void loadInfoUpdates({ markSeenOnView: options.markInfoUpdateSeen !== false });'), 'navigasi ke halaman Pembaruan harus menandai dibaca (kecuali pemulihan halaman awal setelah reload)');
+  // Pemulihan halaman awal setelah reload BUKAN "masuk" ke Pembaruan: sama
+  // seperti Log Bot dan Obrolan, restore tidak boleh menghapus badge — badge
+  // hanya hilang saat pengguna pindah ke Pembaruan dari halaman lain.
+  const restoreCalls = js.split('setWorkspacePage(initialPage, false, { markLogSeen: false, markChatSeen: false, markInfoUpdateSeen: false });').length - 1;
+  assert.equal(restoreCalls, 2, 'kedua jalur pemulihan halaman awal (showDashboard + renderLinkGate) harus mengoper markInfoUpdateSeen: false');
+  assert.ok(js.includes('markSeenOnView: options.markInfoUpdateSeen !== false'), 'navigasi harus menghormati markInfoUpdateSeen: false dari pemulihan');
   assert.ok(js.includes('infoUpdateRefreshTimer = window.setInterval(() => { void loadInfoUpdates(); }, 60000);'), 'refresh latar 60 detik tidak boleh menandai dibaca');
   const html = await fs.readFile(path.join(ROOT, 'public/index.html'), 'utf8');
   assert.ok(html.includes('id="info-update-mark-read"'), 'the Pembaruan page must have a "Tandai sudah dibaca" button');

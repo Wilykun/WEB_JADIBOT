@@ -53,7 +53,7 @@ test('refresh tidak lagi menampilkan halaman Profil saat pengguna sedang di Rank
   assert.ok(!show.includes('refreshPairing()') || show.indexOf('refreshPairing()') > restoreAt, 'pemulihan halaman harus sebelum fetch pairing');
   const helper = extractFunction(appJs, 'restoreWorkspacePageBeforePairing');
   assert.ok(helper.includes("window.sessionStorage.getItem(LAST_PAGE_STORAGE_KEY)"), 'pemulihan membaca halaman terakhir dari sessionStorage');
-  assert.ok(helper.includes('setWorkspacePage(initialPage, false, { markLogSeen: false, markChatSeen: false })'), 'pemulihan memakai setWorkspacePage tanpa menghapus badge');
+  assert.ok(helper.includes('setWorkspacePage(initialPage, false, { markLogSeen: false, markChatSeen: false, markInfoUpdateSeen: false })'), 'pemulihan memakai setWorkspacePage tanpa menghapus badge');
   assert.ok(helper.includes("!requestedPage && !rememberedPage && currentUser ? 'profile' : null"), 'tanpa hash dan tanpa halaman terakhir, pemulihan jatuh ke Profil');
 });
 
@@ -72,10 +72,10 @@ test('pemulihan halaman sebelum pairing memilih hash, lalu halaman terakhir, lal
     eval(`${helper}; restoreWorkspacePageBeforePairing();`);
     return calls;
   };
-  assert.deepEqual(run({ hash: '', remembered: 'rankbot', hiddenPages: [], user: { id: 'u1' } }), [['rankbot', false, { markLogSeen: false, markChatSeen: false }]], 'halaman terakhir Rank Bot harus dipulihkan');
-  assert.deepEqual(run({ hash: '#rankbot', remembered: 'admin', hiddenPages: [], user: { id: 'u1' } }), [['rankbot', false, { markLogSeen: false, markChatSeen: false }]], 'hash harus menang atas halaman terakhir');
+  assert.deepEqual(run({ hash: '', remembered: 'rankbot', hiddenPages: [], user: { id: 'u1' } }), [['rankbot', false, { markLogSeen: false, markChatSeen: false, markInfoUpdateSeen: false }]], 'halaman terakhir Rank Bot harus dipulihkan');
+  assert.deepEqual(run({ hash: '#rankbot', remembered: 'admin', hiddenPages: [], user: { id: 'u1' } }), [['rankbot', false, { markLogSeen: false, markChatSeen: false, markInfoUpdateSeen: false }]], 'hash harus menang atas halaman terakhir');
   assert.deepEqual(run({ hash: '', remembered: 'dashboard', hiddenPages: ['dashboard'], user: { id: 'u1' } }), [], 'halaman yang menunya masih tersembunyi diserahkan ke renderLinkGate');
-  assert.deepEqual(run({ hash: '', remembered: null, hiddenPages: [], user: { id: 'u1' } }), [['profile', false, { markLogSeen: false, markChatSeen: false }]], 'tanpa hash dan tanpa halaman terakhir, pemulihan jatuh ke Profil');
+  assert.deepEqual(run({ hash: '', remembered: null, hiddenPages: [], user: { id: 'u1' } }), [['profile', false, { markLogSeen: false, markChatSeen: false, markInfoUpdateSeen: false }]], 'tanpa hash dan tanpa halaman terakhir, pemulihan jatuh ke Profil');
   assert.deepEqual(run({ hash: '', remembered: null, hiddenPages: [], user: null }), [], 'tanpa pengguna yang login, pemulihan tidak memaksa halaman');
 });
 

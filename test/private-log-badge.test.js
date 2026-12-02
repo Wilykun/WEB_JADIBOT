@@ -115,7 +115,7 @@ test('badge Log Bot: angka tersimpan per akun dan pulih setelah refresh', async 
 test('badge Log Bot: refresh tidak menghapus badge, hanya masuk ke Log Bot yang menghapus', async () => {
   const js = await read('public/app.js');
   // Pemulihan halaman awal setelah reload tidak boleh menandai sudah dilihat.
-  assert.ok(js.includes('setWorkspacePage(initialPage, false, { markLogSeen: false, markChatSeen: false })'), 'renderLinkGate harus memulihkan halaman awal tanpa menandai log sudah dilihat');
+  assert.ok(js.includes('setWorkspacePage(initialPage, false, { markLogSeen: false, markChatSeen: false, markInfoUpdateSeen: false })'), 'renderLinkGate harus memulihkan halaman awal tanpa menandai log sudah dilihat');
   const page = sliceBetween(js, 'function setWorkspacePage(page', "if (page === 'infoupdate') {");
   assert.ok(page.includes('options.markLogSeen === false'), 'masuk activity harus membedakan pemulihan setelah refresh dengan pindah halaman biasa');
   assert.ok(page.includes('privateLogRestoredActivitySession = true'), 'pemulihan setelah refresh harus menandai sesi restore');

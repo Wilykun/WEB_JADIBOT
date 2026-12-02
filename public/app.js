@@ -4210,7 +4210,13 @@ function setWorkspacePage(page, smoothScroll = true, options = {}) {
     chatRestoredSession = false;
   }
   if (page === 'infoupdate') {
-    void loadInfoUpdates({ markSeenOnView: true });
+    // Pemulihan halaman awal setelah reload (options.markInfoUpdateSeen ===
+    // false, dari showDashboard/renderLinkGate) bukan "masuk" ke Pembaruan:
+    // badge hanya hilang saat pengguna pindah ke Pembaruan dari halaman lain
+    // (sama seperti Log Bot dan Obrolan) — kalau tidak, entri baru langsung
+    // tertandai dibaca begitu halaman dimuat ulang, padahal pengguna belum
+    // benar-benar masuk untuk membacanya.
+    void loadInfoUpdates({ markSeenOnView: options.markInfoUpdateSeen !== false });
     stopInfoUpdateAutoRefresh();
     infoUpdateRefreshTimer = window.setInterval(() => { void loadInfoUpdates(); }, 60000);
   } else {
@@ -4288,7 +4294,7 @@ function restoreWorkspacePageBeforePairing() {
       ? rememberedPage
       : !requestedPage && !rememberedPage && currentUser ? 'profile' : null;
   if (!initialPage) return;
-  setWorkspacePage(initialPage, false, { markLogSeen: false, markChatSeen: false });
+  setWorkspacePage(initialPage, false, { markLogSeen: false, markChatSeen: false, markInfoUpdateSeen: false });
 }
 
 function renderLinkGate(pairing) {
@@ -4356,7 +4362,7 @@ function renderLinkGate(pairing) {
         : adminVisible
           ? 'profile'
           : hasLinkedSession ? 'dashboard' : 'pairing';
-    setWorkspacePage(initialPage, false, { markLogSeen: false, markChatSeen: false });
+    setWorkspacePage(initialPage, false, { markLogSeen: false, markChatSeen: false, markInfoUpdateSeen: false });
   } else if (hasLinkedSession && activeWorkspacePage === 'pairing') {
     setWorkspacePage('dashboard');
   } else if (!hasLinkedSession && ['dashboard', 'mode'].includes(activeWorkspacePage)) {
@@ -8577,11 +8583,46 @@ let infoUpdateNoticeDismissedMarker = null;
 let infoUpdateNoticeShownMarker = null;
 let infoUpdateNoticeUnseen = [];
 let infoUpdateNoticePreviousOverflow = '';
-// Modal Pembaruan baru TIDAK lagi muat ulang otomatis: hitung mundur 5 detik
-// dulu membuat modal hanya berkedip sesaat — kalau pengguna sedang di tab
-// lain, modal hilang dan tertandai ditutup sebelum sempat dilihat, padahal
-// badge masih menunjukkan belum dibaca. Sekarang modal tetap tampil sampai
-// pengguna menutupnya sendiri ("Tutup" / "Tutup semua" / "Muat ulang").
+// Hitung mundur muat ulang otomatis 5 detik di modal Pembaruan baru —
+// dikembalikan atas permintaan Wily (dulu ada, dihapus saat fix modal
+// menempel karena auto-reload menandai tutup sebelum pengguna sempat
+// melihatnya). Sekarang hitung mundur HANYA berjalan saat tab TERLIHAT
+// (document.visibilityState === 'visible'): bila tab di latar/disembunyikan,
+// hitung mundur jeda dan modal tetap tampil sampai pengguna kembali ke tab,
+// lalu hitung mundur jalan lagi. Jadi modal tidak pernah hilang tanpa
+// pengguna sempat melihatnya saat tab terlihat. Sesudah 5 detik terlihat,
+// halaman dimuat ulang otomatis (penanda tutup disimpan dulu, seperti tombol
+// "Muat ulang" manual) — dan karena penanda tutup itu, modal tidak muncul
+// lagi untuk entri yang sama sesudah reload (tidak ada loop).
+const INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS = 5;
+let infoUpdateNoticeAutoReloadRemaining = INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS;
+let infoUpdateNoticeAutoReloadInterval = null;
+function renderInfoUpdateNoticeTimer() {
+  const text = document.querySelector('#info-update-notice-timer-text');
+  const fill = document.querySelector('#info-update-notice-timer-fill');
+  if (text) text.textContent = `Memuat ulang otomatis dalam ${infoUpdateNoticeAutoReloadRemaining} detik`;
+  if (fill) fill.style.width = `${(infoUpdateNoticeAutoReloadRemaining / INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS) * 100}%`;
+}
+function startInfoUpdateNoticeAutoReload() {
+  stopInfoUpdateNoticeAutoReload();
+  infoUpdateNoticeAutoReloadRemaining = INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS;
+  renderInfoUpdateNoticeTimer();
+  infoUpdateNoticeAutoReloadInterval = window.setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    infoUpdateNoticeAutoReloadRemaining -= 1;
+    renderInfoUpdateNoticeTimer();
+    if (infoUpdateNoticeAutoReloadRemaining <= 0) {
+      stopInfoUpdateNoticeAutoReload();
+      void reloadAfterInfoUpdateNotice();
+    }
+  }, 1000);
+}
+function stopInfoUpdateNoticeAutoReload() {
+  if (infoUpdateNoticeAutoReloadInterval) {
+    window.clearInterval(infoUpdateNoticeAutoReloadInterval);
+    infoUpdateNoticeAutoReloadInterval = null;
+  }
+}
 // Muat ulang setelah notif Pembaruan (tombol "Muat ulang" di modal): simpan
 // dulu penanda tutup supaya modal tidak muncul lagi untuk entri yang sama
 // setelah halaman dimuat ulang.
@@ -8620,8 +8661,12 @@ function showInfoUpdateNoticeModal(unseen) {
   // sengaja tidak boleh memuat ulang halaman — itu menyimpan penanda tutup
   // dan membuat modal hilang sebelum sempat dibaca.
   overlay.querySelector('[data-info-update-notice-close]')?.focus();
+  // Hitung mundur 5 detik mulai jalan (hanya saat tab terlihat — lihat
+  // startInfoUpdateNoticeAutoReload): sesudahnya halaman dimuat ulang otomatis.
+  startInfoUpdateNoticeAutoReload();
 }
 function hideInfoUpdateNoticeModal() {
+  stopInfoUpdateNoticeAutoReload();
   const overlay = document.querySelector('#info-update-notice-overlay');
   if (!overlay || overlay.classList.contains('hidden')) return;
   infoUpdateNoticeDismissedMarker = infoUpdateNoticeShownMarker;
@@ -8647,6 +8692,7 @@ async function markInfoUpdateNoticeDismissed() {
   } catch { /* Penanda tutup gagal disimpan: modal tetap tertutup di sesi ini. */ }
 }
 async function dismissAllInfoUpdateNotice() {
+  stopInfoUpdateNoticeAutoReload();
   const unseen = infoUpdateNoticeUnseen;
   infoUpdateNoticeUnseen = [];
   infoUpdateNoticeDismissedMarker = infoUpdateNoticeShownMarker;
