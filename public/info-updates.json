@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-11-30T22:12:00+07:00",
+  "updatedAt": "2026-12-02T14:46:00+07:00",
   "updates": [
+    {
+      "day": "Rabu, 2 Des 2026",
+      "time": "14.46 WIB",
+      "title": "Status kembali masuk, fitur readsw & online disamakan, Baileys 7.0.0 terbaru",
+      "tag": "Perubahan",
+      "description": "Frame status WhatsApp kini diteruskan ke handler pesan Baileys, jadi status masuk lagi dan bot tidak zombie. Fitur readsw + reactions dan online disamakan dengan ReadSwEsm_V1 — cache LID→PN dari metadata grup, cek story terhapus selama delay, dan ticker stealth 5 detik saat Online 24 Jam mati. Baileys naik ke 7.0.0 terbaru (versi WA Web live 2.3000.1056889660, tanpa 405)."
+    },
     {
       "day": "Senin, 30 Nov 2026",
       "time": "22.12 WIB",
