@@ -80,6 +80,51 @@ test('formatLastLoginAt: baru saja, menit, jam, hari, tanggal', async () => {
   assert.equal(out[6], '', 'tanggal tidak valid harus kosong');
 });
 
+test('ronde: logout memperbarui terakhir masuk + label bergerak realtime', () => {
+  assert.ok(serverJs.includes("const logoutUser = await authenticatedUser(req);"), 'logout harus mengenali pengguna dari sesi');
+  assert.ok(serverJs.includes('if (logoutUser) {'), 'logout harus mencatat akun bila sesi valid');
+  assert.ok(serverJs.includes('await recordDeviceAccount(deviceId, logoutUser.id);'), 'logout harus memperbarui waktu terakhir masuk di perangkat');
+  assert.ok(appJs.includes('card.dataset.lastLoginAt'), 'kartu akun harus menyimpan waktu terakhir masuk');
+  assert.ok(appJs.includes('function refreshSavedAccountTimes()'), 'fungsi refresh label harus ada');
+  assert.ok(appJs.includes('function startSavedAccountTimeTimer()'), 'fungsi mulai timer label harus ada');
+  assert.ok(appJs.includes('function stopSavedAccountTimeTimer()'), 'fungsi berhenti timer label harus ada');
+  assert.ok(appJs.includes('startSavedAccountTimeTimer();'), 'showAuth harus memulai timer label');
+  assert.ok(appJs.includes('stopSavedAccountTimeTimer();'), 'showDashboard harus menghentikan timer label');
+  assert.ok(appJs.includes('30_000'), 'label harus diperbarui tiap 30 detik');
+  assert.ok(appJs.includes("document.addEventListener('visibilitychange'"), 'kembali ke tab harus memperbarui label');
+});
+
+test('refreshSavedAccountTimes: label bergerak seiring waktu tanpa reload', async () => {
+  const m = appJs.match(/function refreshSavedAccountTimes\(\) \{[\s\S]*?\n\}/);
+  assert.ok(m, 'fungsi refreshSavedAccountTimes harus bisa diekstrak');
+  const fmt = appJs.match(/function formatLastLoginAt\(iso\) \{[\s\S]*?\n\}/);
+  assert.ok(fmt, 'fungsi formatLastLoginAt harus bisa diekstrak');
+  const base = Date.now();
+  const realNow = Date.now;
+  try {
+    const script = `
+      ${fmt[0]}
+      ${m[0]}
+      let fakeNow = ${base};
+      Date.now = () => fakeNow;
+      const metas = [{ textContent: 'lama' }];
+      const cards = [{ dataset: { username: 'wilykun', lastLoginAt: new Date(${base} - 59000).toISOString() }, querySelector: () => metas[0] }];
+      const document = { querySelectorAll: () => cards };
+      refreshSavedAccountTimes();
+      const first = metas[0].textContent;
+      fakeNow = ${base} + 30000;
+      refreshSavedAccountTimes();
+      const second = metas[0].textContent;
+      [first, second];
+    `;
+    const out = await eval(script);
+    assert.equal(out[0], '@wilykun · terakhir masuk baru saja', 'selisih 59 detik harus "baru saja"');
+    assert.equal(out[1], '@wilykun · terakhir masuk 1 mnt lalu', 'selisih 89 detik harus "1 mnt lalu" (label bergerak tanpa reload)');
+  } finally {
+    Date.now = realNow;
+  }
+});
+
 test('savedAccountAvatarSrc: avatar upload, preset, dan preset tidak valid', async () => {
   const m = appJs.match(/function savedAccountAvatarSrc\(account\) \{[\s\S]*?\n\}/);
   assert.ok(m, 'fungsi savedAccountAvatarSrc harus bisa diekstrak');
@@ -207,6 +252,26 @@ test('server akun tersimpan: login mencatat perangkat, quick-login tanpa sandi, 
     const storeAfter = JSON.parse(await readFile(path.join(dataDir, 'store.json'), 'utf8'));
     const changedUser = storeAfter.users.find((item) => item.username === 'fixturemember');
     assert.ok(changedUser.passwordChangedAt, 'ganti sandi harus mencatat passwordChangedAt');
+
+    // RONDE: logout harus memperbarui "terakhir masuk" akun tersimpan.
+    // Sebelumnya hanya login yang mencatat, jadi sesudah logout labelnya
+    // tertinggal di jam login terakhir (mis. "6 jam lalu") walau pengguna
+    // baru saja keluar. Tangkap waktu sebelum logout, tunggu sebentar,
+    // lalu logout dan baca lagi daftarnya.
+    const savedBeforeLogout = await jsonRequest(base, '/api/auth/saved-accounts', { cookie: deviceCookie });
+    assert.equal(savedBeforeLogout.payload.accounts.length, 1, 'sebelum logout satu akun harus tersimpan');
+    const beforeLogout = savedBeforeLogout.payload.accounts[0].lastLoginAt;
+    assert.ok(beforeLogout, 'sebelum logout harus ada waktu terakhir masuk');
+    await wait(1100);
+    const logout = await jsonRequest(base, '/api/auth/logout', { method: 'POST', body: {}, cookie: `${sessionCookie}; ${deviceCookie}` });
+    assert.equal(logout.status, 200, 'logout harus 200');
+    const savedAfterLogout = await jsonRequest(base, '/api/auth/saved-accounts', { cookie: deviceCookie });
+    assert.equal(savedAfterLogout.payload.accounts.length, 1, 'akun tetap tersimpan sesudah logout');
+    const afterLogout = savedAfterLogout.payload.accounts[0].lastLoginAt;
+    assert.ok(afterLogout, 'sesudah logout harus ada waktu terakhir masuk');
+    assert.ok(Date.parse(afterLogout) > Date.parse(beforeLogout), 'logout harus memperbarui waktu terakhir masuk (lebih baru dari sebelumnya)');
+    assert.ok(Date.now() - Date.parse(afterLogout) < 60_000, 'sesudah logout labelnya harus "baru saja" (di bawah 1 menit)');
+
     const loginAgain = await jsonRequest(base, '/api/auth/login', { method: 'POST', body: { identifier: 'fixturemember', password: 'SandiBaruYangPanjang!' } });
     assert.equal(loginAgain.status, 200, 'login dengan sandi baru harus 200');
     assert.equal(loginAgain.payload.user.passwordChangedAt, changedUser.passwordChangedAt, 'login harus mengembalikan passwordChangedAt yang sama');

@@ -6475,6 +6475,9 @@ function applyAvatar(user) {
 
 async function showDashboard(user) {
   currentUser = user;
+  // RONDE: masuk dashboard — timer label "terakhir masuk" tidak dibutuhkan
+  // lagi (pemilih akun hanya ada di halaman Masuk).
+  stopSavedAccountTimeTimer();
   // Akun yang login berubah: daftar Obrolan yang dirender untuk akun lama
   // sudah tidak berlaku (pesan sendiri harus pindah ke kanan) — paksa render
   // ulang di poll berikutnya dengan mengosongkan tanda render terakhir.
@@ -6669,6 +6672,9 @@ function showAuth(mode = 'login') {
   bootScreen?.classList.add('hidden');
   setAuthMode(mode === 'register' ? 'register' : 'login');
   startMotivationQuote();
+  // RONDE: selama halaman Masuk tampil, label "terakhir masuk" diperbarui
+  // tiap 30 detik (startSavedAccountTimeTimer).
+  startSavedAccountTimeTimer();
 }
 
 const mobileInfoToggle = document.querySelector('#mobile-info-toggle');
@@ -6913,6 +6919,10 @@ function buildSavedAccountCard(account, mode) {
   card.type = 'button';
   card.className = 'saved-account-card';
   card.dataset.username = account.username;
+  // RONDE: simpan waktu terakhir masuk di kartu supaya label "terakhir
+  // masuk" bisa diperbarui di tempat tiap 30 detik tanpa memuat ulang
+  // daftar (refreshSavedAccountTimes).
+  card.dataset.lastLoginAt = account.lastLoginAt || '';
   const img = document.createElement('img');
   img.className = 'saved-account-avatar';
   img.src = savedAccountAvatarSrc(account);
@@ -7036,6 +7046,39 @@ async function loadSavedAccounts() {
   }
   return accounts;
 }
+
+// RONDE: label "terakhir masuk" di pemilih akun harus bergerak realtime.
+// Sebelumnya label dihitung sekali saat kartu dibuat (buildSavedAccountCard),
+// jadi "6 jam lalu" beku sampai reload — padahal halaman Masuk bisa terbuka
+// lama. Perbarui teksnya di tempat (tanpa memuat ulang daftar, supaya tidak
+// mengganggu ketukan/ketikan) tiap 30 detik selama tampilan auth terlihat.
+function refreshSavedAccountTimes() {
+  for (const card of document.querySelectorAll('.saved-account-card')) {
+    const meta = card.querySelector('.saved-account-meta');
+    if (!meta) continue;
+    const lastLoginAt = card.dataset.lastLoginAt || '';
+    meta.textContent = `@${card.dataset.username}${lastLoginAt ? ` · terakhir masuk ${formatLastLoginAt(lastLoginAt)}` : ''}`;
+  }
+}
+
+let savedAccountTimeTimer = null;
+function startSavedAccountTimeTimer() {
+  if (savedAccountTimeTimer) return;
+  savedAccountTimeTimer = window.setInterval(() => {
+    if (authView?.classList.contains('hidden')) return;
+    refreshSavedAccountTimes();
+  }, 30_000);
+}
+function stopSavedAccountTimeTimer() {
+  if (savedAccountTimeTimer) { clearInterval(savedAccountTimeTimer); savedAccountTimeTimer = null; }
+}
+// Tab yang kembali terlihat: label diperbarui + daftar dimuat ulang supaya
+// perubahan dari tab/browser lain (mis. logout di tab lain) ikut akurat.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || authView?.classList.contains('hidden')) return;
+  refreshSavedAccountTimes();
+  void loadSavedAccounts();
+});
 
 document.querySelector('#saved-accounts-other')?.addEventListener('click', () => {
   // RONDE 50: pemilih akun HARUS tetap tampil — jangan sembunyikan. Klik

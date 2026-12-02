@@ -2335,7 +2335,17 @@ async function handleApi(req, res, url) {
   if (route === 'POST /api/auth/logout') {
     const cookie = parseCookies(req).readsw_session || '';
     const [sid] = cookie.split('.');
+    // RONDE: keluar juga memperbarui "terakhir masuk" akun tersimpan di
+    // perangkat ini, supaya pemilih akun langsung menunjukkan "baru saja"
+    // sesudah logout. Sebelumnya hanya login yang mencatat, jadi labelnya
+    // tertinggal di jam login terakhir (mis. "6 jam lalu") walau pengguna
+    // baru saja keluar dari akun itu.
+    const logoutUser = await authenticatedUser(req);
     if (sid) await mutate((next) => { next.sessions = next.sessions.filter((session) => session.sid !== sid); });
+    if (logoutUser) {
+      const deviceId = deviceIdFromRequest(req);
+      if (deviceId) await recordDeviceAccount(deviceId, logoutUser.id);
+    }
     return sendJson(res, 200, { ok: true }, { 'Set-Cookie': cookieHeader('', 0, req) });
   }
 

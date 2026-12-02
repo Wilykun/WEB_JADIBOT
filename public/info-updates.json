@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-02T16:16:00+07:00",
+  "updatedAt": "2026-12-02T16:37:00+07:00",
   "updates": [
+    {
+      "day": "Rabu, 2 Des 2026",
+      "time": "16.37 WIB",
+      "title": "Terakhir masuk pemilih akun kini akurat & realtime",
+      "tag": "Perbaikan",
+      "description": "Waktu terakhir masuk di pemilih akun kini akurat dan realtime: keluar dari akun langsung memperbarui waktunya (menampilkan \"baru saja\", bukan jam login terakhir), dan labelnya bergerak sendiri tiap 30 detik tanpa perlu memuat ulang halaman. Perhitungan selisih waktu memakai WIB."
+    },
     {
       "day": "Rabu, 2 Des 2026",
       "time": "16.16 WIB",
