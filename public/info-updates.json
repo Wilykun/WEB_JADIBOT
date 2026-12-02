@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-02T15:10:00+07:00",
+  "updatedAt": "2026-12-02T15:53:00+07:00",
   "updates": [
+    {
+      "day": "Rabu, 2 Des 2026",
+      "time": "15.53 WIB",
+      "title": "Modal Pembaruan menempel & badge hantu diperbaiki",
+      "tag": "Perbaikan",
+      "description": "Modal Pembaruan kini menempel di layar: ketuk di luar kartu tidak lagi menutupnya, dan fokus awal pindah ke tombol Tutup supaya Enter tak sengaja tidak memuat ulang halaman. Badge hamburger juga diperbaiki: angka Log Bot tidak lagi dihitung bila menu Log Bot tersembunyi (akun tanpa sesi WhatsApp tertaut), jadi tidak ada lagi badge hantu tanpa sumber."
+    },
     {
       "day": "Rabu, 2 Des 2026",
       "time": "15.10 WIB",
