@@ -8498,7 +8498,15 @@ let memberNewCount = 0;
 function updateMenuToggleAlert() {
   const button = document.querySelector('#menu-toggle');
   if (!button) return;
-  const hasAlert = infoUpdateUnreadCount + memberNewCount + chatUnreadCount + chatRoomsOtherUnread + privateLogUnreadStoryCount > 0;
+  // Angka Log Bot hanya dihitung bila item menunya terlihat: tanpa sesi
+  // WhatsApp tertaut item Log Bot tersembunyi, jadi angkanya tidak punya
+  // sumber yang terlihat di menu dan tidak bisa dihapus (halamannya tak bisa
+  // dibuka) — hamburger akan menampilkan alert "hantu" tanpa badge di item
+  // mana pun. Angka tersimpannya tetap dijaga, supaya saat sesi tertaut lagi
+  // dan itemnya tampil, badge-nya kembali benar.
+  const logNavHidden = document.querySelector('.side-nav .nav-item[href="#activity"]')?.classList.contains('hidden');
+  const logCount = logNavHidden ? 0 : privateLogUnreadStoryCount;
+  const hasAlert = infoUpdateUnreadCount + memberNewCount + chatUnreadCount + chatRoomsOtherUnread + logCount > 0;
   button.classList.toggle('has-alert', hasAlert);
   button.setAttribute('aria-label', hasAlert ? 'Buka menu (ada notifikasi)' : 'Buka menu');
 }

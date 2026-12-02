@@ -73,4 +73,11 @@ test('tanda seru garis tiga nyala bila ada notifikasi di kategori mana pun, mati
   assert.ok(infoFn.includes('updateMenuToggleAlert();'), 'renderInfoUpdateBadge harus memperbarui tanda seru garis tiga');
   const memberFn = js.slice(js.indexOf('function renderMemberBadge(count)'), js.indexOf('async function refreshMemberBadge()'));
   assert.ok(memberFn.includes('updateMenuToggleAlert();'), 'renderMemberBadge harus memperbarui tanda seru garis tiga');
+  // Badge hantu (2 Des): angka Log Bot tidak boleh menyalakan tanda seru bila
+  // item Log Bot tersembunyi (tanpa sesi WhatsApp tertaut) — tidak ada sumber
+  // yang terlihat di menu dan tidak bisa dihapus karena halamannya tak bisa
+  // dibuka. Angka tersimpannya tetap dijaga untuk saat sesi tertaut lagi.
+  assert.ok(fn.includes("document.querySelector('.side-nav .nav-item[href=\"#activity\"]')"), 'tanda seru harus memeriksa keterlihatan item Log Bot');
+  assert.ok(fn.includes("classList.contains('hidden')"), 'tanda seru harus memeriksa item Log Bot tersembunyi atau tidak');
+  assert.ok(fn.includes('logNavHidden ? 0 : privateLogUnreadStoryCount'), 'angka Log Bot harus 0 bila itemnya tersembunyi');
 });
