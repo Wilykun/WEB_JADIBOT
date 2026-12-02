@@ -4207,7 +4207,7 @@ function setWorkspacePage(page, smoothScroll = true, options = {}) {
     chatRestoredSession = false;
   }
   if (page === 'infoupdate') {
-    void loadInfoUpdates();
+    void loadInfoUpdates({ markSeenOnView: true });
     stopInfoUpdateAutoRefresh();
     infoUpdateRefreshTimer = window.setInterval(() => { void loadInfoUpdates(); }, 60000);
   } else {
@@ -8389,7 +8389,7 @@ function createInfoUpdateItem(update) {
   return item;
 }
 
-async function loadInfoUpdates() {
+async function loadInfoUpdates({ markSeenOnView = false } = {}) {
   const list = document.querySelector('#infoupdate .info-update-list');
   if (!list) return;
   try {
@@ -8400,9 +8400,15 @@ async function loadInfoUpdates() {
     if (!updates.length) throw new Error('empty');
     list.innerHTML = '';
     updates.forEach((update) => list.append(createInfoUpdateItem(update)));
-    // Badge TIDAK dihapus di sini: membuka halaman Pembaruan bukan berarti
-    // sudah dibaca — badge baru hilang kalau pengguna menekan "Tandai sudah
-    // dibaca" di halaman ini atau "Tutup semua" di modal Pembaruan baru.
+    // Badge hilang realtime saat halaman Pembaruan dibuka dan dilihat
+    // (navigasi): entri terbaru yang sudah tampil di depan pengguna
+    // dianggap dibaca. Refresh latar 60 detik TIDAK menandai dibaca —
+    // kalau tidak, entri baru bisa tertandai sebelum modal notifnya sempat
+    // muncul. "Tandai sudah dibaca" dan "Tutup semua" tetap berfungsi.
+    if (markSeenOnView && document.visibilityState === 'visible' && activeWorkspacePage === 'infoupdate') {
+      await markInfoUpdatesSeen(updates);
+      void refreshInfoUpdateBadge(updates);
+    }
   } catch { /* Biarkan daftar statis di halaman bila file belum bisa dibaca. */ }
   updateInfoUpdateFilterCounts();
   applyInfoUpdateFilter({ resetPage: false });
@@ -8559,45 +8565,15 @@ let infoUpdateNoticeDismissedMarker = null;
 let infoUpdateNoticeShownMarker = null;
 let infoUpdateNoticeUnseen = [];
 let infoUpdateNoticePreviousOverflow = '';
-// Hitung mundur muat ulang otomatis modal Pembaruan baru: 5 detik setelah
-// modal muncul, halaman dimuat ulang supaya perubahan langsung terlihat.
-// Timer berhenti kalau modal ditutup — kalau tidak, halaman bisa termuat
-// ulang saat pengguna sedang mengetik atau membaca.
-let infoUpdateNoticeAutoReloadTimer = null;
-let infoUpdateNoticeAutoReloadRemaining = 0;
-const INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS = 5;
-function renderInfoUpdateNoticeTimer() {
-  const left = Math.ceil(infoUpdateNoticeAutoReloadRemaining / 1000);
-  const text = document.querySelector('#info-update-notice-timer-text');
-  const fill = document.querySelector('#info-update-notice-timer-fill');
-  if (text) text.textContent = `Halaman dimuat ulang otomatis dalam ${left} detik`;
-  if (fill) fill.style.width = `${Math.max(0, (infoUpdateNoticeAutoReloadRemaining / (INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS * 1000)) * 100)}%`;
-}
-function stopInfoUpdateNoticeAutoReload() {
-  if (infoUpdateNoticeAutoReloadTimer) {
-    window.clearInterval(infoUpdateNoticeAutoReloadTimer);
-    infoUpdateNoticeAutoReloadTimer = null;
-  }
-}
-function startInfoUpdateNoticeAutoReload() {
-  stopInfoUpdateNoticeAutoReload();
-  infoUpdateNoticeAutoReloadRemaining = INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS * 1000;
-  renderInfoUpdateNoticeTimer();
-  infoUpdateNoticeAutoReloadTimer = window.setInterval(() => {
-    infoUpdateNoticeAutoReloadRemaining -= 100;
-    if (infoUpdateNoticeAutoReloadRemaining <= 0) {
-      stopInfoUpdateNoticeAutoReload();
-      void reloadAfterInfoUpdateNotice();
-      return;
-    }
-    renderInfoUpdateNoticeTimer();
-  }, 100);
-}
-// Muat ulang setelah notif Pembaruan: simpan dulu penanda tutup supaya
-// modal tidak muncul lagi untuk entri yang sama setelah halaman dimuat
-// ulang — kalau tidak, hitung mundur akan jalan lagi tanpa henti.
+// Modal Pembaruan baru TIDAK lagi muat ulang otomatis: hitung mundur 5 detik
+// dulu membuat modal hanya berkedip sesaat — kalau pengguna sedang di tab
+// lain, modal hilang dan tertandai ditutup sebelum sempat dilihat, padahal
+// badge masih menunjukkan belum dibaca. Sekarang modal tetap tampil sampai
+// pengguna menutupnya sendiri ("Tutup" / "Tutup semua" / "Muat ulang").
+// Muat ulang setelah notif Pembaruan (tombol "Muat ulang" di modal): simpan
+// dulu penanda tutup supaya modal tidak muncul lagi untuk entri yang sama
+// setelah halaman dimuat ulang.
 async function reloadAfterInfoUpdateNotice() {
-  stopInfoUpdateNoticeAutoReload();
   await markInfoUpdateNoticeDismissed();
   location.reload();
 }
@@ -8628,13 +8604,11 @@ function showInfoUpdateNoticeModal(unseen) {
     document.body.style.overflow = 'hidden';
   }
   overlay.classList.remove('hidden');
-  startInfoUpdateNoticeAutoReload();
   overlay.querySelector('[data-info-update-notice-reload]')?.focus();
 }
 function hideInfoUpdateNoticeModal() {
   const overlay = document.querySelector('#info-update-notice-overlay');
   if (!overlay || overlay.classList.contains('hidden')) return;
-  stopInfoUpdateNoticeAutoReload();
   infoUpdateNoticeDismissedMarker = infoUpdateNoticeShownMarker;
   infoUpdateNoticeShownMarker = null;
   overlay.classList.add('hidden');
@@ -8660,7 +8634,6 @@ async function markInfoUpdateNoticeDismissed() {
 async function dismissAllInfoUpdateNotice() {
   const unseen = infoUpdateNoticeUnseen;
   infoUpdateNoticeUnseen = [];
-  stopInfoUpdateNoticeAutoReload();
   infoUpdateNoticeDismissedMarker = infoUpdateNoticeShownMarker;
   infoUpdateNoticeShownMarker = null;
   document.querySelector('#info-update-notice-overlay')?.classList.add('hidden');

@@ -33,8 +33,14 @@ test('Info Update unread badge is stored per account on the server, never shared
   assert.ok(js.includes('async function refreshInfoUpdateBadge(prefetchedUpdates)'), 'the client must refresh the badge from the server');
   assert.ok(js.includes("fetch('/api/info-updates/seen'"), 'the badge must read the per-account marker from the server');
   assert.ok(js.includes('function markInfoUpdatesSeen(updates)'), 'the mark-as-read helper must still exist for the button and the modal');
-  const loadInfoUpdatesBody = js.slice(js.indexOf('async function loadInfoUpdates()'), js.indexOf('// Filter + pencarian Info Update'));
-  assert.ok(!loadInfoUpdatesBody.includes('markInfoUpdatesSeen'), 'opening the Info Update page must NOT mark everything as read — the badge stays until the user clears it');
+  const loadInfoUpdatesBody = js.slice(js.indexOf('async function loadInfoUpdates('), js.indexOf('// Filter + pencarian Info Update'));
+  // Membuka halaman Pembaruan menandai dibaca (badge hilang realtime) — tapi
+  // hanya saat navigasi ke halaman (markSeenOnView), bukan saat refresh latar
+  // 60 detik, supaya entri baru tidak tertandai sebelum modal notifnya muncul.
+  assert.ok(loadInfoUpdatesBody.includes('markSeenOnView'), 'loadInfoUpdates harus bisa menandai dibaca saat halaman dibuka');
+  assert.ok(loadInfoUpdatesBody.includes('await markInfoUpdatesSeen(updates);'), 'saat halaman dibuka dan dilihat, entri terbaru harus ditandai dibaca');
+  assert.ok(js.includes('void loadInfoUpdates({ markSeenOnView: true });'), 'navigasi ke halaman Pembaruan harus menandai dibaca');
+  assert.ok(js.includes('infoUpdateRefreshTimer = window.setInterval(() => { void loadInfoUpdates(); }, 60000);'), 'refresh latar 60 detik tidak boleh menandai dibaca');
   const html = await fs.readFile(path.join(ROOT, 'public/index.html'), 'utf8');
   assert.ok(html.includes('id="info-update-mark-read"'), 'the Pembaruan page must have a "Tandai sudah dibaca" button');
   assert.ok(js.includes("document.querySelector('#info-update-mark-read')"), 'the mark-as-read button must be wired to markInfoUpdatesSeen');

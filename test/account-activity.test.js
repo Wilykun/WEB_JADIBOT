@@ -243,8 +243,8 @@ test('server: /api/members mengembalikan waktu login terakhir tiap akun', () => 
 });
 
 test('versi aset baru terpasang supaya kedua halaman benar-benar sampai ke HP', () => {
-  assert.ok(html.includes('/app.js?v=status-masuk-readsw-online-baileys-7-20261202'), 'app.js harus memakai ?v=status-masuk-readsw-online-baileys-7-20261202');
-  assert.ok(html.includes('/style.css?v=status-masuk-readsw-online-baileys-7-20261202'), 'style.css harus memakai ?v=status-masuk-readsw-online-baileys-7-20261202');
+  assert.ok(html.includes('/app.js?v=info-update-notice-fix-20261202'), 'app.js harus memakai ?v=info-update-notice-fix-20261202');
+  assert.ok(html.includes('/style.css?v=info-update-notice-fix-20261202'), 'style.css harus memakai ?v=info-update-notice-fix-20261202');
 });
 
 test('entri Info Update status Rank Bot dan halaman Aktivitas Akun kini di posisi kedua puluh', () => {
