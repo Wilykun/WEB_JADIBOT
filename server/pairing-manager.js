@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import makeWASocket, { Browsers, DEFAULT_CONNECTION_CONFIG, DisconnectReason, fetchLatestBaileysVersion, jidNormalizedUser } from '@whiskeysockets/baileys';
+import makeWASocket, { Browsers, DEFAULT_CONNECTION_CONFIG, DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion, jidNormalizedUser, proto } from '@whiskeysockets/baileys';
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import pino from 'pino';
 import QRCode from 'qrcode';
@@ -26,6 +26,8 @@ const WA_DEFAULT_QUERY_TIMEOUT_MS = 60_000;
 const WA_RETRY_REQUEST_DELAY_MS = 2_000;
 const RECONNECT_STABLE_WINDOW_MS = 10 * 60_000;
 const ONLINE_PRESENCE_INTERVAL_MS = 30_000;
+// 2 Des 2026 (port ReadSwEsm_V1): interval ticker stealth saat Online 24 Jam mati.
+const STEALTH_PRESENCE_INTERVAL_MS = 5_000;
 let cachedWaWebVersion = null;
 let waWebVersionPromise = null;
 async function resolveWaWebVersion() {
@@ -36,10 +38,23 @@ async function resolveWaWebVersion() {
     const fallbackVersion = [...(DEFAULT_CONNECTION_CONFIG?.version || [2, 3000, 1043857760])];
     let timeoutHandle;
     const versionTimeout = new Promise((resolve) => {
-      timeoutHandle = setTimeout(() => resolve({ version: fallbackVersion, timedOut: true }), 8_000);
+      timeoutHandle = setTimeout(() => resolve({ version: fallbackVersion, timedOut: true }), 30_000);
     });
-    const versionFetch = fetchLatestBaileysVersion({ signal: controller.signal })
-      .catch((error) => ({ version: fallbackVersion, error }));
+    // 1 Des 2026: WhatsApp menolak versi repo Baileys (2.3000.1043857760)
+    // dengan kode 405 — 10 sesi mati barengan. Ambil versi live dari
+    // WhatsApp Web (sw.js) dulu, baru fallback ke versi repo Baileys.
+    // (Dikembalikan 17:10 WIB atas permintaan Wily setelah revert 15:14.)
+    const versionFetch = (async () => {
+      try {
+        const live = await fetchLatestWaWebVersion({ signal: controller.signal });
+        if (Array.isArray(live?.version) && live.version.length === 3 && !live.error) return live;
+      } catch { /* Jatuh ke versi repo Baileys. */ }
+      try {
+        return await fetchLatestBaileysVersion({ signal: controller.signal });
+      } catch (error) {
+        return { version: fallbackVersion, error };
+      }
+    })();
     const result = await Promise.race([versionFetch, versionTimeout]);
     clearTimeout(timeoutHandle);
     controller.abort();
@@ -589,16 +604,45 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
     clearTimeout(state.reconnectTimer);
     clearReconnectStableTimer(state);
     clearTimeout(state.onlinePresenceTimer);
+    clearTimeout(state.stealthPresenceTimer);
     state.readyTimer = null;
     state.expiryTimer = null;
     state.reconnectTimer = null;
     state.onlinePresenceTimer = null;
+    state.stealthPresenceTimer = null;
     try { state.socket?.end(new Error('Pairing session closed.')); } catch { /* best effort */ }
   }
 
   function stopOnlinePresence(state) {
     clearTimeout(state.onlinePresenceTimer);
     state.onlinePresenceTimer = null;
+  }
+
+  function stopStealthPresence(state) {
+    clearTimeout(state.stealthPresenceTimer);
+    state.stealthPresenceTimer = null;
+  }
+
+  // 2 Des 2026 (port ReadSwEsm_V1 src/helper/jadibot.js + index.js
+  // startAutoOnline): saat Online 24 Jam MATI, keepalive WhatsApp (~25 dtk)
+  // bisa membuat akun flash online 3-5 dtk. Repo melawan dengan mengirim
+  // 'unavailable' tiap 5 dtk + privacy match_last_seen.
+  function scheduleStealthPresence(state) {
+    stopStealthPresence(state);
+    stopOnlinePresence(state);
+    if (state.onlineDesired || state.status !== 'linked' || !state.socket) return;
+    const socket = state.socket;
+    try {
+      const privacy = socket?.updateOnlinePrivacy?.('match_last_seen');
+      privacy?.catch?.(() => {});
+    } catch { /* Best effort; reconnect lifecycle will retry. */ }
+    const send = () => {
+      if (sessions.get(state.userId) !== state || state.socket !== socket || state.status !== 'linked' || state.onlineDesired) return;
+      safeSendPresence(socket, 'unavailable');
+      state.stealthPresenceTimer = setTimeout(send, STEALTH_PRESENCE_INTERVAL_MS);
+      state.stealthPresenceTimer.unref?.();
+    };
+    send();
   }
 
   function safeSendPresence(socket, presence) {
@@ -617,6 +661,7 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
 
   function scheduleOnlinePresence(state) {
     stopOnlinePresence(state);
+    stopStealthPresence(state);
     if (!state.onlineDesired || state.status !== 'linked' || !state.socket) return;
     const socket = state.socket;
     const send = async () => {
@@ -674,6 +719,7 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
     state.status = 'disconnected';
     state.reconnectAttempts = 0;
     stopOnlinePresence(state);
+    stopStealthPresence(state);
     detachBotWorker(state, state.workerDesired ? 'waiting' : 'stopped');
     state.socket = null;
     await log(state.userId, `WhatsApp melaporkan koneksi digantikan (kode ${reasonCode}). Auto-reconnect dijeda untuk mencegah loop; pastikan hanya satu proses memakai sesi ini, lalu sambungkan ulang manual.`);
@@ -937,6 +983,71 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
     return `${bare}@s.whatsapp.net`;
   }
 
+  // 2 Des 2026 (port ReadSwEsm_V1 index.js:619-646): cache LID->PN dari
+  // metadata grup. Signal Lib kadang belum mengenal LID pengirim status;
+  // grup yang diikuti akun menyimpan pasangan LID+PN tiap anggota.
+  function cacheLidFromParticipants(parts, cache) {
+    if (!Array.isArray(parts) || !cache) return;
+    for (const p of parts) {
+      if (!p) continue;
+      const lidCandidates = [p.lid, p.id].filter((value) => typeof value === 'string' && value.endsWith('@lid'));
+      const phoneRaw = String(p.phoneNumber || p.jid || '');
+      if (!lidCandidates.length || !phoneRaw || phoneRaw.endsWith('@lid')) continue;
+      for (const lidRaw of lidCandidates) {
+        const lidUser = lidRaw.split('@')[0];
+        cache.set(lidUser, phoneRaw);
+        cache.set(lidRaw, phoneRaw);
+      }
+    }
+  }
+
+  function lookupLidPn(cache, rawLid) {
+    if (!cache || !rawLid) return null;
+    const norm = String(rawLid);
+    if (cache.has(norm)) return cache.get(norm);
+    const user = norm.split('@')[0];
+    if (cache.has(user)) return cache.get(user);
+    return null;
+  }
+
+  // Isi cache LID->PN sekali saat worker start dari semua grup yang diikuti
+  // akun. Fire-and-forget: gagal/lambatnya tidak boleh mengganggu worker.
+  async function warmLidPnCache(state, socket) {
+    try {
+      const cache = state.lidPnCache || (state.lidPnCache = new Map());
+      const groups = await socket.groupFetchAllParticipating?.();
+      if (!groups) return;
+      for (const group of Object.values(groups)) cacheLidFromParticipants(group?.participants, cache);
+      while (cache.size > 5000) cache.delete(cache.keys().next().value);
+    } catch { /* Best effort; Signal Lib tetap jalur utama. */ }
+  }
+
+  // Persist tanda deleted ke backlog bila pemilik story bisa dikenali,
+  // supaya listPending tidak mencoba lagi saat worker restart.
+  async function markStoryDeleted(state, revokeKey, outerKey) {
+    const socket = state.socket;
+    if (!socket || !revokeKey?.id) return;
+    const candidates = [revokeKey.participantAlt, revokeKey.participant, outerKey?.participantAlt, outerKey?.participant]
+      .filter((value) => typeof value === 'string' && value.length > 0);
+    const selfJid = normalizeJid(socket.user?.id);
+    let number = candidates.map((value) => normalizeJid(value)).find((jid) => jid && jid !== selfJid)?.split('@')[0] || null;
+    if (!number) {
+      const lid = candidates.find((value) => value.endsWith('@lid'));
+      if (lid) {
+        try {
+          const mapped = normalizeJid(await socket.signalRepository?.lidMapping?.getPNForLID?.(lid));
+          if (mapped && mapped !== selfJid) number = mapped.split('@')[0];
+        } catch { /* best effort */ }
+        if (!number && state.lidPnCache) {
+          const cached = normalizeJid(lookupLidPn(state.lidPnCache, lid));
+          if (cached && cached !== selfJid) number = cached.split('@')[0];
+        }
+      }
+    }
+    if (!number) return;
+    await storyBacklog.update(state.userId, { id: revokeKey.id, number }, { deleted: true, deletedAt: new Date().toISOString() });
+  }
+
   function storySettingsFor(userId) {
     const profile = getStorySettings(userId);
     if (!profile || !isSupportedStoryMode(profile.mode)) return null;
@@ -982,6 +1093,14 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
       const delaySeconds = (Math.floor(Math.random() * (maxDelayUnits - minDelayUnits + 1)) + minDelayUnits) / 10;
       await new Promise((resolve) => setTimeout(resolve, delaySeconds * 1000));
       if (!isCurrent()) return;
+      // 2 Des 2026 (port ReadSwEsm_V1 event.js:383): story yang dihapus
+      // pengirimnya selama delay jangan dibaca/direaksi.
+      if (state.deletedStoryIds?.has(message.key?.id) || backlogEntry?.deleted === true) {
+        if (backlogEntry) {
+          await storyBacklog.update(state.userId, backlogEntry, { deleted: true, deletedAt: new Date().toISOString() }).catch(() => {});
+        }
+        return;
+      }
       const currentBeforeRead = storySettingsFor(state.userId);
       if (!currentBeforeRead) return;
 
@@ -1000,6 +1119,13 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
               resolveLabel = 'LID → PN ✓';
             }
           } catch { /* Keep the author unresolved instead of guessing an identity. */ }
+          if (!contactJid && state.lidPnCache) {
+            const cached = normalizeJid(lookupLidPn(state.lidPnCache, lid));
+            if (cached && cached !== selfJid) {
+              contactJid = cached;
+              resolveLabel = 'LID → PN (cache grup) ✓';
+            }
+          }
         }
       }
       if (contactJid && contactJid === selfJid) return;
@@ -1147,6 +1273,10 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
             const mapped = normalizeJid(await socket.signalRepository?.lidMapping?.getPNForLID?.(lid));
             if (mapped && mapped !== selfJid) resolvedPn = mapped;
           } catch { /* Do not guess a phone number when WhatsApp cannot resolve the LID. */ }
+          if (!resolvedPn && state.lidPnCache) {
+            const cached = normalizeJid(lookupLidPn(state.lidPnCache, lid));
+            if (cached && cached !== selfJid) resolvedPn = cached;
+          }
         }
       }
       return resolvedPn ? { ...message, resolvedPn } : null;
@@ -1182,9 +1312,28 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
       rememberStoryId(message.key.id);
       void runStoryMessage(message).catch(() => {});
     };
+    // 2 Des 2026 (port ReadSwEsm_V1 event.js:148-200): pengirim menghapus
+    // statusnya -> WA mengirim protocolMessage REVOKE lewat messages.upsert.
+    // Tandai story itu di memori + disk supaya tidak dibaca/direaksi.
+    const handleStatusRevoke = (message) => {
+      try {
+        const protocolMessage = message?.message?.protocolMessage;
+        if (!protocolMessage || protocolMessage.type !== proto.Message.ProtocolMessage.Type.REVOKE) return;
+        const revokeKey = protocolMessage.key || {};
+        const isStatusRevoke = message?.key?.remoteJid === 'status@broadcast' || revokeKey.remoteJid === 'status@broadcast';
+        if (!isStatusRevoke || !revokeKey.id) return;
+        state.deletedStoryIds ||= new Set();
+        state.deletedStoryIds.add(revokeKey.id);
+        if (state.deletedStoryIds.size > 2000) state.deletedStoryIds.delete(state.deletedStoryIds.values().next().value);
+        void markStoryDeleted(state, revokeKey, message?.key).catch(() => {});
+      } catch { /* best effort */ }
+    };
     const handler = ({ type, messages = [] }) => {
       if (type !== 'notify' && type !== 'append') return;
-      for (const message of messages) queueStoryMessage(message);
+      for (const message of messages) {
+        handleStatusRevoke(message);
+        queueStoryMessage(message);
+      }
     };
     const historyHandler = ({ messages = [] } = {}) => {
       for (const message of messages) queueStoryMessage(message);
@@ -1199,6 +1348,7 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
     state.processedStoryIds = new Set();
     socket.ev.on('messages.upsert', handler);
     socket.ev.on('messaging-history.set', historyHandler);
+    void warmLidPnCache(state, socket);
     const isCurrentWorker = (currentState, currentSocket, currentGeneration) => currentState.workerStatus === 'running'
       && currentState.workerSocket === currentSocket
       && currentState.workerGeneration === currentGeneration;
@@ -1362,6 +1512,7 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
       pairingSocketRestarts: 0,
       workerWatchdogTimer: null,
       onlinePresenceTimer: null,
+      stealthPresenceTimer: null,
       resolveStart: null,
       rejectStart: null,
       runtimeTotalMs: 0,
@@ -1412,9 +1563,15 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
             retryRequestDelayMs: WA_RETRY_REQUEST_DELAY_MS,
             maxMsgRetryCount: 5,
             syncFullHistory: true,
+            shouldSyncHistoryMessage: () => true,
             markOnlineOnConnect: state.onlineDesired,
         });
         state.socket = socket;
+        // 2 Des 2026 (.readsw zombie): WA mengirim status sebagai node tag "status",
+        // tapi Baileys 7.0.0 TIDAK punya handler CB:status (hanya CB:message) — frame
+        // status jadi "unhandled" dan hilang sebelum didekripsi. Teruskan node status
+        // ke handler pesan Baileys supaya didekripsi + upsert seperti pesan biasa.
+        socket.ws?.on('CB:status', (node) => { socket.ws.emit('CB:message', node); });
         captureEarlyHistoryStories(state, socket);
         socket.ev.on('creds.update', () => {
           void state.authState.saveCreds().then(() => {
@@ -1518,6 +1675,7 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
               state.phoneNumber = null;
               if (state.onlineDesired) enableOnlinePrivacy(state.socket);
               scheduleOnlinePresence(state);
+              scheduleStealthPresence(state);
               try { await ensureDefaultBot(userId); } catch {
                 await log(userId, 'Profil bot default belum tersimpan; bot otomatis belum dapat dimulai.');
               }
@@ -1724,12 +1882,11 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
       enableOnlinePrivacy(state.socket);
       scheduleOnlinePresence(state);
     } else if (!state.onlineDesired) {
+      // 2 Des 2026 (port ReadSwEsm_V1): sekali kirim 'unavailable' tidak
+      // cukup — keepalive WA ~25 dtk membuat akun flash online. Ticker
+      // stealth 5 dtk di scheduleStealthPresence yang melawannya.
       stopOnlinePresence(state);
-      try {
-        const result = state.socket?.updateOnlinePrivacy?.('match_last_seen');
-        result?.catch?.(() => {});
-      } catch { /* Best effort. */ }
-      try { await state.socket?.sendPresenceUpdate('unavailable'); } catch { /* best effort */ }
+      scheduleStealthPresence(state);
     }
     return publicState(state);
   }
@@ -1802,6 +1959,7 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
     state.phoneNumber = null;
     state.workerDesired = false;
     stopOnlinePresence(state);
+    stopStealthPresence(state);
     detachBotWorker(state);
     const socket = state.socket;
     state.socket = null;
@@ -1828,6 +1986,7 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
     state.expiresAt = null;
     state.workerDesired = false;
     stopOnlinePresence(state);
+    stopStealthPresence(state);
     detachBotWorker(state);
     const socket = state.socket;
     state.socket = null;
@@ -1942,6 +2101,7 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
       reconnectAttempts: 0,
       workerWatchdogTimer: null,
       onlinePresenceTimer: null,
+      stealthPresenceTimer: null,
       resolveStart: null,
       rejectStart: null,
       runtimeTotalMs: 0,
@@ -1986,6 +2146,7 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
 	        // Full-history pada setiap reconnect memperberat handshake dan dapat
 	        // memicu penutupan 428 pada kombinasi WhatsApp Web/Baileys tertentu.
 	        syncFullHistory: false,
+	        shouldSyncHistoryMessage: () => true,
 	        markOnlineOnConnect: state.onlineDesired,
 	      });
     } catch (error) {
@@ -1996,6 +2157,11 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
       throw error;
     }
     state.socket = socket;
+    // 2 Des 2026 (.readsw zombie): WA mengirim status sebagai node tag "status",
+    // tapi Baileys 7.0.0 TIDAK punya handler CB:status (hanya CB:message) — frame
+    // status jadi "unhandled" dan hilang sebelum didekripsi. Teruskan node status
+    // ke handler pesan Baileys supaya didekripsi + upsert seperti pesan biasa.
+    socket.ws?.on('CB:status', (node) => { socket.ws.emit('CB:message', node); });
     captureEarlyHistoryStories(state, socket);
     sessions.set(userId, state);
     socket.ev.on('creds.update', () => {
@@ -2021,6 +2187,7 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
         if (linkedDigits) state.maskedPhone = maskedNumber(linkedDigits);
         if (state.onlineDesired) enableOnlinePrivacy(state.socket);
         scheduleOnlinePresence(state);
+        scheduleStealthPresence(state);
         if (state.workerDesired) {
           try {
             attachBotWorker(state);
@@ -2033,6 +2200,7 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
         await log(userId, 'Koneksi WhatsApp aktif kembali dari panel akun.');
       } else if (connection === 'close' && ['reconnecting', 'linked'].includes(state.status)) {
         stopOnlinePresence(state);
+        stopStealthPresence(state);
         clearReconnectStableTimer(state);
         clearTimeout(state.readyTimer);
         state.readyTimer = null;

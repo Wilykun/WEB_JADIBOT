@@ -216,6 +216,9 @@ export function createStoryBacklog({ getAccountDir, ttlMs = STORY_BACKLOG_TTL_MS
             delete records[id];
             continue;
           }
+          // 2 Des 2026 (port ReadSwEsm_V1): story yang dihapus pengirimnya
+          // tidak dicoba lagi saat worker restart.
+          if (entry.deleted === true) continue;
           const pendingRead = entry.read !== true;
           const pendingReaction = reactionEnabled && entry.reactionExpected === true && entry.reacted !== true;
           if (pendingRead || pendingReaction) pending.push({ ...entry, number, contactJid: entry.resolvedPn || `${number}@s.whatsapp.net` });
