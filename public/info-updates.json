@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-02T14:46:00+07:00",
+  "updatedAt": "2026-12-02T15:10:00+07:00",
   "updates": [
+    {
+      "day": "Rabu, 2 Des 2026",
+      "time": "15.10 WIB",
+      "title": "Kategori baru Fitur Bot di halaman Pembaruan",
+      "tag": "Perubahan",
+      "description": "Halaman Pembaruan kini punya kategori baru Fitur Bot. Pil kategori ini menampilkan 3 entri tentang tiga mode Fitur Bot (Read Only, Read Only + ReadSW, Online 24 Jam) — kartu mode, saklar, dan mode bisa dimatikan — yang kini memakai tag Fitur Bot supaya mudah dicari."
+    },
     {
       "day": "Rabu, 2 Des 2026",
       "time": "14.46 WIB",
@@ -12,7 +19,7 @@
       "day": "Senin, 30 Nov 2026",
       "time": "22.12 WIB",
       "title": "Mode kini bisa dimatikan, daftar fitur satu kolom",
-      "tag": "Perubahan",
+      "tag": "Fitur Bot",
       "description": "Mengetuk saklar mode yang sedang aktif kini mematikan mode itu (tidak ada mode) — Read Only + ReadSW dan reaksinya bisa dimatikan, bukan cuma diganti. Saklar Online 24 Jam tidak menghidupkan lagi mode yang sudah dimatikan. Daftar fitur di dalam kartu mode kembali satu kolom supaya rapi di HP."
     },
     {
@@ -33,7 +40,7 @@
       "day": "Senin, 30 Nov 2026",
       "time": "21.45 WIB",
       "title": "Tombol pilih mode kini saklar seperti Online 24 Jam",
-      "tag": "Perubahan",
+      "tag": "Fitur Bot",
       "description": "Tombol pilih mode (Read Only, Read Only + ReadSW) kini memakai saklar yang sama seperti Online 24 Jam: label Aktif/Aktifkan dengan kenop hijau yang bergeser, state dari class .is-on. Pemilihan mode tetap eksklusif — memilih satu mode mematikan saklar mode lain. Tombol hijau lama sudah tidak ada."
     },
     {
@@ -47,7 +54,7 @@
       "day": "Senin, 30 Nov 2026",
       "time": "21.30 WIB",
       "title": "Kartu mode Fitur Bot tersusun ke bawah, on/off jadi saklar",
-      "tag": "Perubahan",
+      "tag": "Fitur Bot",
       "description": "Tiga kartu mode di halaman Fitur Bot kini tersusun ke bawah di HP, bukan lagi digeser ke samping seperti carousel — semua kartu terlihat dengan scroll biasa, tanpa titik indikator. Saklar on/off juga baru: Reaksi emoji otomatis dan Online 24 Jam kini memakai saklar gaya iOS dari pola toggle switch populer di GitHub — track hijau panel dan kenop yang bergeser saat aktif, dengan cincin fokus untuk keyboard. Tombol Aktifkan untuk memilih mode tetap seperti biasa."
     },
     {

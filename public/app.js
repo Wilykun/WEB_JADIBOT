@@ -8345,9 +8345,10 @@ function stopWorkspaceServerAutoRefresh() {
 }
 // Info Update ala MyAnimeList: tiap entri kartu poster + judul + meta + tag, teks deskripsi di kotak scroll manual (bukan auto-scroll).
 // Kategori akurat: Fitur baru (hal baru yang belum ada), Perubahan (yang sudah ada berubah perilaku/tampilannya), Perbaikan (bug dibetulkan), Bug (bug yang ditemukan/dibetulkan), Fitur Error (fitur yang error/tidak jalan), Fitur dihapus (yang dicabut), Tampilan (hanya tampilan).
-const INFO_UPDATE_TAG_LABELS = { 'fitur-baru': 'Fitur baru', perubahan: 'Perubahan', perbaikan: 'Perbaikan', bug: 'Bug', 'fitur-error': 'Fitur Error', 'fitur-dihapus': 'Fitur dihapus', tampilan: 'Tampilan' };
+const INFO_UPDATE_TAG_LABELS = { 'fitur-baru': 'Fitur baru', 'fitur-bot': 'Fitur Bot', perubahan: 'Perubahan', perbaikan: 'Perbaikan', bug: 'Bug', 'fitur-error': 'Fitur Error', 'fitur-dihapus': 'Fitur dihapus', tampilan: 'Tampilan' };
 const INFO_UPDATE_TAG_ICONS = {
   'fitur-baru': '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l1.9 5.4 5.6 1.6-5.6 1.9L12 17.5l-1.9-5.6-5.6-1.9 5.6-1.6z"/></svg>',
+  'fitur-bot': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg>',
   perubahan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.3"/><path d="M21 3v6h-6"/></svg>',
   perbaikan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>',
   bug: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="7" width="8" height="12" rx="4"/><path d="M12 7V4M8.5 4.5 10 7M15.5 4.5 14 7M8 11H3M8 15H3M21 11h-5M21 15h-5M9 19l-2 2M15 19l2 2"/></svg>',
@@ -8418,7 +8419,7 @@ async function loadInfoUpdates({ markSeenOnView = false } = {}) {
 let infoUpdateFilter = 'all';
 let infoUpdateQuery = '';
 function infoUpdateFilterCounts() {
-  const counts = { all: 0, 'fitur-baru': 0, perubahan: 0, perbaikan: 0, bug: 0, 'fitur-error': 0, 'fitur-dihapus': 0, tampilan: 0 };
+  const counts = { all: 0, 'fitur-baru': 0, 'fitur-bot': 0, perubahan: 0, perbaikan: 0, bug: 0, 'fitur-error': 0, 'fitur-dihapus': 0, tampilan: 0 };
   document.querySelectorAll('#infoupdate .info-update-item').forEach((item) => {
     const tag = item.dataset.tag || '';
     counts.all += 1;
