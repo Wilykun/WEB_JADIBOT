@@ -120,13 +120,13 @@ test('peringkat diperbarui realtime dan mengikuti pencarian serta pil kategori',
 test('entri Info Update terbaru dan halaman Rank Bot', () => {
   const data = JSON.parse(read('public/info-updates.json'));
   const html = read('public/index.html');
-  assert.equal(data.updatedAt, '2026-12-03T13:28:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
-  assert.equal(data.updates.length, 186, 'daftar harus bertambah lima entri');
+  assert.equal(data.updatedAt, '2026-12-03T13:34:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
+  assert.equal(data.updates.length, 187, 'daftar harus bertambah lima entri');
   const newest = data.updates[0];
-  assert.equal(newest.title, 'Detail akun List Pengguna kini baris horizontal di HP', 'entri terbaru harus soal batas 10 detik indikator mengetik');
-  assert.equal(newest.tag, 'Perbaikan', 'entri terbaru harus bertag Perbaikan');
-  assert.equal(newest.time, '13.28 WIB', 'waktu entri terbaru harus cocok');
-  const rankbotEntry = data.updates[127];
+  assert.equal(newest.title, 'Kartu mode Fitur Bot kini switch card tanpa spoiler', 'entri terbaru harus soal batas 10 detik indikator mengetik');
+  assert.equal(newest.tag, 'Perubahan', 'entri terbaru harus bertag Perbaikan');
+  assert.equal(newest.time, '13.34 WIB', 'waktu entri terbaru harus cocok');
+  const rankbotEntry = data.updates[128];
   assert.equal(rankbotEntry.title, 'Halaman Rank Bot untuk melihat bot teraktif', 'entri Rank Bot kini di posisi kedua puluh tujuh');
   assert.equal(rankbotEntry.tag, 'Fitur baru', 'entri Rank Bot harus bertag Bug');
   assert.equal(rankbotEntry.time, '17.00 WIB', 'waktu entri Rank Bot harus cocok');

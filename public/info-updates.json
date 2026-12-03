@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-03T13:28:00+07:00",
+  "updatedAt": "2026-12-03T13:34:00+07:00",
   "updates": [
+    {
+      "day": "Kamis, 3 Des 2026",
+      "time": "13.34 WIB",
+      "title": "Kartu mode Fitur Bot kini switch card tanpa spoiler",
+      "tag": "Perubahan",
+      "description": "Kartu mode di Fitur Bot kini switch card tanpa spoiler: ikon SVG besar per mode (mata untuk Read Only, hati untuk ReadSW, jam untuk Online 24 Jam), judul dan deskripsi singkat, lencana konteks, dan saklar on/off — seluruh kartu bisa diketuk untuk mengganti mode. Warna aksen mengikuti konteks tiap mode: biru Read Only, hijau ReadSW, ungu Online 24 Jam. Daftar fitur di dalam kartu dihapus; fungsi memilih dan mematikan mode tidak berubah."
+    },
     {
       "day": "Kamis, 3 Des 2026",
       "time": "13.28 WIB",

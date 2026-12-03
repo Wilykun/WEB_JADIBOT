@@ -923,13 +923,6 @@ function applyFiturbotFilter() {
   // Wadah kartu disembunyikan bila tidak ada kartu yang lolos filter.
   const cardsVisible = items.some((item) => item.classList.contains('plan-card') && !item.classList.contains('is-filtered-out'));
   document.querySelector('.plan-grid[data-page-view="mode"]')?.classList.toggle('is-filtered-out', !cardsVisible);
-  // Bila kartu yang terbuka ikut tersembunyi, buka kartu pertama yang masih terlihat.
-  const openCard = planModeCards().find((card) => !card.classList.contains('is-collapsed'));
-  if (openCard?.classList.contains('is-filtered-out')) {
-    const firstVisible = planModeVisibleCards()[0];
-    planModeCards().forEach((other) => setPlanCardOpen(other, false));
-    if (firstVisible) setPlanCardOpen(firstVisible, true);
-  }
   document.querySelector('#fiturbot-filter-empty')?.toggleAttribute('hidden', visibleCount !== 0);
   updateFiturbotFilterCounts();
 }
@@ -950,14 +943,9 @@ document.querySelector('[data-fiturbot-filters]')?.addEventListener('click', (ev
 });
 applyFiturbotFilter();
 
-// Kartu mode Fitur Bot tampil sebagai accordion: hanya satu kartu terbuka dalam
-// satu waktu, dan penanda status di header kartu selalu mengikuti class selected
-// yang sama dengan tombol Aktif di dalam kartu.
-let planAccordionUserTouched = false;
-function setPlanCardOpen(card, open) {
-  card.classList.toggle('is-collapsed', !open);
-  card.querySelector('.plan-card-toggle')?.setAttribute('aria-expanded', String(open));
-}
+// Kartu mode Fitur Bot adalah switch card (tanpa spoiler): seluruh kartu bisa
+// diketuk untuk mengganti mode, dan penanda status di kartu selalu mengikuti
+// class selected yang sama dengan tombol Aktif di dalam kartu.
 function renderPlanCardStatuses() {
   document.querySelectorAll('.plan-card').forEach((card) => {
     const status = card.querySelector('[data-plan-status]');
@@ -967,18 +955,6 @@ function renderPlanCardStatuses() {
     status.textContent = active ? '✓ Aktif' : 'Tidak aktif';
   });
 }
-function syncPlanAccordionDefault() {
-  // Pilihan buka/tutup pengguna tidak pernah ditimpa: sinkronisasi bawaan hanya
-  // berjalan sebelum pengguna menyentuh accordion untuk pertama kali.
-  if (planAccordionUserTouched) return;
-  const cards = [...document.querySelectorAll('.plan-card')];
-  if (!cards.length) return;
-  const openCard = cards.find((card) => card.classList.contains('selected'))
-    || cards.find((card) => card.classList.contains('plan-featured'))
-    || cards[0];
-  cards.forEach((card) => setPlanCardOpen(card, card === openCard));
-}
-
 function applyBot(bot) {
   selectedMode = bot?.mode === 'online24' ? 'readonly' : bot?.mode || null;
   const online24 = bot?.online24 === true || bot?.mode === 'online24';
@@ -1009,10 +985,9 @@ function applyBot(bot) {
     const onlineLabel = onlineButton.querySelector('.fitur-toggle-label');
     if (onlineLabel) onlineLabel.textContent = online24 ? 'Aktif' : 'Aktifkan';
   }
-  // Penanda status di header kartu accordion selalu mengikuti state mode yang
-  // sama dengan tombol di dalam kartu, dan kartu mode yang aktif terbuka bawaan.
+  // Penanda status di kartu selalu mengikuti state mode yang sama dengan
+  // tombol di dalam kartu.
   renderPlanCardStatuses();
-  syncPlanAccordionDefault();
   document.querySelector('#current-mode').textContent = selectedMode
     ? `${modeNames[selectedMode]}${online24 ? ' + Online 24 Jam' : ''}`
     : 'Belum dipilih';
@@ -8312,23 +8287,15 @@ document.addEventListener('click', async (event) => {
     setWorkspacePage('profile');
     return;
   }
-  // Header kartu mode adalah tombol accordion: membuka satu kartu menutup kartu
-  // lain yang sedang terbuka, dan mengetuk kartu yang terbuka akan menutupnya.
-  const planToggle = event.target.closest('.plan-card-toggle');
-  if (planToggle) {
-    planAccordionUserTouched = true;
-    const card = planToggle.closest('.plan-card');
-    const wasOpen = card && !card.classList.contains('is-collapsed');
-    document.querySelectorAll('.plan-card').forEach((other) => setPlanCardOpen(other, false));
-    if (card && !wasOpen) {
-      setPlanCardOpen(card, true);
-    }
-    return;
-  }
+  // Kartu mode adalah switch card: mengetuk bagian mana pun dari kartu (atau
+  // saklarnya) memilih mode itu; saklar dan kartu membawa data-plan yang sama.
   const mode = event.target.closest('[data-plan]')?.dataset.plan;
   if (mode) {
     if (!currentUser) return showAuth();
     if (isBotLockedForMember()) { showBotLinkNotice(); return; }
+    // PUT mode sedang berjalan (saklar dinonaktifkan): abaikan ketukan kartu
+    // supaya tidak ada dua PUT mode yang sama dalam satu waktu.
+    if (document.querySelector('.select-plan:disabled')) return;
     clearTimeout(storySaveTimer);
     storySaveRevision += 1;
     const userId = currentUser.id;

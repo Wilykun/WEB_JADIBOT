@@ -10,14 +10,17 @@ async function read(file) {
   return fs.readFile(path.join(ROOT, file), 'utf8');
 }
 
-test('saklar mode yang aktif bisa dimatikan; daftar fitur satu kolom', async () => {
+test('saklar mode yang aktif bisa dimatikan; kartu mode tanpa daftar fitur', async () => {
   const js = await read('public/app.js');
   const css = await read('public/style.css');
   const server = await read('server/index.js');
+  const html = await read('public/index.html');
 
-  // Daftar fitur di dalam kartu mode satu kolom, bukan dua kolom.
-  assert.ok(css.includes('.plan-grid[data-page-view="mode"] .plan-card ul{grid-template-columns:minmax(0,1fr);gap:7px;margin-bottom:12px}'), 'the feature list inside a mode card must be a single column');
-  assert.ok(!css.includes('.plan-grid[data-page-view="mode"] .plan-card ul{grid-template-columns:1fr 1fr;'), 'no two-column feature list may remain');
+  // Daftar fitur di dalam kartu mode sudah dihapus (desain switch card).
+  for (const match of html.matchAll(/<article class="plan-card[\s\S]*?<\/article>/g)) {
+    assert.ok(!match[0].includes('<ul>'), 'no feature list may remain inside a mode card');
+  }
+  assert.ok(!css.includes('.plan-grid[data-page-view="mode"] .plan-card ul{'), 'no feature list styling may remain');
 
   // Server menerima mode kosong (null) sebagai "tidak ada mode".
   assert.ok(server.includes("const mode = legacyOnline24 ? 'readonly' : requestedMode === '' ? null : requestedMode;"), 'the server must accept an empty mode as null');
