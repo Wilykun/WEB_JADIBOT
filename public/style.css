@@ -4,7 +4,7 @@
    saat aktif, cincin fokus untuk keyboard, tanpa animasi bila reduced-motion. */
 .fitur-toggle{position:relative;flex:none;display:inline-block;width:52px;height:30px}
 .fitur-toggle input{position:absolute;opacity:0;width:0;height:0;margin:0}
-.fitur-toggle-track{position:relative;flex:none;display:inline-block;width:52px;height:30px;border-radius:999px;background:rgba(233,237,239,.22);transition:background-color .25s ease,box-shadow .25s ease}
+.fitur-toggle-track{position:relative;flex:none;display:inline-block;width:52px;height:30px;border-radius:999px;background:linear-gradient(135deg,#f26157,#d92b20);box-shadow:0 0 10px rgba(217,43,32,.28);transition:background-color .25s ease,box-shadow .25s ease}
 .fitur-toggle .fitur-toggle-track{position:absolute;inset:0;width:auto;height:auto;cursor:pointer}
 .fitur-toggle-knob{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .25s ease}
 .fitur-toggle input:checked + .fitur-toggle-track{background:linear-gradient(135deg,#3ee69a,#22bd78);box-shadow:0 0 12px rgba(62,230,154,.35)}
@@ -2526,8 +2526,13 @@ html[data-theme="light"] #auth-message.is-banned{border-color:#edcaca;background
   .story-settings-heading p { max-width: 30rem; margin-inline: auto; font-size: 10px; line-height: 1.6; }
   .story-settings-heading .log-lock { display: grid; place-items: center; width: 32px; height: 32px; margin: 11px auto 0; }
   .story-settings-grid { grid-template-columns: minmax(0, 1fr); gap: 9px; }
-  .story-settings-grid .field { text-align: center; }
-  .story-settings-grid select { width: 100%; text-align: center; text-align-last: center; }
+  /* Baris Delay minimum/maksimum horizontal di HP: label di kiri, nilai di
+     kanan, sejajar dalam satu baris (bukan label di atas + select selebar
+     layar di bawahnya). */
+  .story-settings-grid .field { display: flex; align-items: center; gap: 10px; text-align: left; }
+  .story-settings-grid .field > span { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+  .story-settings-grid .field small { float: none; }
+  .story-settings-grid select { flex: none; width: 120px; min-height: 44px; text-align: left; text-align-last: left; }
   .story-reaction-switch { justify-content: center; align-items: flex-start; text-align: left; }
   .emoji-pool-field { text-align: center; }
   .emoji-pool-field legend { max-width: 100%; margin-inline: auto; line-height: 1.5; }
@@ -2564,9 +2569,7 @@ html[data-theme="light"] #auth-message.is-banned{border-color:#edcaca;background
 .plan-card[data-plan-card="readonly_readsw"] .plan-tag { color: #70e4a0; background: rgba(72,209,129,.14); }
 .plan-card[data-online-addon] .plan-tag { color: #bea3fa; background: rgba(170,130,242,.15); }
 .plan-card[data-plan-card="readonly"].selected { border-color: rgba(110,184,255,.6); box-shadow: 0 0 0 1px rgba(110,184,255,.14), 0 10px 35px rgba(59,130,214,.12); }
-.plan-card[data-plan-card="readonly"] .fitur-toggle-btn.is-on .fitur-toggle-track { background: linear-gradient(135deg,#5ea8f5,#3b82d6); box-shadow: 0 0 12px rgba(94,168,245,.35); }
 .plan-card[data-online-addon].selected { border-color: rgba(167,139,250,.6); box-shadow: 0 0 0 1px rgba(167,139,250,.14), 0 10px 35px rgba(139,92,246,.12); }
-.plan-card[data-online-addon] .fitur-toggle-btn.is-on .fitur-toggle-track { background: linear-gradient(135deg,#b79cff,#8b5cf6); box-shadow: 0 0 12px rgba(167,139,250,.35); }
 /* Tema terang: warna aksen per mode dibuat lebih gelap supaya terbaca di kartu
    putih (aturan lama memaksa .plan-tag ke satu warna dengan !important). */
 html[data-theme="light"] .plan-card[data-plan-card="readonly"] .plan-tag { color: #2b6cb0 !important; }
@@ -2594,6 +2597,9 @@ html[data-theme="light"] .plan-status.is-active { color: #176b3c; }
   }
   .plan-grid[data-page-view="mode"] .plan-card { padding: 14px; }
   .plan-grid[data-page-view="mode"] .fitur-toggle-btn { min-width: 180px; }
+  /* Badge PILIHAN POPULER tidak lagi menggantung di pojok kartu (di HP ia
+     menimpa lencana READSW); di HP ia jadi baris sendiri di atas isi kartu. */
+  .plan-grid[data-page-view="mode"] .featured-ribbon { position: static; align-self: flex-end; border-radius: 7px; }
 }
 
 /* Strong mobile/touch override for Story Preferences, including Android Desktop site mode. */
@@ -2647,31 +2653,43 @@ html[data-theme="light"] .plan-status.is-active { color: #176b3c; }
     width: 100%;
     margin-top: 15px;
   }
+  /* Baris Delay minimum/maksimum horizontal di HP: label di kiri, nilai di
+     kanan, sejajar dalam satu baris (bukan label di atas + select selebar
+     layar di bawahnya). */
   .story-settings-card[data-page-view="mode"] .story-settings-grid .field {
-    display: grid;
-    justify-items: center;
-    gap: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
     width: 100%;
     min-width: 0;
-    text-align: center;
+    text-align: left;
   }
   .story-settings-card[data-page-view="mode"] .story-settings-grid .field > span {
-    display: block;
-    width: 100%;
-    text-align: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    width: auto;
+    text-align: left;
     line-height: 1.4;
   }
   .story-settings-card[data-page-view="mode"] .story-settings-grid .field > span small {
     display: inline;
-    margin-left: 3px;
+    float: none;
+    margin-left: 0;
   }
   .story-settings-card[data-page-view="mode"] .story-settings-grid select {
+    flex: none;
     display: block;
-    width: 100%;
+    width: 120px;
     min-width: 0;
+    min-height: 44px;
     box-sizing: border-box;
-    text-align: center;
-    text-align-last: center;
+    text-align: left;
+    text-align-last: left;
   }
 }
 /* Encrypted admin backup and restore */

@@ -1,6 +1,20 @@
 {
-  "updatedAt": "2026-12-03T13:47:00+07:00",
+  "updatedAt": "2026-12-03T14.04:00+07:00",
   "updates": [
+    {
+      "day": "Kamis, 3 Des 2026",
+      "time": "14.04 WIB",
+      "title": "Fitur Bot dirapikan: Delay, badge, deskripsi & warna saklar",
+      "tag": "Perbaikan",
+      "description": "Fitur Bot dirapikan di HP: baris Delay minimum dan Delay maksimum kini horizontal — label di kiri, nilai di kanan, sejajar rapih; badge PILIHAN POPULER tidak lagi menimpa lencana READSW; deskripsi tiap mode kini menjelaskan fungsinya dengan jelas — Read Only hanya melihat tanpa reaksi, Read Only + ReadSW melihat sambil bereaksi, Online 24 Jam membuat akun terlihat online 24 jam; dan saklar kini hijau saat aktif, merah saat mati, supaya statusnya langsung terbaca."
+    },
+    {
+      "day": "Kamis, 3 Des 2026",
+      "time": "13.55 WIB",
+      "title": "Ketuk saklar mode Fitur Bot kini akurat di HP",
+      "tag": "Perbaikan",
+      "description": "Saklar on/off kartu mode di Fitur Bot kini jauh lebih mudah diketuk di HP: tombol saklar dibuat lebih lebar dan lebih tinggi, seluruh area tombol — label Aktifkan/Aktif dan saklar — merespons ketukan dengan akurat, dan ketuk di bagian kartu lain tidak lagi mengubah mode secara tidak sengaja. Mode yang aktif tetap bisa dimatikan dengan mengetuk saklarnya."
+    },
     {
       "day": "Kamis, 3 Des 2026",
       "time": "13.47 WIB",

@@ -8287,13 +8287,14 @@ document.addEventListener('click', async (event) => {
     setWorkspacePage('profile');
     return;
   }
-  // Kartu mode adalah switch card: mengetuk bagian mana pun dari kartu (atau
-  // saklarnya) memilih mode itu; saklar dan kartu membawa data-plan yang sama.
+  // Kartu mode adalah switch card: HANYA saklarnya yang mengganti mode
+  // (data-plan hanya ada di tombol saklar). Ketuk di bagian kartu lain
+  // tidak mengubah mode supaya tidak ada mode yang berubah tidak sengaja.
   const mode = event.target.closest('[data-plan]')?.dataset.plan;
   if (mode) {
     if (!currentUser) return showAuth();
     if (isBotLockedForMember()) { showBotLinkNotice(); return; }
-    // PUT mode sedang berjalan (saklar dinonaktifkan): abaikan ketukan kartu
+    // PUT mode sedang berjalan (saklar dinonaktifkan): abaikan ketukan saklar
     // supaya tidak ada dua PUT mode yang sama dalam satu waktu.
     if (document.querySelector('.select-plan:disabled')) return;
     clearTimeout(storySaveTimer);

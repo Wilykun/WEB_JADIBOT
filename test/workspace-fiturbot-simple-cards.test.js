@@ -55,27 +55,51 @@ test('kartu mode Fitur Bot adalah switch card tanpa spoiler', async () => {
   assert.ok(html.includes('<span class="plan-tag">ALWAYS-ON</span>'), 'Online 24 Jam context tag must exist');
   const pills = [...html.matchAll(/<span class="plan-status" data-plan-status>/g)];
   assert.equal(pills.length, 3, 'each mode card must carry a status pill');
-  assert.ok(html.includes('<span class="plan-copy">Mode baca saja untuk preferensi penggunaan sederhana.</span>'), 'Read Only must keep its one-line description');
-  assert.ok(html.includes('<span class="plan-copy">Tandai story sebagai dilihat, lalu kirim reaksi emoji pilihan setelah delay acak.</span>'), 'Read Only + ReadSW must keep its one-line description');
-  assert.ok(html.includes('<span class="plan-copy">Kirim presence available berkala agar akun terlihat online selama host persisten aktif.</span>'), 'Online 24 Jam must keep its one-line description');
+  assert.ok(html.includes('<span class="plan-copy">Hanya melihat story sebagai dilihat, tanpa mengirim reaksi apa pun.</span>'), 'Read Only must say it only views stories, without reacting');
+  assert.ok(html.includes('<span class="plan-copy">Melihat story sebagai dilihat sambil mengirim reaksi emoji pilihan.</span>'), 'Read Only + ReadSW must say it views while reacting');
+  assert.ok(html.includes('<span class="plan-copy">Membuat akun terlihat online 24 jam lewat presence berkala, selama host tetap aktif.</span>'), 'Online 24 Jam must say it keeps the account looking online 24 hours');
   assert.ok(html.includes('<div class="featured-ribbon">PILIHAN POPULER</div>'), 'the popular ribbon must stay on the Read Only + ReadSW card');
 
-  // Warna aksen mengikuti konteks tiap mode: lencana, kartu aktif, dan saklar.
+  // Warna aksen mengikuti konteks tiap mode: lencana dan kartu aktif.
   assert.ok(css.includes('.plan-card[data-plan-card="readonly"] .plan-tag { color: #8dbbec;'), 'Read Only tag must be blue');
   assert.ok(css.includes('.plan-card[data-plan-card="readonly_readsw"] .plan-tag { color: #70e4a0;'), 'Read Only + ReadSW tag must be green');
   assert.ok(css.includes('.plan-card[data-online-addon] .plan-tag { color: #bea3fa;'), 'Online 24 Jam tag must be purple');
   assert.ok(css.includes('.plan-card[data-plan-card="readonly"].selected'), 'the active Read Only card must have its own blue border');
   assert.ok(css.includes('.plan-card[data-online-addon].selected'), 'the active Online 24 Jam card must have its own purple border');
-  assert.ok(css.includes('.plan-card[data-plan-card="readonly"] .fitur-toggle-btn.is-on .fitur-toggle-track'), 'the Read Only switch track must turn blue when on');
-  assert.ok(css.includes('.plan-card[data-online-addon] .fitur-toggle-btn.is-on .fitur-toggle-track'), 'the Online 24 Jam switch track must turn purple when on');
 
-  // Seluruh kartu bisa diketuk: kartu membawa data-plan / data-online24-toggle
-  // yang sama dengan saklarnya, jadi delegasi klik yang sama yang menanganinya.
-  assert.ok(html.includes('<article class="plan-card" data-plan-card="readonly" data-plan="readonly"'), 'tapping the Read Only card must select the mode');
-  assert.ok(html.includes('<article class="plan-card plan-featured" data-plan-card="readonly_readsw" data-plan="readonly_readsw"'), 'tapping the Read Only + ReadSW card must select the mode');
-  assert.ok(html.includes('<article class="plan-card plan-card-addon" data-online-addon="true" data-online24-toggle'), 'tapping the Online 24 Jam card must toggle it');
-  assert.ok(js.includes("const mode = event.target.closest('[data-plan]')?.dataset.plan;"), 'the mode handler must resolve the mode from the card or its switch');
-  assert.ok(js.includes("if (document.querySelector('.select-plan:disabled')) return;"), 'card taps must be ignored while a mode save is in flight');
+  // Saklar: aktif hijau untuk semua mode, mati merah supaya jelas.
+  assert.ok(css.includes('.fitur-toggle-btn.is-on .fitur-toggle-track{background:linear-gradient(135deg,#3ee69a,#22bd78);'), 'the mode switch track must turn green when on');
+  assert.ok(css.includes('background:linear-gradient(135deg,#f26157,#d92b20)'), 'the mode switch track must turn red when off');
+  assert.ok(!css.includes('.plan-card[data-plan-card="readonly"] .fitur-toggle-btn.is-on .fitur-toggle-track'), 'the Read Only switch must not keep its own blue on-color');
+  assert.ok(!css.includes('.plan-card[data-online-addon] .fitur-toggle-btn.is-on .fitur-toggle-track'), 'the Online 24 Jam switch must not keep its own purple on-color');
+
+  // Badge PILIHAN POPULER tidak boleh menimpa lencana READSW di HP: di HP
+  // ia jadi baris sendiri di atas isi kartu, bukan menggantung di pojok.
+  assert.ok(css.includes('.plan-grid[data-page-view="mode"] .featured-ribbon { position: static;'), 'the popular ribbon must sit in-flow on mobile, clear of the READSW tag');
+
+  // Baris Delay minimum/maksimum horizontal di HP: label di kiri, nilai di
+  // kanan, sejajar dalam satu baris. Aturan kuat (spesifisitas tinggi, blok
+  // override terakhir) yang menentukannya — bukan aturan media pertama.
+  assert.ok(css.includes('.story-settings-grid .field { display: flex;'), 'the delay rows must be horizontal on mobile');
+  assert.ok(css.includes('.story-settings-grid select { flex: none; width: 120px;'), 'the delay value must be a compact select on the right on mobile');
+  assert.ok(css.includes('.story-settings-card[data-page-view="mode"] .story-settings-grid .field {'), 'the strong mobile override must carry the delay rows');
+  assert.ok(!/\.story-settings-card\[data-page-view="mode"\] \.story-settings-grid \.field \{[^}]*display: grid/.test(css), 'the strong mobile override must not force the delay rows back to stacked grid');
+
+  // HANYA saklar yang mengganti mode: kartu TIDAK membawa data-plan /
+  // data-online24-toggle, jadi ketuk di bagian kartu lain tidak mengubah
+  // mode secara tidak sengaja.
+  assert.ok(!html.includes('<article class="plan-card" data-plan-card="readonly" data-plan="readonly"'), 'tapping the Read Only card itself must not select the mode');
+  assert.ok(!html.includes('<article class="plan-card plan-featured" data-plan-card="readonly_readsw" data-plan="readonly_readsw"'), 'tapping the Read Only + ReadSW card itself must not select the mode');
+  assert.ok(!html.includes('<article class="plan-card plan-card-addon" data-online-addon="true" data-online24-toggle'), 'tapping the Online 24 Jam card itself must not toggle it');
+  assert.ok(js.includes("const mode = event.target.closest('[data-plan]')?.dataset.plan;"), 'the mode handler must resolve the mode from its switch');
+  assert.ok(js.includes("if (document.querySelector('.select-plan:disabled')) return;"), 'switch taps must be ignored while a mode save is in flight');
+
+  // Area ketuk saklar besar dan akurat: tombol lebar dan tinggi, dan tanpa
+  // jeda zoom ketuk ganda di HP; kartu sendiri tidak terlihat bisa diklik.
+  assert.ok(css.includes('min-width: 180px;'), 'the mode switch must be wide enough to tap reliably');
+  assert.ok(css.includes('min-height: 52px;'), 'the mode switch must be tall enough to tap reliably');
+  assert.ok(css.includes('touch-action: manipulation;'), 'the mode switch must register taps without double-tap zoom delay');
+  assert.ok(!/\.plan-grid\[data-page-view="mode"\] \.plan-card \{[^}]*cursor: pointer/.test(css), 'the mode card itself must not look clickable');
 
   // Pil status tetap dibaca dari state mode yang sama dengan saklar.
   assert.ok(js.includes('function renderPlanCardStatuses'), 'status pills must be rendered from one function');
