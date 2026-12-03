@@ -2542,12 +2542,14 @@ html[data-theme="light"] #auth-message.is-banned{border-color:#edcaca;background
 }
 
 /* Kartu mode Fitur Bot sebagai switch card (tanpa spoiler): ikon SVG besar,
-   judul + deskripsi singkat, lencana konteks, dan saklar on/off; seluruh
-   kartu bisa diketuk untuk mengganti mode. Warna aksen mengikuti konteks
-   tiap mode: biru Read Only, hijau ReadSW, ungu Online 24 Jam. */
+   judul + deskripsi singkat, lencana konteks, dan saklar on/off. HANYA
+   saklar yang mengganti mode — ketuk di bagian kartu lain tidak mengubah
+   mode supaya tidak ada mode yang berubah tidak sengaja. Saklar dibuat
+   lebar dan tinggi supaya ketukannya akurat di HP. Warna aksen mengikuti
+   konteks tiap mode: biru Read Only, hijau ReadSW, ungu Online 24 Jam. */
 .plan-grid { align-items: start; }
 .plan-card { min-height: 0; }
-.plan-grid[data-page-view="mode"] .plan-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; cursor: pointer; }
+.plan-grid[data-page-view="mode"] .plan-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
 .plan-grid[data-page-view="mode"] .plan-card:focus-within { border-color: rgba(99,208,143,.4); }
 .plan-mode-main { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
 .plan-grid[data-page-view="mode"] .plan-icon svg { display: block; width: 24px; height: 24px; }
@@ -2557,7 +2559,7 @@ html[data-theme="light"] #auth-message.is-banned{border-color:#edcaca;background
 .plan-grid[data-page-view="mode"] .plan-tag { flex: none; padding: 2px 7px; border-radius: 99px; }
 .plan-grid[data-page-view="mode"] .plan-copy { font-size: 11px; line-height: 1.55; }
 .plan-mode-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
-.plan-grid[data-page-view="mode"] .fitur-toggle-btn { flex: none; width: auto; min-width: 148px; min-height: 44px; margin-top: 0; }
+.plan-grid[data-page-view="mode"] .fitur-toggle-btn { flex: 1 1 auto; width: auto; max-width: 260px; min-width: 180px; min-height: 52px; margin-top: 0; touch-action: manipulation; }
 .plan-card[data-plan-card="readonly"] .plan-tag { color: #8dbbec; background: rgba(94,152,221,.14); }
 .plan-card[data-plan-card="readonly_readsw"] .plan-tag { color: #70e4a0; background: rgba(72,209,129,.14); }
 .plan-card[data-online-addon] .plan-tag { color: #bea3fa; background: rgba(170,130,242,.15); }
@@ -2591,7 +2593,7 @@ html[data-theme="light"] .plan-status.is-active { color: #176b3c; }
     overflow-x: visible;
   }
   .plan-grid[data-page-view="mode"] .plan-card { padding: 14px; }
-  .plan-grid[data-page-view="mode"] .fitur-toggle-btn { min-width: 140px; }
+  .plan-grid[data-page-view="mode"] .fitur-toggle-btn { min-width: 180px; }
 }
 
 /* Strong mobile/touch override for Story Preferences, including Android Desktop site mode. */
@@ -3123,17 +3125,21 @@ html[data-theme="light"] .sidebar-account-status-copy em{color:#557060;}
   .member-page .member-detail-note{text-align:left}
 }
 
-/* Detail akun List Pengguna jadi baris horizontal di HP (touch): tiap item
-   satu strip — ikon+label di kiri, nilai di kanan, ikon rata tengah vertikal
-   dengan teks; menggantikan kartu vertikal 2 kolom (#109) yang menumpuk.
-   Semua baris selebar grid, jadi tidak ada lagi kartu yatim setengah lebar. */
+/* Detail akun List Pengguna di HP (touch): item BERDAMPINGAN ke samping —
+   grid 2 kolom, tiap kartu kompak dengan ikon+label di atas dan nilai di
+   bawah, semua rata tengah. Menggantikan strip horizontal #110 yang menumpuk
+   ke bawah. Item terakhir yang ganjil membentang penuh supaya tidak yatim;
+   item berketerangan tidak lagi membentang (itu yang dulu membuat Status
+   Akun yatim setengah lebar). */
 @media (max-width:560px),(max-width:1100px) and (hover:none){
-  .member-page .member-detail-grid{grid-template-columns:minmax(0,1fr);gap:7px}
-  .member-page .member-detail-item{display:flex;align-items:center;gap:10px;padding:10px 12px}
-  .member-page .member-detail-grid .member-detail-item dt{flex:0 0 auto;justify-content:flex-start;text-align:left}
-  .member-page .member-detail-grid .member-detail-item dd{margin:0;flex:1 1 auto;min-width:0;text-align:right}
-  .member-page .member-detail-grid .member-detail-item dd:has(.member-detail-note){display:grid;gap:2px;justify-items:end}
-  .member-page .member-detail-grid .member-detail-item .member-detail-note{text-align:right}
+  .member-page .member-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .member-page .member-detail-grid .member-detail-item{display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center;gap:0;padding:10px 8px;text-align:center}
+  .member-page .member-detail-grid .member-detail-item dt{display:grid;justify-items:center;gap:4px;text-align:center}
+  .member-page .member-detail-grid .member-detail-item dd{margin:5px 0 0;text-align:center}
+  .member-page .member-detail-grid .member-detail-item dd:has(.member-detail-note){justify-items:center}
+  .member-page .member-detail-grid .member-detail-item:has(.member-detail-note){grid-column:auto}
+  .member-page .member-detail-grid .member-detail-item:last-child:nth-child(odd){grid-column:1/-1}
+  .member-page .member-detail-grid .member-detail-item .member-detail-note{text-align:center}
 }
 
 /* Workspace Server dan List Bot: isi yang sama seperti halaman info di layar masuk, bisa dibuka admin maupun member. */

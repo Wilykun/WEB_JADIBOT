@@ -10,21 +10,29 @@ async function read(file) {
   return fs.readFile(path.join(ROOT, file), 'utf8');
 }
 
-test('kartu detail Member di HP: baris horizontal — ikon+label kiri, nilai kanan, ikon rata tengah vertikal', async () => {
+test('kartu detail Member di HP: grid 2 kolom berdampingan — ikon+label di atas, nilai di bawah, semua rata tengah', async () => {
   const css = await read('public/style.css');
 
-  // Aturan horizontal harus ada di blok media HP/touch terakhir (yang juga
+  // Aturan grid 2 kolom harus ada di blok media HP/touch terakhir (yang juga
   // memuat aturan detail member sebelumnya), supaya mengalahkan kartu
-  // vertikal 2 kolom di HP.
-  const horizontal = css.match(/@media \(max-width:560px\),\(max-width:1100px\) and \(hover:none\)\{[\s\S]*?\.member-page \.member-detail-grid\{grid-template-columns:minmax\(0,1fr\);gap:7px\}/);
-  assert.ok(horizontal, 'harus ada aturan grid 1 kolom di blok media HP/touch');
-  assert.ok(css.includes('.member-page .member-detail-item{display:flex;align-items:center;gap:10px;padding:10px 12px}'), 'item detail harus flex horizontal di HP');
-  assert.ok(css.includes('.member-page .member-detail-grid .member-detail-item dt{flex:0 0 auto;justify-content:flex-start;text-align:left}'), 'label harus di kiri di HP');
-  assert.ok(css.includes('.member-page .member-detail-grid .member-detail-item dd{margin:0;flex:1 1 auto;min-width:0;text-align:right}'), 'nilai harus rata kanan di HP');
-  assert.ok(css.includes('.member-page .member-detail-grid .member-detail-item dd:has(.member-detail-note){display:grid;gap:2px;justify-items:end}'), 'catatan aktivitas harus menumpuk rata kanan');
+  // vertikal 2 kolom lama dan strip horizontal #110 yang menumpuk ke bawah.
+  const grid2 = css.match(/@media \(max-width:560px\),\(max-width:1100px\) and \(hover:none\)\{[\s\S]*?\.member-page \.member-detail-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\);gap:8px\}/);
+  assert.ok(grid2, 'harus ada aturan grid 2 kolom di blok media HP/touch');
+  assert.ok(css.includes('.member-page .member-detail-grid .member-detail-item{display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center;gap:0;padding:10px 8px;text-align:center}'), 'item detail harus kartu kompak grid 2 kolom di HP');
+  assert.ok(css.includes('.member-page .member-detail-grid .member-detail-item dt{display:grid;justify-items:center;gap:4px;text-align:center}'), 'ikon+label harus di atas dan rata tengah di HP');
+  assert.ok(css.includes('.member-page .member-detail-grid .member-detail-item dd{margin:5px 0 0;text-align:center}'), 'nilai harus di bawah label dan rata tengah di HP');
+  assert.ok(css.includes('.member-page .member-detail-grid .member-detail-item dd:has(.member-detail-note){justify-items:center}'), 'catatan aktivitas harus rata tengah');
+  assert.ok(css.includes('.member-page .member-detail-grid .member-detail-item:has(.member-detail-note){grid-column:auto}'), 'item berketerangan tidak boleh membentang 2 kolom (itu yang membuat Status Akun yatim)');
+  assert.ok(css.includes('.member-page .member-detail-grid .member-detail-item:last-child:nth-child(odd){grid-column:1/-1}'), 'item terakhir yang ganjil harus membentang penuh supaya tidak yatim');
+
+  // Strip horizontal #110 sudah tidak berlaku lagi (menumpuk ke bawah).
+  // (String grid 1 kolom gap:7px masih ada di blok media lama baris 1682,
+  // jadi yang dicek adalah hilangnya blok #110 itu sendiri.)
+  assert.ok(!css.includes('Detail akun List Pengguna jadi baris horizontal di HP (touch)'), 'blok strip #110 harus sudah dicabut');
+  assert.ok(!css.includes('.member-page .member-detail-item{display:flex;align-items:center;gap:10px;padding:10px 12px}'), 'aturan strip flex #110 harus sudah dicabut');
 
   // Aturan pelebar 2 kartu pertama (#109) sudah tidak diperlukan lagi
-  // (grid 1 kolom membuat semua baris selebar grid) dan harus sudah dicabut.
+  // (grid 2 kolom + item terakhir ganjil membentang penuh) dan harus sudah dicabut.
   assert.ok(!css.includes('.member-page .member-detail-grid .member-detail-item:first-child,'), 'aturan pelebar #109 harus sudah dicabut');
   assert.ok(!css.includes('.member-page .member-detail-grid .member-detail-item:nth-child(2){grid-column:1/-1}'), 'aturan kartu kedua selebar grid #109 harus sudah dicabut');
 });

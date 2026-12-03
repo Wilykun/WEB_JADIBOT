@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-03T13:34:00+07:00",
+  "updatedAt": "2026-12-03T13:47:00+07:00",
   "updates": [
+    {
+      "day": "Kamis, 3 Des 2026",
+      "time": "13.47 WIB",
+      "title": "Detail akun List Pengguna kini grid 2 kolom berdampingan di HP",
+      "tag": "Perbaikan",
+      "description": "Detail akun di List Pengguna kini tersusun horizontal di HP: grid 2 kolom dengan kartu-kartu kompak berdampingan — ikon dan label di atas, nilai di bawah, semua rata tengah; item terakhir yang ganjil membentang penuh supaya tidak yatim. Menggantikan strip horizontal yang menumpuk ke bawah; catatan aktivitas tetap terbaca utuh di dalam kartunya, dan tampilan desktop tidak berubah."
+    },
     {
       "day": "Kamis, 3 Des 2026",
       "time": "13.34 WIB",
