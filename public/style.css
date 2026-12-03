@@ -3079,6 +3079,8 @@ html[data-theme="light"] .sidebar-account-status-copy em{color:#557060;}
 .back-to-top{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom, 0px));z-index:20;display:grid;place-items:center;width:46px;height:46px;border:1px solid rgba(84,226,151,.35);border-radius:50%;background:linear-gradient(145deg,#2fd68f,#1f9d63);color:#eafff3;font-size:20px;font-weight:700;cursor:pointer;box-shadow:0 10px 26px rgba(0,0,0,.45);opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .18s ease,transform .18s ease,visibility .18s;pointer-events:none}
 .back-to-top.is-visible{opacity:1;visibility:visible;transform:translateY(0);pointer-events:auto}
 .back-to-top:hover{transform:translateY(-2px)}
+/* Tombol kembali ke atas lebih kecil di HP/touch supaya tidak menutupi kartu. */
+@media(max-width:560px),(max-width:1100px) and (hover:none){.back-to-top{width:40px;height:40px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom, 0px));font-size:18px}}
 @media (max-width: 560px), (max-width: 1100px) and (hover: none){
 #infoupdate .developer-hero-heading{align-items:flex-start!important;text-align:left}
 #infoupdate .developer-card{text-align:left}
@@ -3117,6 +3119,12 @@ html[data-theme="light"] .sidebar-account-status-copy em{color:#557060;}
   .member-page .member-detail-grid .member-detail-item dt{justify-content:center}
   .member-page .member-detail-grid .member-detail-item dd:has(.member-detail-note){justify-items:center}
   .member-page .member-detail-grid .member-detail-item .member-detail-note{text-align:center}
+  /* Dua kartu pertama selebar grid di HP: tanpa ini, saat kartu Email tidak
+     tampil (member melihat akun orang lain), kartu Status akun jadi yatim
+     setengah lebar di baris sendiri dan terlihat tidak di tengah; saat Email
+     tampil pun keduanya tetap rapi menumpuk selebar grid. */
+  .member-page .member-detail-grid .member-detail-item:first-child,
+  .member-page .member-detail-grid .member-detail-item:nth-child(2){grid-column:1/-1}
 }
 
 /* Workspace Server dan List Bot: isi yang sama seperti halaman info di layar masuk, bisa dibuka admin maupun member. */

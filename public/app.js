@@ -9277,8 +9277,20 @@ function renderMobileInfoUpdatePagination() {
 
 // Tombol kembali ke atas di pojok kanan bawah, muncul setelah halaman di-scroll ke bawah.
 const backToTopButton = document.querySelector('#back-to-top');
+let backToTopHideTimer = null;
 function updateBackToTop() {
-  backToTopButton?.classList.toggle('is-visible', window.scrollY > 300);
+  const shouldShow = window.scrollY > 300;
+  backToTopButton?.classList.toggle('is-visible', shouldShow);
+  if (backToTopHideTimer) window.clearTimeout(backToTopHideTimer);
+  backToTopHideTimer = null;
+  // Saat pengguna berhenti scroll, tombol menghilang sendiri supaya tidak
+  // menutupi isi kartu (mis. kartu fitur akun di List Pengguna); begitu
+  // scroll lagi, tombol muncul kembali.
+  if (shouldShow) {
+    backToTopHideTimer = window.setTimeout(() => {
+      backToTopButton?.classList.remove('is-visible');
+    }, 2500);
+  }
 }
 window.addEventListener('scroll', updateBackToTop, { passive: true });
 updateBackToTop();

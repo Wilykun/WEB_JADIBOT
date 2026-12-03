@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-03T12:37:00+07:00",
+  "updatedAt": "2026-12-03T13:02:00+07:00",
   "updates": [
+    {
+      "day": "Kamis, 3 Des 2026",
+      "time": "13.02 WIB",
+      "title": "Kartu Status Akun kini di tengah, tombol kembali ke atas tidak menutupi kartu",
+      "tag": "Perbaikan",
+      "description": "Kartu Status Akun di detail List Pengguna kini selebar grid di HP sehingga ikon, label, dan nilainya benar-benar rata tengah — sebelumnya kartu itu hanya setengah lebar dan terjepit di kiri saat kartu Email tidak tampil. Tombol kembali ke atas kini lebih kecil dan menghilang sendiri setelah berhenti scroll supaya tidak menutupi kartu fitur."
+    },
     {
       "day": "Kamis, 3 Des 2026",
       "time": "12.37 WIB",
