@@ -3501,7 +3501,18 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .chat-page.is-in-room .chat-note{padding:2px 12px 6px}
 @media(max-width:560px){
   .chat-page{height:calc(100vh - 104px);height:calc(100dvh - 104px);margin-left:-14px;margin-right:-14px;border:0;border-radius:0}
-  .chat-page.is-in-room{height:calc(100vh - 104px);height:calc(100dvh - 104px);margin-left:-14px;margin-right:-14px}
+  .chat-page.is-in-room{height:100vh;height:100dvh;margin-left:-14px;margin-right:-14px}
+  /* Layar penuh ala WA di HP saat masuk ruang: topbar aplikasi hilang
+     (tinggal header ruang), padding content-wrap dihapus, bubble boleh
+     lebih lebar. Kelas chat-room-open dipasang di body oleh
+     syncChatRoomFullscreen() dan hanya berlaku di blok media ini. */
+  body.chat-room-open .topbar{display:none}
+  body.chat-room-open .content-wrap{padding:0}
+  body.chat-room-open .chat-page.is-in-room{margin-left:0;margin-right:0}
+  .chat-page.is-in-room .chat-bubble{max-width:85%}
+  /* Catatan "hanya teks dan emoji" disembunyikan di dalam ruang HP supaya
+     kolom ketik benar-benar menempel di bawah layar seperti WA. */
+  .chat-page.is-in-room .chat-note{display:none}
   .chat-reaction-picker{max-width:calc(100vw - 16px)}
   .chat-reaction-pick{width:34px;height:34px;font-size:21px}
   .chat-reaction-more{grid-template-columns:repeat(6,1fr)}

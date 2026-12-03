@@ -4273,6 +4273,7 @@ function setWorkspacePage(page, smoothScroll = true, options = {}) {
   if (page === 'mode') {
     syncBotLinkNotice();
   }
+  syncChatRoomFullscreen();
   setMenu(false);
 }
 
@@ -5583,6 +5584,13 @@ function rememberChatPrivate(withUser) {
   });
   saveChatPrivateRecents(recents);
 }
+// Di dalam ruang Obrolan di HP, chat tampil layar penuh ala WhatsApp:
+// topbar aplikasi disembunyikan (yang tersisa hanya header ruang) dan
+// padding content-wrap dihapus. Kelas ini disinkronkan di setiap perubahan
+// ruang/halaman supaya tidak pernah nyangkut di halaman lain.
+function syncChatRoomFullscreen() {
+  document.body.classList.toggle('chat-room-open', Boolean(chatActiveRoom) && activeWorkspacePage === 'chat');
+}
 function openChatRoom(room) {
   if (!currentUser) return;
   // Obrolan Admin khusus Admin Utama dan admin biasa: member yang mengetuk
@@ -5612,6 +5620,8 @@ function openChatRoom(room) {
   showChatRoomView();
   markChatSeen();
   void loadChatMessages();
+  syncChatRoomFullscreen();
+  fitChatPageToVisibleViewport();
 }
 function showChatRooms() {
   chatActiveRoom = null;
@@ -5626,6 +5636,8 @@ function showChatRooms() {
   renderChatHero();
   showChatPickerView();
   void loadChatRooms();
+  syncChatRoomFullscreen();
+  fitChatPageToVisibleViewport();
 }
 function showChatPickerView() {
   document.querySelector('#chat-rooms')?.removeAttribute('hidden');
@@ -6431,7 +6443,10 @@ function fitChatPageToVisibleViewport() {
   const isMobileChat = activeWorkspacePage === 'chat' && window.visualViewport && window.matchMedia('(max-width: 560px)').matches;
   if (!isMobileChat) { page.style.height = ''; return; }
   const visible = Math.round(window.visualViewport.height);
-  page.style.height = `${Math.max(240, visible - 104)}px`;
+  // Di dalam ruang, topbar disembunyikan dan padding content-wrap dihapus
+  // (layar penuh ala WA) sehingga tidak ada lagi yang dikurangi dari tinggi.
+  const offset = chatActiveRoom ? 0 : 104;
+  page.style.height = `${Math.max(240, visible - offset)}px`;
 }
 async function sendChatTyping(typing) {
   const now = Date.now();

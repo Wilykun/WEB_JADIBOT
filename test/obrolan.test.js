@@ -568,9 +568,14 @@ test('Obrolan: halaman full layar mengikuti layar yang terlihat walau keyboard H
   const fit = extractFunction(appJs, 'fitChatPageToVisibleViewport');
   assert.ok(fit.includes('window.visualViewport'), 'tinggi halaman harus mengikuti visualViewport');
   assert.ok(fit.includes("window.matchMedia('(max-width: 560px)')"), 'penyesuai hanya berlaku di HP');
-  assert.ok(fit.includes('visible - 104'), 'tinggi halaman harus dikurangi topbar dan padding');
+  assert.ok(fit.includes('chatActiveRoom ? 0 : 104'), 'di dalam ruang tidak ada lagi yang dikurangi (topbar hilang, padding 0), di luar ruang tetap dikurangi topbar dan padding');
+  assert.ok(fit.includes('visible - offset'), 'tinggi halaman harus mengikuti layar yang terlihat dikurangi offset');
   assert.ok(appJs.includes("window.visualViewport.addEventListener('resize'"), 'keyboard yang membuka/menutup harus memicu penyesuaian');
   assert.ok(appJs.includes('fitChatPageToVisibleViewport();'), 'pindah halaman harus menyesuaikan tinggi Obrolan');
+  const openRoom = extractFunction(appJs, 'openChatRoom');
+  assert.ok(openRoom.includes('fitChatPageToVisibleViewport();'), 'masuk ruang harus menyesuaikan tinggi ke layar penuh');
+  const backPicker = extractFunction(appJs, 'showChatRooms');
+  assert.ok(backPicker.includes('fitChatPageToVisibleViewport();'), 'kembali ke pemilih ruang harus menyesuaikan tinggi ke semula');
 });
 
 test('Obrolan: tinggi halaman diperbarui saat keyboard buka/tutup dan layar berubah', () => {
@@ -739,9 +744,21 @@ test('Obrolan: tampilan chat luas ala WA saat masuk ruang', () => {
   assert.match(css, /\.chat-page\.is-in-room\{[^}]*height:calc\(100dvh - 126px\)/, 'halaman chat di ruang harus setinggi layar dikurangi topbar dan padding di desktop');
   assert.match(css, /\.chat-page\.is-in-room \.chat-messages-wrap\{[^}]*flex:\s*1 1 auto;[^}]*min-height:\s*0/, 'pembungkus daftar pesan di ruang harus mengisi sisa tinggi halaman');
   assert.match(css, /\.chat-page\.is-in-room \.chat-row\{[^}]*max-width:\s*100%/, 'baris pesan di ruang harus boleh selebar halaman');
-  // HP: aturan luas tetap di dalam blok media chat yang sudah ada (bukan blok baru).
-  assert.match(css, /@media\(max-width:560px\)\{[\s\S]*?\.chat-page\.is-in-room\{[^}]*height:calc\(100dvh - 104px\)/, 'halaman chat HP di ruang harus tetap setinggi layar');
-  assert.match(css, /@media\(max-width:560px\)\{[\s\S]*?\.chat-page\.is-in-room\{[^}]*margin-left:-14px/, 'halaman chat HP di ruang harus tetap selebar layar');
+  // HP: layar penuh ala WA di dalam ruang — topbar aplikasi hilang (tinggal
+  // header ruang), padding content-wrap dihapus, halaman setinggi layar.
+  // Aturan tetap di dalam blok media chat yang sudah ada (bukan blok baru).
+  assert.match(css, /@media\(max-width:560px\)\{[\s\S]*?\.chat-page\.is-in-room\{[^}]*height:100dvh/, 'halaman chat HP di ruang harus setinggi layar penuh');
+  assert.match(css, /@media\(max-width:560px\)\{[\s\S]*?body\.chat-room-open \.topbar\{display:none\}/, 'topbar aplikasi harus hilang di dalam ruang HP');
+  assert.match(css, /@media\(max-width:560px\)\{[\s\S]*?body\.chat-room-open \.content-wrap\{padding:0\}/, 'padding content-wrap harus dihapus di dalam ruang HP');
+  assert.match(css, /@media\(max-width:560px\)\{[\s\S]*?body\.chat-room-open \.chat-page\.is-in-room\{margin-left:0;margin-right:0\}/, 'margin negatif harus dibatalkan di dalam ruang HP supaya tidak overflow');
+  assert.match(css, /@media\(max-width:560px\)\{[\s\S]*?\.chat-page\.is-in-room \.chat-bubble\{max-width:85%\}/, 'bubble di ruang HP harus boleh lebih lebar');
+  assert.match(css, /@media\(max-width:560px\)\{[\s\S]*?\.chat-page\.is-in-room \.chat-note\{display:none\}/, 'catatan di bawah kolom ketik harus hilang di dalam ruang HP supaya kolom ketik menempel di bawah');
+  // Kelas layar penuh disinkronkan di setiap perubahan ruang/halaman.
+  const sync = extractFunction(appJs, 'syncChatRoomFullscreen');
+  assert.ok(sync.includes("document.body.classList.toggle('chat-room-open'"), 'kelas layar penuh harus dipasang/dilepas di body');
+  assert.ok(sync.includes('Boolean(chatActiveRoom)'), 'kelas layar penuh hanya saat ada ruang aktif');
+  assert.ok(open.includes('syncChatRoomFullscreen();'), 'membuka ruang harus menyinkronkan layar penuh');
+  assert.ok(picker.includes('syncChatRoomFullscreen();'), 'kembali ke pemilih ruang harus melepas layar penuh');
   // Pemilih ruang tidak ikut luas: aturan is-in-room tidak menyentuh #chat-rooms.
   assert.ok(!css.includes('.chat-page.is-in-room .chat-rooms'), 'tampilan luas tidak boleh mengubah pemilih ruang');
   // Kolom ketik tetap menempel di bawah layar di dalam ruang.
