@@ -650,6 +650,104 @@ test('Obrolan: edit pesan — hanya pemilik, realtime, ada label diedit', () => 
   assert.ok(load.includes('if (!chatEditingId) {'), 'poll harus menahan render ulang saat sedang mengedit');
 });
 
+test('Obrolan: reaksi pesan ala WA — long-press/contextmenu, chip, toggle, realtime', () => {
+  // Picker reaksi cepat ala WA + tombol + untuk emoji lain.
+  assert.ok(appJs.includes("const CHAT_REACTION_QUICK = ['👍', '❤️', '😂', '😮', '😢', '🙏'];"), 'picker reaksi harus punya baris cepat ala WA');
+  assert.ok(html.includes('<div id="chat-reaction-picker" class="chat-reaction-picker" hidden></div>'), 'halaman harus punya wadah picker reaksi');
+  assert.ok(html.includes('<div id="chat-reaction-who" class="chat-reaction-who" hidden></div>'), 'halaman harus punya popover nama pereaksi');
+  const open = extractFunction(appJs, 'openChatReactionPicker');
+  assert.ok(open.includes('CHAT_REACTION_QUICK'), 'picker harus dibangun dari daftar reaksi cepat');
+  assert.ok(open.includes("moreButton.textContent = '+'"), 'picker harus punya tombol + untuk emoji lain');
+  assert.ok(open.includes('CHAT_EMOJIS'), 'tombol + harus membuka semua emoji');
+  assert.ok(open.includes('positionChatReactionPicker(bubble)'), 'picker harus diposisikan di dekat bubble yang ditekan');
+  assert.ok(open.includes("chatReactionPickerOpenedAt = Date.now();"), 'waktu buka picker harus dicatat supaya klik susulan long-press tidak langsung menutupnya');
+  // Long-press ~500ms di bubble + klik kanan desktop membuka picker yang sama.
+  const row = extractFunction(appJs, 'buildChatMessageRow');
+  assert.ok(row.includes("window.setTimeout(() => { reactionPressTimer = null; openChatReactionPicker(message, bubble); }, 500);"), 'long-press 500ms harus membuka picker reaksi');
+  assert.ok(row.includes("Math.abs(event.clientX - reactionPressX) > 10"), 'geser jari (scroll) harus membatalkan long-press');
+  assert.ok(row.includes("bubble.addEventListener('contextmenu'"), 'klik kanan harus membuka picker reaksi');
+  assert.ok(row.includes("event.preventDefault();"), 'klik kanan tidak boleh memunculkan menu browser');
+  assert.ok(row.includes("!event.target.closest('button, a, textarea, input, .chat-avatar, .chat-reaction-chip')"), 'long-press harus diabaikan bila targetnya tombol/link/textarea/avatar/chip');
+  assert.ok(row.includes('if (chatEditingId === message.id) return;'), 'long-press harus diabaikan saat pesan sedang diedit');
+  // Chip reaksi di bawah bubble: kelompok per emoji + jumlah, milik sendiri ditandai.
+  assert.ok(row.includes("groupChatReactions(message.reactions, currentUser?.id)"), 'baris harus mengelompokkan reaksi per emoji');
+  assert.ok(row.includes("reactions.className = 'chat-reactions'"), 'reaksi harus tampil di bawah bubble');
+  assert.ok(row.includes("chip.className = `chat-reaction-chip${group.mine ? ' is-own' : ''}`"), 'chip reaksi sendiri harus ditandai');
+  assert.ok(row.includes("count.className = 'chat-reaction-count'"), 'chip harus menampilkan jumlah bila lebih dari satu');
+  assert.ok(row.includes('toggleChatReactionWho(message, group, chip)'), 'ketuk chip harus menampilkan siapa yang bereaksi');
+  // Fungsi murni pengelompokan: satu reaksi per orang, ganti emoji, hitung jumlah.
+  const group = extractFunction(appJs, 'groupChatReactions');
+  const { groupChatReactions } = new Function(`${group}; return { groupChatReactions };`)();
+  assert.deepEqual(groupChatReactions([], 'me'), [], 'tanpa reaksi tidak ada kelompok');
+  assert.deepEqual(
+    groupChatReactions([{ userId: 'a', displayName: 'A', emoji: '👍' }, { userId: 'b', displayName: 'B', emoji: '👍' }, { userId: 'me', displayName: 'Saya', emoji: '❤️' }], 'me'),
+    [{ emoji: '👍', count: 2, mine: false, names: ['A', 'B'] }, { emoji: '❤️', count: 1, mine: true, names: ['Saya'] }],
+    'reaksi harus dikelompokkan per emoji dengan jumlah dan penanda milik sendiri',
+  );
+  assert.deepEqual(groupChatReactions([{ userId: 'a', emoji: '👍' }, { userId: 'a', emoji: '❤️' }], 'me').map((g) => g.emoji), ['👍', '❤️'], 'dua entri satu orang tetap dua kelompok (server yang menjamin satu per orang)');
+  // Kirim reaksi: POST toggle, lalu muat ulang supaya tampil realtime.
+  const send = extractFunction(appJs, 'sendChatReaction');
+  assert.ok(send.includes("api('/api/chat/messages/react', { method: 'POST'"), 'reaksi harus POST ke /api/chat/messages/react');
+  assert.ok(send.includes('body: JSON.stringify({ id: message.id, room: chatActiveRoom,'), 'reaksi harus mengirim id pesan dan ruangnya');
+  assert.ok(send.includes('closeChatReactionPicker();'), 'memilih emoji harus menutup picker');
+  assert.ok(send.includes('await loadChatMessages();'), 'reaksi harus dimuat ulang supaya tampil');
+  // Tanda daftar harus ikut reaksi supaya poll merender ulang realtime saat
+  // orang lain bereaksi — kalau tidak, reaksinya baru tampil setelah ada pesan baru.
+  const signature = extractFunction(appJs, 'chatMessagesSignature');
+  assert.ok(signature.includes('message.reactions'), 'tanda daftar harus menghitung reaksi tiap pesan');
+  const { chatMessagesSignature } = new Function(`var currentUser = null;\n${signature}; return { chatMessagesSignature };`)();
+  const before = [{ id: '1', userId: 'u1', avatar: 'avatar-01', displayName: 'A', text: 'Halo', createdAt: '2026-11-20T10:00:00.000Z' }];
+  const after = [{ id: '1', userId: 'u1', avatar: 'avatar-01', displayName: 'A', text: 'Halo', reactions: [{ userId: 'u2', emoji: '👍' }], createdAt: '2026-11-20T10:00:00.000Z' }];
+  assert.notEqual(chatMessagesSignature(before), chatMessagesSignature(after), 'reaksi orang lain harus mengubah tanda supaya daftar dirender ulang realtime');
+  assert.equal(chatMessagesSignature(before), chatMessagesSignature(before), 'tanda harus stabil bila tidak ada perubahan');
+  assert.equal(chatMessagesSignature([]), ':0:none', 'daftar kosong harus tetap punya tanda sendiri');
+  // Server: endpoint toggle dengan validasi ruang + satu emoji.
+  const react = sliceBetween(serverJs, "if (route === 'POST /api/chat/messages/react') {", "if (route === 'POST /api/chat/typing') {");
+  assert.ok(react.includes("if (!chatCanAccessRoom(user, room)) return sendError(res, 403, chatRoomAccessError(room));"), 'reaksi di ruang terkunci harus ditolak');
+  assert.ok(react.includes("return sendError(res, 404, 'Pesan tidak ditemukan.');"), 'reaksi ke pesan yang tidak ada harus 404');
+  assert.ok(react.includes("if (graphemes.length !== 1 || !/\\p{Extended_Pictographic}/u.test(graphemes[0]))"), 'reaksi harus satu emoji, bukan teks');
+  assert.ok(react.includes("target.reactions = target.reactions.filter((item) => item.userId !== user.id);"), 'emoji sama diketuk lagi harus membatalkan reaksi');
+  assert.ok(react.includes('mine.emoji = emoji;'), 'emoji lain harus mengganti reaksi lama');
+  assert.ok(react.includes("target.reactions.push({ userId: user.id, username: user.username, displayName: user.displayName || user.username, emoji, createdAt: new Date().toISOString() });"), 'reaksi baru harus menyimpan siapa yang bereaksi');
+  assert.ok(react.includes('await saveChatMessages();'), 'reaksi harus tersimpan ke Obrolan.json');
+  // CSS picker + chip + popover nama, termasuk aturan [hidden].
+  assert.ok(css.includes('.chat-reactions{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}'), 'chip reaksi harus sebaris di bawah bubble');
+  assert.ok(css.includes('.chat-reaction-chip.is-own{'), 'reaksi sendiri harus punya gaya sendiri');
+  assert.ok(css.includes('.chat-reaction-picker{position:fixed;'), 'picker reaksi harus mengambang di dekat bubble');
+  assert.ok(css.includes('.chat-reaction-picker[hidden],.chat-reaction-who[hidden]{display:none!important}'), 'picker/popover yang tersembunyi harus benar-benar hilang');
+  assert.ok(css.includes('.chat-reaction-more{display:grid;grid-template-columns:repeat(8,1fr);'), 'emoji tambahan harus tampil sebagai grid');
+  assert.match(css, /@media\(max-width:560px\)\{[\s\S]*?\.chat-reaction-picker\{max-width:calc\(100vw - 16px\)/, 'picker reaksi HP harus muat selebar layar');
+  assert.match(css, /@media\(max-width:560px\)\{[\s\S]*?\.chat-reaction-more\{grid-template-columns:repeat\(6,1fr\)/, 'grid emoji tambahan HP harus 6 kolom seperti panel emoji');
+  // Picker menutup saat ketuk di luar / Esc / render ulang, tapi klik yang
+  // mengikuti long-press tidak boleh langsung menutupnya.
+  assert.ok(appJs.includes("if (Date.now() - chatReactionPickerOpenedAt < 700) return;"), 'klik susulan long-press harus diabaikan sebentar');
+  assert.ok(appJs.includes("if (event.target.closest?.('#chat-reaction-picker, #chat-reaction-who')) return;"), 'ketuk di dalam picker/popover tidak boleh menutupnya');
+  const render = extractFunction(appJs, 'renderChatMessages');
+  assert.ok(render.includes('closeChatReactionPicker();'), 'render ulang harus menutup picker reaksi');
+  assert.ok(render.includes('closeChatReactionWho();'), 'render ulang harus menutup popover nama');
+});
+
+test('Obrolan: tampilan chat luas ala WA saat masuk ruang', () => {
+  // Kelas is-in-room dipasang saat ruang dibuka, dilepas di pemilih ruang.
+  const open = extractFunction(appJs, 'openChatRoom');
+  assert.ok(open.includes("document.querySelector('#chat')?.classList.add('is-in-room');"), 'membuka ruang harus menandai halaman chat luas');
+  const picker = extractFunction(appJs, 'showChatRooms');
+  assert.ok(picker.includes("document.querySelector('#chat')?.classList.remove('is-in-room');"), 'kembali ke pemilih ruang harus melepas tampilan luas');
+  // Desktop: halaman memakai lebar penuh (meniadakan padding content-wrap)
+  // dan setinggi layar supaya daftar pesan tidak terjepit.
+  assert.match(css, /\.chat-page\.is-in-room\{[^}]*margin-left:calc\(-1 \* clamp\(22px,3\.2vw,48px\)\)/, 'halaman chat di ruang harus memakai lebar penuh content-wrap di desktop');
+  assert.match(css, /\.chat-page\.is-in-room\{[^}]*height:calc\(100dvh - 126px\)/, 'halaman chat di ruang harus setinggi layar dikurangi topbar dan padding di desktop');
+  assert.match(css, /\.chat-page\.is-in-room \.chat-messages-wrap\{[^}]*flex:\s*1 1 auto;[^}]*min-height:\s*0/, 'pembungkus daftar pesan di ruang harus mengisi sisa tinggi halaman');
+  assert.match(css, /\.chat-page\.is-in-room \.chat-row\{[^}]*max-width:\s*100%/, 'baris pesan di ruang harus boleh selebar halaman');
+  // HP: aturan luas tetap di dalam blok media chat yang sudah ada (bukan blok baru).
+  assert.match(css, /@media\(max-width:560px\)\{[\s\S]*?\.chat-page\.is-in-room\{[^}]*height:calc\(100dvh - 104px\)/, 'halaman chat HP di ruang harus tetap setinggi layar');
+  assert.match(css, /@media\(max-width:560px\)\{[\s\S]*?\.chat-page\.is-in-room\{[^}]*margin-left:-14px/, 'halaman chat HP di ruang harus tetap selebar layar');
+  // Pemilih ruang tidak ikut luas: aturan is-in-room tidak menyentuh #chat-rooms.
+  assert.ok(!css.includes('.chat-page.is-in-room .chat-rooms'), 'tampilan luas tidak boleh mengubah pemilih ruang');
+  // Kolom ketik tetap menempel di bawah layar di dalam ruang.
+  assert.match(css, /\.chat-composer\{[^}]*position:\s*sticky;bottom:\s*0/, 'kolom ketik harus tetap menempel di bawah');
+});
+
 test('Info Update: kategori Bug dan Fitur Error terdaftar dengan warna sendiri', () => {
   assert.ok(appJs.includes("bug: 'Bug'"), 'kategori Bug harus terdaftar di peta label Info Update');
   assert.ok(appJs.includes("'fitur-error': 'Fitur Error'"), 'kategori Fitur Error harus terdaftar di peta label Info Update');
@@ -902,6 +1000,110 @@ test('server Obrolan: kirim + baca + balas + mengetik + batas, hanya untuk yang 
     assert.equal(chatFileFinal.rooms.public.messages[1].text, 'sudah boleh lagi');
     assert.equal(chatFileFinal.rooms.public.messages[2].text, 'Pesan sudah diedit');
     assert.equal(chatFileFinal.rooms.public.messages[2].edited, true, 'Obrolan.json harus menyimpan penanda diedit');
+  } finally {
+    if (child && child.exitCode === null) child.kill('SIGTERM');
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
+test('server Obrolan: reaksi pesan — tambah, ganti, batal, realtime di GET, ruang terkunci ditolak', { timeout: 60_000 }, async () => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), 'readsw-chat-react-test-'));
+  const root = path.join(temp, 'project');
+  const dataDir = path.join(root, 'runtime-data');
+  const adminPassword = 'FixtureAdmin-Only-Password!';
+  const memberPassword = 'FixtureMember-Only-Password!';
+  let child;
+  try {
+    await mkdir(root, { recursive: true });
+    await cp(path.join(sourceRoot, 'server'), path.join(root, 'server'), { recursive: true });
+    await cp(path.join(sourceRoot, 'public'), path.join(root, 'public'), { recursive: true });
+    await cp(path.join(sourceRoot, 'package.json'), path.join(root, 'package.json'));
+    await symlink(path.join(sourceRoot, 'node_modules'), path.join(root, 'node_modules'), 'dir');
+    await mkdir(dataDir, { recursive: true });
+    const admin = fixtureUser('fixtureadmin', 'fixtureadmin@example.test', 'admin', adminPassword);
+    const member = fixtureUser('fixturemember', 'fixturemember@example.test', 'member', memberPassword);
+    await writeFile(path.join(dataDir, 'store.json'), JSON.stringify({
+      users: [admin, member], pendingRegistrations: [], bots: [], sessions: [], pairingLogs: [], loginHistory: [],
+    }));
+    const port = await unusedPort();
+    const base = `http://127.0.0.1:${port}`;
+    child = spawn(process.execPath, [path.join(root, 'server/index.js')], {
+      cwd: root,
+      env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), PANEL_DATA_DIR: 'runtime-data', SESSION_SECRET: randomBytes(48).toString('base64url'), NODE_ENV: 'test', BOOTSTRAP_ADMIN_USERNAME: 'fixtureadmin' },
+      stdio: 'ignore',
+    });
+    let ready = false;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (child.exitCode !== null) throw new Error(`fixture server exited with code ${child.exitCode}`);
+      try {
+        const response = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(500) });
+        if (response.ok) { ready = true; break; }
+      } catch { /* Wait briefly for local fixture startup. */ }
+      await wait(100);
+    }
+    assert.equal(ready, true, 'isolated fixture server should start');
+    const adminLogin = await jsonRequest(base, '/api/auth/login', { method: 'POST', body: { identifier: 'fixtureadmin', password: adminPassword } });
+    const memberLogin = await jsonRequest(base, '/api/auth/login', { method: 'POST', body: { identifier: 'fixturemember', password: memberPassword } });
+    assert.equal(adminLogin.status, 200);
+    assert.equal(memberLogin.status, 200);
+    const adminCookie = adminLogin.cookie;
+    const memberCookie = memberLogin.cookie;
+
+    const sent = await jsonRequest(base, '/api/chat/messages', { method: 'POST', body: { text: 'Pesan untuk direaksi' }, cookie: memberCookie });
+    assert.equal(sent.status, 200);
+    const messageId = sent.payload.message.id;
+
+    const noAuth = await jsonRequest(base, '/api/chat/messages/react', { method: 'POST', body: { id: messageId, emoji: '👍' } });
+    assert.equal(noAuth.status, 401, 'reaksi tanpa login harus 401');
+    const missing = await jsonRequest(base, '/api/chat/messages/react', { method: 'POST', body: { id: 'tidak-ada', emoji: '👍' }, cookie: memberCookie });
+    assert.equal(missing.status, 404, 'reaksi ke pesan yang tidak ada harus 404');
+    const notEmoji = await jsonRequest(base, '/api/chat/messages/react', { method: 'POST', body: { id: messageId, emoji: 'AB' }, cookie: memberCookie });
+    assert.equal(notEmoji.status, 400, 'reaksi harus satu emoji, bukan teks');
+    const twoEmoji = await jsonRequest(base, '/api/chat/messages/react', { method: 'POST', body: { id: messageId, emoji: '👍❤️' }, cookie: memberCookie });
+    assert.equal(twoEmoji.status, 400, 'reaksi dua emoji sekaligus harus ditolak');
+    const locked = await jsonRequest(base, '/api/chat/messages/react', { method: 'POST', body: { id: messageId, room: 'admin', emoji: '👍' }, cookie: memberCookie });
+    assert.equal(locked.status, 403, 'member tidak boleh bereaksi di ruang Admin yang terkunci');
+
+    // Tambah: member 👍, admin ❤️ — GET langsung membawa keduanya (realtime).
+    const react1 = await jsonRequest(base, '/api/chat/messages/react', { method: 'POST', body: { id: messageId, emoji: '👍' }, cookie: memberCookie });
+    assert.equal(react1.status, 200, 'member harus bisa bereaksi ke pesannya sendiri');
+    assert.equal(react1.payload.message.reactions.length, 1, 'satu reaksi tersimpan');
+    assert.equal(react1.payload.message.reactions[0].emoji, '👍');
+    assert.equal(react1.payload.message.reactions[0].userId, member.id);
+    assert.equal(react1.payload.message.reactions[0].displayName, 'fixturemember');
+    const react2 = await jsonRequest(base, '/api/chat/messages/react', { method: 'POST', body: { id: messageId, emoji: '❤️' }, cookie: adminCookie });
+    assert.equal(react2.status, 200, 'admin harus bisa bereaksi ke pesan member');
+    assert.equal(react2.payload.message.reactions.length, 2, 'reaksi orang lain menumpuk, bukan menimpa');
+    const seen = await jsonRequest(base, '/api/chat/messages', { method: 'GET', cookie: adminCookie });
+    const seenMessage = seen.payload.messages.find((item) => item.id === messageId);
+    assert.equal(seenMessage.reactions.length, 2, 'GET pesan harus membawa reaksi supaya poll menampilkannya realtime');
+    assert.deepEqual(seenMessage.reactions.map((item) => item.emoji).sort(), ['❤️', '👍']);
+
+    // Ganti: member pindah 👍 -> 😂 — tetap satu reaksi per orang.
+    const changed = await jsonRequest(base, '/api/chat/messages/react', { method: 'POST', body: { id: messageId, emoji: '😂' }, cookie: memberCookie });
+    assert.equal(changed.status, 200, 'ganti emoji harus boleh');
+    assert.equal(changed.payload.message.reactions.length, 2, 'ganti emoji tidak menambah entri');
+    assert.equal(changed.payload.message.reactions.find((item) => item.userId === member.id).emoji, '😂', 'reaksi member harus berubah jadi 😂');
+    assert.equal(changed.payload.message.reactions.find((item) => item.userId === admin.id).emoji, '❤️', 'reaksi admin tidak ikut berubah');
+
+    // Batal: ketuk emoji yang sama lagi menghapus reaksi sendiri saja.
+    const toggledOff = await jsonRequest(base, '/api/chat/messages/react', { method: 'POST', body: { id: messageId, emoji: '😂' }, cookie: memberCookie });
+    assert.equal(toggledOff.status, 200, 'ketuk emoji yang sama lagi harus membatalkan');
+    assert.equal(toggledOff.payload.message.reactions.length, 1, 'hanya reaksi member yang hilang');
+    assert.equal(toggledOff.payload.message.reactions[0].userId, admin.id, 'reaksi admin harus tetap ada');
+
+    // Hapus tanpa emoji: admin menghapus reaksinya sendiri.
+    const removed = await jsonRequest(base, '/api/chat/messages/react', { method: 'POST', body: { id: messageId }, cookie: adminCookie });
+    assert.equal(removed.status, 200, 'reaksi harus bisa dihapus tanpa emoji');
+    assert.equal(removed.payload.message.reactions.length, 0, 'semua reaksi hilang setelah keduanya batal');
+
+    // Reaksi tersimpan di disk (Obrolan.json) dan ikut terbaca ulang.
+    const reactAgain = await jsonRequest(base, '/api/chat/messages/react', { method: 'POST', body: { id: messageId, emoji: '🙏' }, cookie: memberCookie });
+    assert.equal(reactAgain.status, 200);
+    const chatFile = JSON.parse(await readFile(path.join(dataDir, 'Obrolan.json'), 'utf8'));
+    const stored = chatFile.rooms.public.messages.find((item) => item.id === messageId);
+    assert.equal(stored.reactions.length, 1, 'Obrolan.json harus menyimpan reaksi di objek pesan');
+    assert.equal(stored.reactions[0].emoji, '🙏', 'Obrolan.json harus menyimpan emoji reaksinya');
   } finally {
     if (child && child.exitCode === null) child.kill('SIGTERM');
     await rm(temp, { recursive: true, force: true });

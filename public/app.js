@@ -4105,6 +4105,9 @@ let chatPrivates = []; // ringkasan chat private dari server
 let chatRoomsOtherUnread = 0; // belum dibaca (server) di semua ruang selain ruang aktif
 let chatRoomsTimer = null;
 let chatAvatarMenuFor = null; // userId yang popover avatarnya sedang terbuka
+let chatReactionPickerFor = null; // id pesan yang picker reaksinya sedang terbuka
+let chatReactionWhoFor = null; // kunci "idPesan:emoji" yang popover namanya sedang terbuka
+let chatReactionPickerOpenedAt = 0; // kapan picker reaksi dibuka (klik yang mengikuti long-press tidak boleh langsung menutupnya)
 let chatHeroGroupAvatarHtml = null; // ikon grup hero, disimpan sekali untuk dipulihkan
 let chatPrivatePresence = null; // { userId, panelActive, lastSeen } lawan bicara di ruang private aktif
 // True bila Enter terakhir ditekan bersama Shift (baris baru sengaja, bukan kirim).
@@ -4933,6 +4936,8 @@ function markPrivateLogSeen() {
 
 // --- Obrolan: chat realtime semua akun (Admin Utama, admin, member) ---
 const CHAT_EMOJIS = ['😀', '😂', '😍', '🥰', '😎', '🤔', '😢', '😡', '👍', '👎', '🙏', '👏', '💚', '❤️', '🔥', '🎉', '✨', '😅', '😭', '🤣', '😴', '🤝', '👋', '🙌'];
+// Reaksi cepat ala WhatsApp di picker reaksi (tombol + membuka semua emoji).
+const CHAT_REACTION_QUICK = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 function chatRoleLabel(user) {
   return user?.isMainAdmin ? 'Admin Utama' : user?.role === 'admin' ? 'Admin' : 'Member';
 }
@@ -5369,7 +5374,7 @@ function chatMessagesSignature(messages) {
   // Isi pesan dan penanda edit ikut dihitung: edit pesan harus merender ulang
   // daftar di semua layar (pengirim dan penerima) tanpa menunggu pesan baru —
   // kalau tidak, teks baru tidak tampil sampai ada yang mengirim lagi.
-  const identities = messages.map((message) => `${message.userId || ''}:${message.avatar || ''}:${message.displayName || ''}:${message.text || ''}:${message.editedAt || ''}:${message.status || ''}`).join(',');
+  const identities = messages.map((message) => `${message.userId || ''}:${message.avatar || ''}:${message.displayName || ''}:${message.text || ''}:${message.editedAt || ''}:${message.status || ''}:${(message.reactions || []).map((reaction) => `${reaction.userId || ''}:${reaction.emoji || ''}`).join('|')}`).join(',');
   // Penonton ikut dihitung: pesan sendiri tampil di kanan, pesan orang lain
   // di kiri — ganti akun tanpa ini membuat baris lama tetap memakai
   // kiri/kanan akun sebelumnya sampai ada pesan baru.
@@ -5592,6 +5597,11 @@ function openChatRoom(room) {
   setChatReply(null);
   chatEditingId = null;
   closeChatAvatarMenu();
+  closeChatReactionPicker();
+  closeChatReactionWho();
+  // Di dalam ruang, halaman chat jadi luas ala WhatsApp (lebar penuh,
+  // setinggi layar); di pemilih ruang kembali ke kartu biasa.
+  document.querySelector('#chat')?.classList.add('is-in-room');
   renderChatHero();
   // Ganti ruang: daftar dan subtitle langsung dibersihkan — kalau tidak,
   // pesan dan subtitle ruang lama tetap tampil sampai fetch ruang baru
@@ -5610,6 +5620,9 @@ function showChatRooms() {
   setChatReply(null);
   chatEditingId = null;
   closeChatAvatarMenu();
+  closeChatReactionPicker();
+  closeChatReactionWho();
+  document.querySelector('#chat')?.classList.remove('is-in-room');
   renderChatHero();
   showChatPickerView();
   void loadChatRooms();
@@ -5942,6 +5955,135 @@ async function saveChatEdit(message, textarea, saveButton) {
     showToast(error.message || 'Pesan belum diubah.');
   }
 }
+// --- Reaksi pesan ala WhatsApp ---
+// Satu reaksi per orang per pesan, dikelompokkan per emoji untuk chip di
+// bawah bubble. Fungsi murni (dipakai tes): tanpa currentUser/global lain.
+// Kelompokkan reaksi per emoji: [{ emoji, count, mine, names: [displayName] }].
+function groupChatReactions(reactions, myUserId) {
+  const groups = [];
+  for (const reaction of Array.isArray(reactions) ? reactions : []) {
+    if (!reaction || !reaction.emoji) continue;
+    let group = groups.find((item) => item.emoji === reaction.emoji);
+    if (!group) { group = { emoji: reaction.emoji, count: 0, mine: false, names: [] }; groups.push(group); }
+    group.count += 1;
+    if (reaction.userId === myUserId) group.mine = true;
+    group.names.push(reaction.displayName || reaction.username || 'Seseorang');
+  }
+  return groups;
+}
+function chatMyReaction(message) {
+  return (message.reactions || []).find((reaction) => reaction.userId === currentUser?.id) || null;
+}
+async function sendChatReaction(message, emoji) {
+  closeChatReactionPicker();
+  try {
+    await api('/api/chat/messages/react', { method: 'POST', body: JSON.stringify({ id: message.id, room: chatActiveRoom, ...(emoji ? { emoji } : {}) }) });
+    await loadChatMessages();
+  } catch (error) {
+    showToast(error.message || 'Reaksi belum tersimpan.');
+  }
+}
+function closeChatReactionPicker() {
+  chatReactionPickerFor = null;
+  const picker = document.querySelector('#chat-reaction-picker');
+  if (picker) picker.hidden = true;
+}
+function closeChatReactionWho() {
+  chatReactionWhoFor = null;
+  const who = document.querySelector('#chat-reaction-who');
+  if (who) who.hidden = true;
+}
+// Posisikan picker di dekat bubble yang ditekan: di atas bubble bila muat,
+// kalau tidak di bawahnya; kiri dijepit supaya tidak keluar layar HP.
+function positionChatReactionPicker(anchor) {
+  const picker = document.querySelector('#chat-reaction-picker');
+  if (!picker || !anchor) return;
+  const rect = anchor.getBoundingClientRect();
+  const width = picker.offsetWidth;
+  const height = picker.offsetHeight;
+  let left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - width - 8));
+  let top = rect.top - height - 8;
+  if (top < 8) top = Math.min(rect.bottom + 8, Math.max(8, window.innerHeight - height - 8));
+  picker.style.left = `${Math.round(left)}px`;
+  picker.style.top = `${Math.round(top)}px`;
+}
+function openChatReactionPicker(message, bubble) {
+  const picker = document.querySelector('#chat-reaction-picker');
+  if (!picker) return;
+  closeChatReactionWho();
+  chatReactionPickerFor = message.id;
+  const mine = chatMyReaction(message)?.emoji || null;
+  picker.replaceChildren();
+  const quick = document.createElement('div');
+  quick.className = 'chat-reaction-quick';
+  for (const emoji of CHAT_REACTION_QUICK) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `chat-reaction-pick${mine === emoji ? ' is-mine' : ''}`;
+    button.textContent = emoji;
+    button.setAttribute('aria-label', `Beri reaksi ${emoji}`);
+    button.addEventListener('click', () => { void sendChatReaction(message, mine === emoji ? null : emoji); });
+    quick.append(button);
+  }
+  const moreButton = document.createElement('button');
+  moreButton.type = 'button';
+  moreButton.className = 'chat-reaction-more-btn';
+  moreButton.textContent = '+';
+  moreButton.setAttribute('aria-label', 'Emoji reaksi lainnya');
+  moreButton.setAttribute('aria-expanded', 'false');
+  const moreGrid = document.createElement('div');
+  moreGrid.className = 'chat-reaction-more';
+  moreGrid.hidden = true;
+  for (const emoji of CHAT_EMOJIS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `chat-reaction-pick${mine === emoji ? ' is-mine' : ''}`;
+    button.textContent = emoji;
+    button.setAttribute('aria-label', `Beri reaksi ${emoji}`);
+    button.addEventListener('click', () => { void sendChatReaction(message, mine === emoji ? null : emoji); });
+    moreGrid.append(button);
+  }
+  moreButton.addEventListener('click', () => {
+    const open = moreGrid.hidden;
+    moreGrid.hidden = !open;
+    moreButton.setAttribute('aria-expanded', String(open));
+    moreButton.textContent = open ? '−' : '+';
+    positionChatReactionPicker(bubble);
+  });
+  quick.append(moreButton);
+  picker.append(quick, moreGrid);
+  picker.hidden = false;
+  chatReactionPickerOpenedAt = Date.now();
+  positionChatReactionPicker(bubble);
+}
+function toggleChatReactionWho(message, group, anchor) {
+  const who = document.querySelector('#chat-reaction-who');
+  if (!who) return;
+  const key = `${message.id}:${group.emoji}`;
+  if (chatReactionWhoFor === key) { closeChatReactionWho(); return; }
+  closeChatReactionPicker();
+  chatReactionWhoFor = key;
+  who.replaceChildren();
+  const title = document.createElement('strong');
+  title.className = 'chat-reaction-who-title';
+  title.textContent = `${group.emoji} ${group.count} ${group.count === 1 ? 'reaksi' : 'reaksi'}`;
+  who.append(title);
+  for (const name of group.names) {
+    const line = document.createElement('span');
+    line.className = 'chat-reaction-who-name';
+    line.textContent = name;
+    who.append(line);
+  }
+  who.hidden = false;
+  const rect = anchor.getBoundingClientRect();
+  const width = who.offsetWidth;
+  const height = who.offsetHeight;
+  let left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - width - 8));
+  let top = rect.top - height - 8;
+  if (top < 8) top = Math.min(rect.bottom + 8, Math.max(8, window.innerHeight - height - 8));
+  who.style.left = `${Math.round(left)}px`;
+  who.style.top = `${Math.round(top)}px`;
+}
 function buildChatMessageRow(message, isFirstInGroup = true) {
   const isOwn = message.userId === currentUser?.id;
   const row = document.createElement('div');
@@ -6107,15 +6249,74 @@ function buildChatMessageRow(message, isFirstInGroup = true) {
   }
   meta.append(actions, time);
   bubble.append(meta);
+  // Reaksi ala WhatsApp di bawah bubble: dikelompokkan per emoji (emoji +
+  // jumlah), reaksi sendiri ditandai. Ketuk chip = lihat siapa yang bereaksi.
+  const reactionGroups = groupChatReactions(message.reactions, currentUser?.id);
+  if (reactionGroups.length) {
+    const reactions = document.createElement('div');
+    reactions.className = 'chat-reactions';
+    for (const group of reactionGroups) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `chat-reaction-chip${group.mine ? ' is-own' : ''}`;
+      chip.setAttribute('aria-label', `Reaksi ${group.emoji} dari ${group.names.join(', ')}`);
+      const emoji = document.createElement('span');
+      emoji.textContent = group.emoji;
+      chip.append(emoji);
+      if (group.count > 1) {
+        const count = document.createElement('span');
+        count.className = 'chat-reaction-count';
+        count.textContent = String(group.count);
+        chip.append(count);
+      }
+      chip.addEventListener('click', (event) => { event.stopPropagation(); toggleChatReactionWho(message, group, chip); });
+      reactions.append(chip);
+    }
+    bubble.append(reactions);
+  }
+  // Long-press (~500ms) membuka picker reaksi; batal saat jari bergeser
+  // (scroll) atau dilepas duluan. Klik kanan di desktop membuka picker yang
+  // sama. Diabaikan bila targetnya tombol/link/textarea/avatar/kutipan/chip,
+  // dan saat pesan ini sedang diedit.
+  let reactionPressTimer = null;
+  let reactionPressX = 0;
+  let reactionPressY = 0;
+  const reactionPressTargetOk = (event) => !chatEditingId
+    && !event.target.closest('button, a, textarea, input, .chat-avatar, .chat-reaction-chip');
+  const clearReactionPress = () => { if (reactionPressTimer) { window.clearTimeout(reactionPressTimer); reactionPressTimer = null; } };
+  bubble.addEventListener('pointerdown', (event) => {
+    if (chatEditingId === message.id) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (!reactionPressTargetOk(event)) return;
+    reactionPressX = event.clientX;
+    reactionPressY = event.clientY;
+    clearReactionPress();
+    reactionPressTimer = window.setTimeout(() => { reactionPressTimer = null; openChatReactionPicker(message, bubble); }, 500);
+  });
+  bubble.addEventListener('pointermove', (event) => {
+    if (!reactionPressTimer) return;
+    if (Math.abs(event.clientX - reactionPressX) > 10 || Math.abs(event.clientY - reactionPressY) > 10) clearReactionPress();
+  });
+  bubble.addEventListener('pointerup', clearReactionPress);
+  bubble.addEventListener('pointercancel', clearReactionPress);
+  bubble.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+    if (chatEditingId === message.id) return;
+    if (!reactionPressTargetOk(event)) return;
+    clearReactionPress();
+    openChatReactionPicker(message, bubble);
+  });
   row.append(bubble);
   return row;
 }
 function renderChatMessages() {
   const list = document.querySelector('#chat-messages');
   if (!list) return;
-  // Daftar dibangun ulang tiap render: menu avatar ikut ditutup supaya tidak
-  // menempel di pesan yang sudah bergeser.
+  // Daftar dibangun ulang tiap render: menu avatar dan picker reaksi ikut
+  // ditutup supaya tidak menempel di pesan yang sudah bergeser.
   closeChatAvatarMenu();
+  closeChatReactionPicker();
+  closeChatReactionWho();
   const wasAtBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
   // Posisi scroll pengguna harus dipertahankan: membangun ulang daftar
   // mereset scrollTop ke 0, jadi yang sedang membaca pesan lama terpental.
@@ -9135,6 +9336,22 @@ document.addEventListener('click', (event) => {
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && chatAvatarMenuFor) closeChatAvatarMenu();
+});
+// Picker reaksi + popover nama menutup saat ketuk di luar atau tekan Esc.
+// Klik yang mengikuti long-press (pointerup tepat setelah picker terbuka)
+// diabaikan sebentar supaya picker tidak langsung tertutup lagi.
+document.addEventListener('click', (event) => {
+  if (!chatReactionPickerFor && !chatReactionWhoFor) return;
+  if (Date.now() - chatReactionPickerOpenedAt < 700) return;
+  if (event.target.closest?.('#chat-reaction-picker, #chat-reaction-who')) return;
+  closeChatReactionPicker();
+  closeChatReactionWho();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && (chatReactionPickerFor || chatReactionWhoFor)) {
+    closeChatReactionPicker();
+    closeChatReactionWho();
+  }
 });
 // Tab/aplikasi yang kembali terlihat harus langsung poll: kalau tidak,
 // indikator mengetik (yang hidupnya cuma 10 detik) sudah hilang sebelum

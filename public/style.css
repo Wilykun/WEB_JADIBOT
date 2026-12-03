@@ -3473,8 +3473,38 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .chat-send svg{width:19px;height:19px}
 .chat-send:disabled{opacity:.5;cursor:default}
 .chat-note{margin:0;padding:2px 12px 8px;font-size:10px;text-align:center;color:#667781}
+/* Reaksi pesan ala WhatsApp: chip di bawah bubble + picker emoji. */
+.chat-reactions{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.chat-reaction-chip{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:rgba(0,0,0,.28);font-size:12px;line-height:1.5;color:#e9edef;cursor:pointer}
+.chat-reaction-chip.is-own{border-color:#00a884;background:rgba(0,168,132,.28)}
+.chat-reaction-count{font-size:11px;font-weight:700}
+.chat-reaction-picker{position:fixed;z-index:70;max-width:calc(100vw - 16px);padding:6px;border:1px solid rgba(134,150,160,.25);border-radius:999px;background:#111b21;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.chat-reaction-picker[hidden],.chat-reaction-who[hidden]{display:none!important}
+.chat-reaction-quick{display:flex;align-items:center;gap:2px}
+.chat-reaction-pick{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:transparent;font-size:22px;line-height:1;cursor:pointer}
+.chat-reaction-pick:hover{background:rgba(255,255,255,.1)}
+.chat-reaction-pick.is-mine{background:rgba(0,168,132,.3);outline:2px solid #00a884}
+.chat-reaction-more-btn{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.08);color:#e9edef;font-size:20px;line-height:1;cursor:pointer}
+.chat-reaction-more-btn:hover{background:rgba(255,255,255,.16)}
+.chat-reaction-more{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;margin-top:6px;padding:6px 2px 2px;border-top:1px solid rgba(134,150,160,.2)}
+.chat-reaction-more[hidden]{display:none}
+.chat-reaction-who{position:fixed;z-index:71;display:flex;flex-direction:column;gap:2px;max-width:calc(100vw - 16px);padding:10px 12px;border:1px solid rgba(134,150,160,.25);border-radius:12px;background:#111b21;box-shadow:0 8px 24px rgba(0,0,0,.5);color:#e9edef}
+.chat-reaction-who-title{font-size:12px}
+.chat-reaction-who-name{font-size:12px;color:#a5b3bb}
+/* Obrolan luas ala WhatsApp saat masuk ruang: halaman memakai lebar penuh
+   yang tersedia (meniadakan padding content-wrap di kiri-kanan) dan
+   setinggi layar supaya daftar pesan + kolom ketik tidak terjepit; pemilih
+   ruang tetap memakai kartu biasa. */
+.chat-page.is-in-room{margin-left:calc(-1 * clamp(22px,3.2vw,48px));margin-right:calc(-1 * clamp(22px,3.2vw,48px));border-left:0;border-right:0;border-radius:0;height:calc(100dvh - 126px)}
+.chat-page.is-in-room .chat-messages-wrap{flex:1 1 auto;min-height:0;height:auto}
+.chat-page.is-in-room .chat-row{max-width:100%}
+.chat-page.is-in-room .chat-note{padding:2px 12px 6px}
 @media(max-width:560px){
   .chat-page{height:calc(100vh - 104px);height:calc(100dvh - 104px);margin-left:-14px;margin-right:-14px;border:0;border-radius:0}
+  .chat-page.is-in-room{height:calc(100vh - 104px);height:calc(100dvh - 104px);margin-left:-14px;margin-right:-14px}
+  .chat-reaction-picker{max-width:calc(100vw - 16px)}
+  .chat-reaction-pick{width:34px;height:34px;font-size:21px}
+  .chat-reaction-more{grid-template-columns:repeat(6,1fr)}
   .chat-messages-wrap{flex:1 1 auto;min-height:0;height:auto}
   .chat-messages{height:100%;padding:12px 8px 8px}
   .chat-row{max-width:96%}

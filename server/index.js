@@ -3071,6 +3071,44 @@ async function handleApi(req, res, url) {
     await saveChatMessages();
     return sendJson(res, 200, { message: target });
   }
+  // Reaksi emoji ala WhatsApp: satu reaksi per orang per pesan. Ketuk emoji
+  // yang sama lagi membatalkan, pilih emoji lain mengganti, tanpa emoji
+  // menghapus. Reaksi menempel di objek pesan (message.reactions) di
+  // data/Obrolan.json, jadi GET /api/chat/messages langsung membawanya dan
+  // poll klien menampilkannya realtime tanpa reload.
+  if (route === 'POST /api/chat/messages/react') {
+    if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
+    const body = await readJson(req);
+    const room = String(body.room || 'public');
+    if (!chatCanAccessRoom(user, room)) return sendError(res, 403, chatRoomAccessError(room));
+    const roomMessages = chatMessagesFor(user, room) || [];
+    const id = String(body.id || '');
+    const index = roomMessages.findIndex((item) => item.id === id);
+    if (index === -1) return sendError(res, 404, 'Pesan tidak ditemukan.');
+    // Tanpa emoji berarti hapus reaksi sendiri; kalau ada, harus satu emoji.
+    let emoji = '';
+    if (body.emoji !== undefined && body.emoji !== null && String(body.emoji) !== '') {
+      const graphemes = [...emojiGraphemes.segment(String(body.emoji))].map((part) => part.segment);
+      if (graphemes.length !== 1 || !/\p{Extended_Pictographic}/u.test(graphemes[0])) {
+        return sendError(res, 400, 'Pilih satu emoji.');
+      }
+      emoji = graphemes[0];
+    }
+    const target = roomMessages[index];
+    if (!Array.isArray(target.reactions)) target.reactions = [];
+    const mine = target.reactions.find((item) => item.userId === user.id);
+    if (!emoji || (mine && mine.emoji === emoji)) {
+      // Batal: emoji sama diketuk lagi, atau diminta hapus.
+      target.reactions = target.reactions.filter((item) => item.userId !== user.id);
+    } else if (mine) {
+      mine.emoji = emoji;
+      mine.createdAt = new Date().toISOString();
+    } else {
+      target.reactions.push({ userId: user.id, username: user.username, displayName: user.displayName || user.username, emoji, createdAt: new Date().toISOString() });
+    }
+    await saveChatMessages();
+    return sendJson(res, 200, { message: target });
+  }
   if (route === 'POST /api/chat/typing') {
     if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
     const body = await readJson(req);
