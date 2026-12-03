@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-03T13:02:00+07:00",
+  "updatedAt": "2026-12-03T13:28:00+07:00",
   "updates": [
+    {
+      "day": "Kamis, 3 Des 2026",
+      "time": "13.28 WIB",
+      "title": "Detail akun List Pengguna kini baris horizontal di HP",
+      "tag": "Perbaikan",
+      "description": "Detail akun di List Pengguna kini ditata sebagai baris horizontal di HP: tiap item satu strip dengan ikon dan label di kiri, nilai di kanan, dan ikon rata tengah vertikal dengan teks — sebelumnya kartu-kartu vertikal menumpuk dua kolom dan Status Akun sempat terlihat tidak di tengah. Semua baris selebar layar HP, teks tidak terpotong, dan tampilan desktop tidak berubah."
+    },
     {
       "day": "Kamis, 3 Des 2026",
       "time": "13.02 WIB",

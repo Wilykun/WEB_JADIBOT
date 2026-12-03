@@ -10,18 +10,23 @@ async function read(file) {
   return fs.readFile(path.join(ROOT, file), 'utf8');
 }
 
-test('kartu detail Member di HP: dua kartu pertama selebar grid supaya Status akun di tengah', async () => {
+test('kartu detail Member di HP: baris horizontal — ikon+label kiri, nilai kanan, ikon rata tengah vertikal', async () => {
   const css = await read('public/style.css');
 
-  // Aturan pelebar harus ada di blok media HP/touch terakhir (yang juga memuat
-  // aturan rata tengah), supaya mengalahkan grid 2 kolom di HP.
-  const wide = css.match(/@media \(max-width:560px\),\(max-width:1100px\) and \(hover:none\)\{[\s\S]*?\.member-page \.member-detail-grid \.member-detail-item:first-child,\s*\.member-page \.member-detail-grid \.member-detail-item:nth-child\(2\)\{grid-column:1\/-1\}/);
-  assert.ok(wide, 'harus ada aturan pelebar 2 kartu pertama di blok media HP/touch');
-  assert.ok(css.includes('.member-page .member-detail-grid .member-detail-item:first-child,'), 'aturan harus menarget kartu pertama');
-  assert.ok(css.includes('.member-page .member-detail-grid .member-detail-item:nth-child(2){grid-column:1/-1}'), 'kartu kedua harus ikut selebar grid');
+  // Aturan horizontal harus ada di blok media HP/touch terakhir (yang juga
+  // memuat aturan detail member sebelumnya), supaya mengalahkan kartu
+  // vertikal 2 kolom di HP.
+  const horizontal = css.match(/@media \(max-width:560px\),\(max-width:1100px\) and \(hover:none\)\{[\s\S]*?\.member-page \.member-detail-grid\{grid-template-columns:minmax\(0,1fr\);gap:7px\}/);
+  assert.ok(horizontal, 'harus ada aturan grid 1 kolom di blok media HP/touch');
+  assert.ok(css.includes('.member-page .member-detail-item{display:flex;align-items:center;gap:10px;padding:10px 12px}'), 'item detail harus flex horizontal di HP');
+  assert.ok(css.includes('.member-page .member-detail-grid .member-detail-item dt{flex:0 0 auto;justify-content:flex-start;text-align:left}'), 'label harus di kiri di HP');
+  assert.ok(css.includes('.member-page .member-detail-grid .member-detail-item dd{margin:0;flex:1 1 auto;min-width:0;text-align:right}'), 'nilai harus rata kanan di HP');
+  assert.ok(css.includes('.member-page .member-detail-grid .member-detail-item dd:has(.member-detail-note){display:grid;gap:2px;justify-items:end}'), 'catatan aktivitas harus menumpuk rata kanan');
 
-  // Aturan rata tengah yang sudah ada tidak boleh hilang.
-  assert.ok(css.includes('.member-page .member-detail-grid .member-detail-item dt{justify-content:center}'), 'label kartu detail harus tetap rata tengah di HP');
+  // Aturan pelebar 2 kartu pertama (#109) sudah tidak diperlukan lagi
+  // (grid 1 kolom membuat semua baris selebar grid) dan harus sudah dicabut.
+  assert.ok(!css.includes('.member-page .member-detail-grid .member-detail-item:first-child,'), 'aturan pelebar #109 harus sudah dicabut');
+  assert.ok(!css.includes('.member-page .member-detail-grid .member-detail-item:nth-child(2){grid-column:1/-1}'), 'aturan kartu kedua selebar grid #109 harus sudah dicabut');
 });
 
 test('tombol kembali ke atas di HP: lebih kecil dan hilang sendiri saat berhenti scroll', async () => {
