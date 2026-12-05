@@ -3005,14 +3005,23 @@ function renderDonasiPending(pending) {
     time.className = 'donasi-list-time';
     time.textContent = `Menunggu dibayar · ${formatDonasiWaktu(item.createdAt)} · berlaku 24 jam`;
     row.append(time);
+    const actions = document.createElement('div');
+    actions.className = 'donasi-pending-actions';
     if (item.payload) {
       const showButton = document.createElement('button');
       showButton.type = 'button';
       showButton.className = 'button button-secondary donasi-show-qr';
       showButton.textContent = 'Tampilkan QR';
       showButton.dataset.donasiShowQr = item.id;
-      row.append(showButton);
+      actions.append(showButton);
     }
+    const cancelButton = document.createElement('button');
+    cancelButton.type = 'button';
+    cancelButton.className = 'button button-secondary donasi-cancel';
+    cancelButton.textContent = 'Batalkan';
+    cancelButton.dataset.donasiCancel = item.id;
+    actions.append(cancelButton);
+    row.append(actions);
     list.append(row);
   }
 }
@@ -3133,6 +3142,31 @@ function syncDonasiQrStatus(result) {
   status.classList.remove('is-paid', 'is-expired');
 }
 
+// QR basi: begitu nominal diubah, QR lama tidak lagi cocok dengan nominal
+// baru — sembunyikan kartu QR dan buang invoice/QR yang sedang tampil,
+// supaya QR lama tidak pernah tampil dengan nominal yang tidak cocok.
+function clearDonasiStaleQr() {
+  donasiCurrentInvoice = null;
+  donasiCurrentQrDataUrl = '';
+  const qrCard = document.querySelector('#donasi-qr-card');
+  if (qrCard) qrCard.hidden = true;
+  const qrBox = document.querySelector('#donasi-qr-box');
+  if (qrBox) {
+    qrBox.innerHTML = '';
+    const empty = document.createElement('p');
+    empty.className = 'donasi-qr-empty';
+    empty.textContent = 'Kode QR akan muncul di sini setelah invoice dibuat.';
+    qrBox.append(empty);
+  }
+  const amount = document.querySelector('#donasi-qr-amount');
+  if (amount) amount.textContent = '—';
+  const status = document.querySelector('#donasi-qr-status');
+  if (status) {
+    status.textContent = 'Menunggu dibayar';
+    status.classList.remove('is-paid', 'is-expired');
+  }
+}
+
 function showDonasiInvoice(invoice) {
   donasiCurrentInvoice = invoice;
   const qrCard = document.querySelector('#donasi-qr-card');
@@ -3176,9 +3210,17 @@ document.querySelectorAll('[data-donasi-amount]').forEach((chip) => {
   chip.addEventListener('click', () => {
     const amountInput = document.querySelector('#donasi-amount');
     if (amountInput) amountInput.value = chip.dataset.donasiAmount;
+    // Nominal berubah lewat chip: QR lama sudah tidak cocok lagi.
+    clearDonasiStaleQr();
     document.querySelectorAll('[data-donasi-amount]').forEach((other) => other.classList.toggle('is-active', other === chip));
     amountInput?.focus();
   });
+});
+
+// Nominal diketik/diubah: QR lama langsung dibersihkan supaya tidak tampil
+// dengan nominal yang tidak cocok (QR basi).
+document.querySelector('#donasi-amount')?.addEventListener('input', () => {
+  clearDonasiStaleQr();
 });
 
 document.querySelector('#donasi-form')?.addEventListener('submit', async (event) => {
@@ -3207,6 +3249,25 @@ document.querySelector('#donasi-form')?.addEventListener('submit', async (event)
     return;
   }
   if (submit) submit.disabled = true;
+  // Alur bertahap: buka kartu QR dengan status loading dulu (spinner +
+  // teks), buang invoice/QR lama supaya tidak tampil selama invoice baru
+  // dibuat, lalu render QR dari invoice yang BARU dibuat.
+  clearDonasiStaleQr();
+  const qrCard = document.querySelector('#donasi-qr-card');
+  if (qrCard) qrCard.hidden = false;
+  const qrBox = document.querySelector('#donasi-qr-box');
+  if (qrBox) {
+    qrBox.innerHTML = '';
+    const loading = document.createElement('div');
+    loading.className = 'donasi-qr-loading';
+    const spinner = document.createElement('span');
+    spinner.className = 'donasi-spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+    const loadingText = document.createElement('p');
+    loadingText.textContent = 'Membuat kode QRIS…';
+    loading.append(spinner, loadingText);
+    qrBox.append(loading);
+  }
   if (notice) {
     notice.hidden = false;
     notice.textContent = 'Membuat kode QRIS…';
@@ -3224,6 +3285,7 @@ document.querySelector('#donasi-form')?.addEventListener('submit', async (event)
     if (notice) notice.textContent = 'Kode QRIS dibuat — scan sebelum 24 jam.';
     void loadDonasi();
   } catch (error) {
+    clearDonasiStaleQr();
     if (notice) notice.textContent = error?.message || 'Gagal membuat kode QRIS. Coba lagi.';
   } finally {
     if (submit) submit.disabled = false;
@@ -3253,6 +3315,32 @@ document.querySelector('#donasi-qr-copy')?.addEventListener('click', () => {
 });
 
 document.querySelector('#donasi-pending-list')?.addEventListener('click', (event) => {
+  const cancelButton = event.target.closest('[data-donasi-cancel]');
+  if (cancelButton) {
+    const invoiceId = cancelButton.dataset.donasiCancel;
+    showNoticeOverlay({
+      title: 'Batalkan invoice?',
+      text: 'Invoice yang dibatalkan tidak bisa dibayar lagi. Donasi yang sudah dibayar tidak terpengaruh.',
+      context: { kind: 'donasi-cancel', version: String(invoiceId) },
+      addLabel: 'Batalkan invoice',
+      secondaryLabel: 'Tutup',
+      onAdd: () => {
+        void (async () => {
+          try {
+            await api('/api/donasi/invoice/cancel', {
+              method: 'POST',
+              body: JSON.stringify({ id: invoiceId }),
+            });
+            showToast('Invoice dibatalkan.');
+            void loadDonasi();
+          } catch (error) {
+            showToast(error?.message || 'Gagal membatalkan invoice. Coba lagi.');
+          }
+        })();
+      },
+    });
+    return;
+  }
   const button = event.target.closest('[data-donasi-show-qr]');
   if (!button) return;
   const invoiceId = button.dataset.donasiShowQr;
@@ -3266,6 +3354,10 @@ document.querySelector('#donasi-pending-list')?.addEventListener('click', (event
         showToast('Invoice ini sudah tidak bisa ditampilkan QR-nya.');
         return;
       }
+      // Samakan form dengan invoice yang ditampilkan: isi input nominal
+      // dengan amount dasar invoice supaya form dan QR selalu sinkron.
+      const amountInput = document.querySelector('#donasi-amount');
+      if (amountInput && Number.isInteger(found.amount)) amountInput.value = String(found.amount);
       showDonasiInvoice({ id: found.id, uniqueAmount: found.uniqueAmount, amount: found.amount, payload: found.payload });
     } catch (error) {
       if (error.status === 401) showAuth();

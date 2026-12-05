@@ -144,27 +144,148 @@ function saveChatSeen() {
   chatSeenWriteQueue = operation.then(() => undefined, () => undefined);
   return operation;
 }
-// Donasi panel (data/donasi.json): invoice QRIS + webhook QRIS Hook.
+// Donasi panel (data/donasi/): invoice QRIS + webhook QRIS Hook.
 // Satu donasi: {id, userId, username, displayName, donorName, message,
-// amount, uniqueAmount, uniqueCode, status: 'pending'|'paid'|'expired',
+// amount, uniqueAmount, uniqueCode, status: 'pending'|'paid'|'expired'|'cancelled',
 // senderName, paymentSource, eventId, createdAt, paidAt, payload}.
 // Satu unmatched: {eventId, amount, senderName, paymentSource, receivedAt, raw}.
-// LIVE-ONLY: data/donasi.json + public/donasi-qris.jpg tidak masuk manifest push GitHub.
-const DONASI_FILE = path.join(DATA_DIR, 'donasi.json');
+// Struktur di disk (per akun donor):
+//   data/donasi/config.json               { webhookSecret }
+//   data/donasi/<username>/donasi.json    { donations: [...] }
+//   data/donasi/unmatched/unmatched.json  { unmatched: [...] }
+// Bentuk in-memory donasiStore TETAP { webhookSecret, donations, unmatched }
+// supaya semua route tetap jalan tanpa perubahan bentuk respons.
+// LIVE-ONLY: data/donasi/ + public/donasi-qris.jpg tidak masuk manifest push GitHub.
+const DONASI_DIR = path.join(DATA_DIR, 'donasi');
+const DONASI_CONFIG_FILE = path.join(DONASI_DIR, 'config.json');
+const DONASI_UNMATCHED_FILE = path.join(DONASI_DIR, 'unmatched', 'unmatched.json');
+const DONASI_LEGACY_FILE = path.join(DATA_DIR, 'donasi.json');
 const DONASI_PENDING_TTL_MS = 24 * 60 * 60 * 1000;
 const DONASI_MAX_UNMATCHED = 200;
 let donasiStore = { webhookSecret: '', donations: [], unmatched: [] };
 let donasiWriteQueue = Promise.resolve();
+// Folder akun donor: username disanitasi (huruf kecil, hanya [a-z0-9_-]);
+// bila kosong, fallback ke userId; bila keduanya kosong, 'unknown' supaya
+// tidak ada donasi yang hilang diam-diam dari disk.
+function donasiAccountDir(item) {
+  const fromUsername = String(item?.username || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  const fromUserId = String(item?.userId || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  const key = fromUsername || fromUserId || 'unknown';
+  return path.join(DONASI_DIR, key);
+}
 function saveDonasi() {
   const operation = donasiWriteQueue.then(async () => {
-    await atomicWriteJson(DONASI_FILE, donasiStore);
+    const byAccount = new Map();
+    for (const item of donasiStore.donations) {
+      const dir = donasiAccountDir(item);
+      if (!byAccount.has(dir)) byAccount.set(dir, []);
+      byAccount.get(dir).push(item);
+    }
+    await fs.mkdir(DONASI_DIR, { recursive: true });
+    await atomicWriteJson(DONASI_CONFIG_FILE, { webhookSecret: donasiStore.webhookSecret });
+    for (const [dir, items] of byAccount) {
+      await fs.mkdir(dir, { recursive: true });
+      await atomicWriteJson(path.join(dir, 'donasi.json'), { donations: items });
+    }
+    // Hapus file akun yang sudah tidak punya donasi di memori, supaya
+    // donasi yang terhapus tidak bangkit lagi saat restart.
+    let entries = [];
+    try { entries = await fs.readdir(DONASI_DIR, { withFileTypes: true }); } catch { entries = []; }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name === 'unmatched') continue;
+      if (!byAccount.has(path.join(DONASI_DIR, entry.name))) {
+        await fs.rm(path.join(DONASI_DIR, entry.name, 'donasi.json'), { force: true }).catch(() => {});
+      }
+    }
+    await fs.mkdir(path.join(DONASI_DIR, 'unmatched'), { recursive: true });
+    await atomicWriteJson(DONASI_UNMATCHED_FILE, { unmatched: donasiStore.unmatched });
   });
   donasiWriteQueue = operation.then(() => undefined, () => undefined);
   return operation;
 }
-// Tanggal WIB (YYYYMMDD) untuk nomor urut invoice harian.
+// Muat donasi dari struktur per akun. Bila config belum ada tapi legacy
+// data/donasi.json ada, migrasi sekali (secret -> config, donations
+// dikelompokkan per username, unmatched -> folder unmatched) lalu rename
+// file legacy (tidak dihapus). File tidak ada atau rusak -> mulai dari
+// default (bukan throw) supaya panel tetap jalan; secret kosong ->
+// generate lalu simpan.
+async function loadDonasiStore() {
+  let config = null;
+  let configMissing = false;
+  try {
+    const rawConfig = await fs.readFile(DONASI_CONFIG_FILE, 'utf8');
+    const parsedConfig = JSON.parse(rawConfig);
+    if (parsedConfig && typeof parsedConfig === 'object' && !Array.isArray(parsedConfig)) config = parsedConfig;
+  } catch (error) {
+    if (error.code === 'ENOENT') configMissing = true;
+    else console.warn('[panel] Gagal membaca donasi/config.json, mulai dari kosong:', error?.message || error);
+  }
+  if (configMissing) {
+    let legacy = null;
+    try {
+      const rawLegacy = await fs.readFile(DONASI_LEGACY_FILE, 'utf8');
+      const parsedLegacy = JSON.parse(rawLegacy);
+      if (parsedLegacy && typeof parsedLegacy === 'object' && !Array.isArray(parsedLegacy)) legacy = parsedLegacy;
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.warn('[panel] Gagal membaca donasi.json legacy:', error?.message || error);
+    }
+    if (legacy) {
+      const secret = typeof legacy.webhookSecret === 'string' ? legacy.webhookSecret : '';
+      donasiStore = {
+        webhookSecret: secret,
+        donations: Array.isArray(legacy.donations) ? legacy.donations : [],
+        unmatched: Array.isArray(legacy.unmatched) ? legacy.unmatched : [],
+      };
+      await saveDonasi();
+      const wib = new Date(Date.now() + 7 * 60 * 60 * 1000);
+      const stamp = `${donasiWibDay()}-${String(wib.getUTCHours()).padStart(2, '0')}${String(wib.getUTCMinutes()).padStart(2, '0')}`;
+      try {
+        await fs.rename(DONASI_LEGACY_FILE, `${DONASI_LEGACY_FILE}.migrated-${stamp}`);
+      } catch (error) {
+        console.warn('[panel] Gagal me-rename donasi.json legacy setelah migrasi:', error?.message || error);
+      }
+      config = { webhookSecret: secret };
+    }
+  }
+  donasiStore = {
+    webhookSecret: typeof config?.webhookSecret === 'string' ? config.webhookSecret : '',
+    donations: [],
+    unmatched: [],
+  };
+  let entries = [];
+  try {
+    entries = await fs.readdir(DONASI_DIR, { withFileTypes: true });
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn('[panel] Gagal membaca folder donasi:', error?.message || error);
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name === 'unmatched') continue;
+    try {
+      const parsed = JSON.parse(await fs.readFile(path.join(DONASI_DIR, entry.name, 'donasi.json'), 'utf8'));
+      if (parsed && Array.isArray(parsed.donations)) donasiStore.donations.push(...parsed.donations);
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.warn(`[panel] Gagal membaca donasi/${entry.name}/donasi.json:`, error?.message || error);
+    }
+  }
+  try {
+    const parsedUnmatched = JSON.parse(await fs.readFile(DONASI_UNMATCHED_FILE, 'utf8'));
+    if (parsedUnmatched && Array.isArray(parsedUnmatched.unmatched)) donasiStore.unmatched = parsedUnmatched.unmatched;
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn('[panel] Gagal membaca donasi/unmatched/unmatched.json:', error?.message || error);
+  }
+  await fs.chmod(DONASI_CONFIG_FILE, 0o600).catch(() => {});
+  if (!donasiStore.webhookSecret) {
+    donasiStore.webhookSecret = randomBytes(32).toString('hex');
+    await saveDonasi();
+  }
+}
+// Tanggal WIB (YYYYMMDD) untuk nomor urut invoice harian. Tanggal rusak
+// mengembalikan '' supaya satu donasi korup tidak melempar RangeError dan
+// mematikan pembuatan invoice (donasi itu tidak dihitung di nomor urut).
 function donasiWibDay(date = new Date()) {
-  return new Date(date.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+  const time = date instanceof Date ? date.getTime() : Date.parse(date);
+  if (!Number.isFinite(time)) return '';
+  return new Date(time + 7 * 60 * 60 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
 }
 // Bandingkan secret webhook dengan waktu konstan bila panjangnya sama.
 function donasiSecretEqual(secret, expected) {
@@ -908,28 +1029,12 @@ async function initializeStore() {
     if (error.code !== 'ENOENT') throw error;
     chatSeenStore = {};
   }
-  // Donasi: invoice + webhook QRIS Hook. File tidak ada atau rusak ->
-  // mulai dari default (bukan throw) supaya panel tetap jalan; secret
-  // kosong -> generate lalu simpan.
-  try {
-    const rawDonasi = await fs.readFile(DONASI_FILE, 'utf8');
-    const parsedDonasi = JSON.parse(rawDonasi);
-    if (parsedDonasi && typeof parsedDonasi === 'object' && !Array.isArray(parsedDonasi)) {
-      donasiStore = {
-        webhookSecret: typeof parsedDonasi.webhookSecret === 'string' ? parsedDonasi.webhookSecret : '',
-        donations: Array.isArray(parsedDonasi.donations) ? parsedDonasi.donations : [],
-        unmatched: Array.isArray(parsedDonasi.unmatched) ? parsedDonasi.unmatched : [],
-      };
-    }
-    await fs.chmod(DONASI_FILE, 0o600).catch(() => {});
-  } catch (error) {
-    if (error.code !== 'ENOENT') console.warn('[panel] Gagal membaca donasi.json, mulai dari kosong:', error?.message || error);
-    donasiStore = { webhookSecret: '', donations: [], unmatched: [] };
-  }
-  if (!donasiStore.webhookSecret) {
-    donasiStore.webhookSecret = randomBytes(32).toString('hex');
-    await atomicWriteJson(DONASI_FILE, donasiStore);
-  }
+  // Donasi: invoice + webhook QRIS Hook. Muat dari struktur per akun
+  // (data/donasi/); bila belum ada, migrasi sekali dari legacy
+  // data/donasi.json. File tidak ada atau rusak -> mulai dari default
+  // (bukan throw) supaya panel tetap jalan; secret kosong -> generate
+  // lalu simpan.
+  await loadDonasiStore();
   // Bersihkan field lama dari store.json bila masih ada (pesan sudah pindah ke Obrolan.json).
   if (Array.isArray(store.chatMessages)) {
     delete store.chatMessages;
@@ -2690,14 +2795,25 @@ async function handleApi(req, res, url) {
     if (body?.message !== undefined && typeof body.message !== 'string') return sendError(res, 400, 'Pesan donasi tidak valid.');
     const message = typeof body?.message === 'string' ? body.message.trim() : '';
     if (message.length > 200) return sendError(res, 400, 'Pesan donasi maksimal 200 karakter.');
-    const pendingAmounts = new Set(donasiStore.donations.filter((item) => item.status === 'pending').map((item) => item.uniqueAmount));
+    // Jumlah unik dicadangkan selama invoice pending, plus 24 jam setelah
+    // invoice dibatalkan/kedaluwarsa: pembayaran telat untuk invoice yang
+    // sudah batal tidak boleh jatuh ke invoice baru dengan jumlah unik
+    // yang sama (salah atribusi donatur).
+    const nowMs = Date.now();
+    const reservedAmounts = new Set(donasiStore.donations.filter((item) => {
+      if (item.status === 'pending') return true;
+      if ((item.status === 'cancelled' || item.status === 'expired') && Number.isFinite(Date.parse(item.createdAt))) {
+        return nowMs - Date.parse(item.createdAt) <= DONASI_PENDING_TTL_MS;
+      }
+      return false;
+    }).map((item) => item.uniqueAmount));
     let uniqueCode = 0;
     let uniqueAmount = 0;
     let uniqueFound = false;
     for (let attempt = 0; attempt < 20; attempt += 1) {
       const candidateCode = randomInt(100, 1000);
       const candidateAmount = amount + candidateCode;
-      if (!pendingAmounts.has(candidateAmount)) {
+      if (!reservedAmounts.has(candidateAmount)) {
         uniqueCode = candidateCode;
         uniqueAmount = candidateAmount;
         uniqueFound = true;
@@ -2834,6 +2950,24 @@ async function handleApi(req, res, url) {
     if (donasiStore.unmatched.length > DONASI_MAX_UNMATCHED) donasiStore.unmatched.splice(0, donasiStore.unmatched.length - DONASI_MAX_UNMATCHED);
     await saveDonasi();
     return sendJson(res, 200, { ok: true, matched: null });
+  }
+  // Donasi panel: batalkan invoice pending. Hanya pemilik invoice atau
+  // Admin Utama; invoice yang sudah paid/expired/cancelled tidak bisa
+  // dibatalkan. Invoice 'cancelled' tidak muncul lagi di pending maupun
+  // paid pada GET /api/donasi (filter status di sana sudah begitu).
+  if (route === 'POST /api/donasi/invoice/cancel') {
+    if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
+    if (!allowRateLimit(`donasi-invoice-cancel:${user.id}`, 30, 60 * 1000)) return sendError(res, 429, 'Terlalu sering. Coba lagi sebentar.');
+    const body = await readJson(req);
+    const id = typeof body?.id === 'string' ? body.id.trim() : '';
+    if (!id) return sendError(res, 400, 'ID invoice tidak valid.');
+    const invoice = donasiStore.donations.find((item) => item.id === id);
+    if (!invoice) return sendError(res, 404, 'Invoice tidak ditemukan.');
+    if (invoice.userId !== user.id && !isMainAdmin(user)) return sendError(res, 403, 'Hanya pemilik invoice atau Admin Utama yang bisa membatalkan.');
+    if (invoice.status !== 'pending') return sendError(res, 400, 'Invoice sudah tidak bisa dibatalkan.');
+    invoice.status = 'cancelled';
+    await saveDonasi();
+    return sendJson(res, 200, { ok: true, id: invoice.id });
   }
   // Badge Member: baca dan simpan penanda akun terbaru yang sudah dilihat.
   if (route === 'GET /api/member-list/seen') {

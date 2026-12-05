@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-05T15.27:00+07:00",
+  "updatedAt": "2026-12-05T15.41:00+07:00",
   "updates": [
+    {
+      "day": "Sabtu, 5 Des 2026",
+      "time": "15.41 WIB",
+      "title": "Alur Donasi baru: Lanjutkan, data per akun & tampilan dirapikan",
+      "tag": "Perubahan",
+      "description": "Halaman Donasi kini bertahap: isi nominal seikhlasnya, nama, dan pesan, ketuk Lanjutkan, tunggu sebentar, baru kode QRIS muncul sesuai nominal yang diketik — QR invoice lama tidak lagi tampil saat nominal diganti. Data donasi kini tersimpan per akun di foldernya masing-masing, dan donasi yang sudah dibayar tercatat lengkap sebagai bukti transfer; invoice yang belum dibayar bisa dibatalkan pemiliknya. Tutorial cara scan kini memakai spoiler supaya ringkas, dan tampilan halaman dirapikan — teks di tengah dan nyaman di layar HP."
+    },
     {
       "day": "Sabtu, 5 Des 2026",
       "time": "15.27 WIB",

@@ -148,12 +148,12 @@ test('gaya Donasi ada: area QR putih, medali peringkat, kotak secret monospace, 
   assert.ok(css.includes('.donasi-secret-row code{'), 'secret webhook harus punya gaya sendiri');
   assert.ok(css.includes('font-family:ui-monospace'), 'secret webhook harus monospace');
   assert.ok(css.includes('@media(max-width:560px){\n  .donasi-stats{'), 'aturan HP Donasi harus ada di satu blok media terakhir');
-  assert.ok(css.includes('#donasi-submit{min-height:44px}'), 'tombol Buat QRIS harus mudah diketuk di HP (44px)');
+  assert.ok(css.includes('#donasi-submit{min-height:44px}'), 'tombol Lanjutkan harus mudah diketuk di HP (44px)');
 });
 
 test('slug cache baru dipakai di halaman dan pustaka QR', () => {
-  assert.ok(html.includes('/style.css?v=donasi-fix-20261205'), 'style.css harus memakai slug donasi-fix-20261205');
-  assert.ok(html.includes('/app.js?v=donasi-fix-20261205'), 'app.js harus memakai slug donasi-fix-20261205');
+  assert.ok(html.includes('/style.css?v=donasi-lanjutkan-20261205'), 'style.css harus memakai slug donasi-fix-20261205');
+  assert.ok(html.includes('/app.js?v=donasi-lanjutkan-20261205'), 'app.js harus memakai slug donasi-fix-20261205');
   assert.ok(!html.includes('notif-tertaut-fiturbot-20261205'), 'slug lama tidak boleh tersisa di halaman');
 });
 
@@ -169,4 +169,75 @@ test('klik menu tidak ditolak karena section masih ber-class hidden (regresi #do
   assert.ok(js.includes("if (item.id === 'backup-nav' && item.classList.contains('nav-item-locked'))"), 'guard menu Backup terkunci harus tetap ada');
   assert.ok(js.includes("if (item.id === 'botcontrol-nav' && item.classList.contains('nav-item-locked'))"), 'guard menu Kontrol Bot terkunci harus tetap ada');
   assert.ok(js.includes("if (item.id === 'data-akun-nav' && item.classList.contains('nav-item-locked'))"), 'guard menu Data Akun terkunci harus tetap ada');
+});
+
+test('alur bertahap: tombol Lanjutkan, loading spinner di kartu QR, dan QR basi dibersihkan saat nominal berubah', () => {
+  assert.ok(html.includes('id="donasi-submit"'), 'tombol submit donasi harus ada');
+  assert.ok(html.includes('>Lanjutkan</button>'), 'tombol submit harus berlabel Lanjutkan');
+  assert.ok(!html.includes('Buat QRIS Donasi'), 'label lama Buat QRIS Donasi tidak boleh tersisa');
+  assert.ok(js.includes("loading.className = 'donasi-qr-loading';"), 'saat submit, kartu QR harus menampilkan status loading');
+  assert.ok(js.includes("spinner.className = 'donasi-spinner';"), 'status loading harus memakai spinner');
+  assert.ok(js.includes("loadingText.textContent = 'Membuat kode QRIS…';"), 'status loading harus berteks Membuat kode QRIS…');
+  assert.ok(css.includes('.donasi-spinner{'), 'spinner harus punya gaya sendiri');
+  assert.ok(css.includes('@keyframes donasi-spin'), 'spinner harus beranimasi putar');
+  assert.ok(css.includes('animation:donasi-spin'), 'spinner harus memakai animasi donasi-spin');
+  assert.ok(js.includes('function clearDonasiStaleQr()'), 'harus ada pembersih QR basi');
+  const clearBlock = js.slice(js.indexOf('function clearDonasiStaleQr()'));
+  assert.ok(clearBlock.includes('donasiCurrentInvoice = null;'), 'pembersih harus membuang invoice aktif');
+  assert.ok(clearBlock.includes("donasiCurrentQrDataUrl = '';"), 'pembersih harus membuang data URL QR');
+  assert.ok(clearBlock.includes('qrCard.hidden = true;'), 'pembersih harus menyembunyikan kartu QR');
+  assert.ok(js.includes("document.querySelector('#donasi-amount')?.addEventListener('input'"), 'perubahan nominal harus didengarkan');
+  const inputBlock = js.slice(js.indexOf("addEventListener('input'"));
+  assert.ok(inputBlock.includes('clearDonasiStaleQr()'), 'event input nominal harus memanggil pembersih QR basi');
+  const chipBlock = js.slice(js.indexOf("document.querySelectorAll('[data-donasi-amount]')"), js.indexOf("document.querySelector('#donasi-form')"));
+  assert.ok(chipBlock.includes('clearDonasiStaleQr()'), 'ketuk chip nominal cepat juga harus membersihkan QR basi');
+  assert.ok(js.includes('showDonasiInvoice(result.invoice);'), 'QR tetap dirender dari invoice yang baru dibuat');
+  assert.ok(js.includes("if (notice) notice.textContent = error?.message || 'Gagal membuat kode QRIS. Coba lagi.';"), 'error tetap tampil di notice form');
+  assert.ok(js.includes('if (amountInput && Number.isInteger(found.amount)) amountInput.value = String(found.amount);'), 'Tampilkan QR harus mengisi input nominal dengan amount dasar invoice supaya form dan QR sinkron');
+});
+
+test('tutorial dan QRIS statis dibungkus spoiler details yang default tertutup; kartu QR utama tetap terlihat', () => {
+  const spoilers = html.match(/<details class="donasi-spoiler[^"]*">/g) || [];
+  assert.equal(spoilers.length, 3, 'harus ada 3 spoiler Donasi: Cara 1, Cara 2, QRIS statis');
+  assert.ok(!html.includes('<details class="donasi-spoiler" open'), 'spoiler tidak boleh terbuka secara default');
+  assert.ok(!html.includes('<details class="donasi-spoiler donasi-spoiler-static" open'), 'spoiler QRIS statis tidak boleh terbuka secara default');
+  assert.ok(html.includes('Cara 1 — Scan langsung (HP lain / layar lain)</summary>'), 'summary Cara 1 harus menjelaskan isinya');
+  assert.ok(html.includes('Cara 2 — Scan lewat gambar / galeri</summary>'), 'summary Cara 2 harus menjelaskan isinya');
+  assert.ok(html.includes('>QRIS statis (cadangan)</summary>'), 'summary QRIS statis harus menjelaskan isinya');
+  assert.ok(html.includes('<div id="donasi-qr-card"'), 'kartu QR utama harus tetap berupa kartu biasa, bukan di dalam spoiler');
+  const qrIndex = html.indexOf('id="donasi-qr-card"');
+  const detailsBeforeQr = html.lastIndexOf('<details', qrIndex);
+  const detailsCloseBeforeQr = html.lastIndexOf('</details>', qrIndex);
+  assert.ok(detailsBeforeQr === -1 || detailsCloseBeforeQr > detailsBeforeQr, 'kartu QR utama tidak boleh berada di dalam spoiler mana pun');
+  assert.ok(css.includes('.donasi-spoiler>summary{'), 'spoiler harus punya gaya summary sendiri');
+});
+
+test('invoice pending bisa dibatalkan lewat konfirmasi dan POST cancel', () => {
+  assert.ok(js.includes("cancelButton.dataset.donasiCancel = item.id;"), 'tiap item pending harus punya tombol Batalkan');
+  assert.ok(js.includes("cancelButton.textContent = 'Batalkan';"), 'tombol batal harus berlabel Batalkan');
+  assert.ok(js.includes("event.target.closest('[data-donasi-cancel]')"), 'klik Batalkan harus ditangkap di daftar pending');
+  assert.ok(js.includes("addLabel: 'Batalkan invoice'"), 'konfirmasi harus bertombol utama Batalkan invoice');
+  assert.ok(js.includes("secondaryLabel: 'Tutup'"), 'konfirmasi harus bertombol sekunder Tutup');
+  assert.ok(js.includes("await api('/api/donasi/invoice/cancel', {"), 'batal harus memanggil POST /api/donasi/invoice/cancel');
+  assert.ok(js.includes('body: JSON.stringify({ id: invoiceId })'), 'body cancel harus JSON { id }');
+  assert.ok(js.includes("showToast('Invoice dibatalkan.');"), 'sukses batal harus memberi toast');
+  assert.ok(js.includes('void loadDonasi();'), 'sukses batal harus memuat ulang daftar donasi');
+  assert.ok(css.includes('.donasi-pending-actions{'), 'tombol pending harus punya wadah aksi sendiri');
+});
+
+test('nama donatur auto-detek dari akun login tetap dipertahankan', () => {
+  assert.ok(js.includes("if (nameInput && !nameInput.value) nameInput.value = currentUser?.displayName || currentUser?.username || '';"), 'nama harus diisi otomatis dari akun login bila kosong');
+  assert.ok(!html.includes('id="donasi-name" disabled'), 'field nama tidak boleh dikunci');
+  assert.ok(!html.includes('id="donasi-name" readonly'), 'field nama tidak boleh readonly');
+});
+
+test('UI Donasi: judul/deskripsi di tengah, jarak lega, aturan HP', () => {
+  assert.ok(css.includes('#donasi .section-heading{flex-direction:column;align-items:center'), 'heading Donasi harus di tengah');
+  assert.ok(css.includes('justify-content:center'), 'tujuan donasi harus di tengah');
+  assert.ok(css.includes('.donasi-card h3{margin:0 0 6px;font-size:16px;text-align:center}'), 'judul kartu donasi harus di tengah');
+  assert.ok(css.includes('text-align:center}'), 'deskripsi kartu donasi harus di tengah');
+  assert.ok(css.includes('.donasi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:18px}'), 'jarak antar kartu harus lebih lega');
+  assert.ok(css.includes('.donasi-qr-box{padding:12px;max-width:100%}'), 'kartu QR tidak boleh overflow di HP');
+  assert.ok(css.includes('.donasi-pending-actions{flex-direction:column}'), 'tombol pending harus menumpuk di HP');
+  assert.ok(css.includes('.donasi-pending-actions .button{min-height:44px;width:100%}'), 'tombol pending harus mudah diketuk di HP (44px)');
 });

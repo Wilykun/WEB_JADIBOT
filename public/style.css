@@ -3802,16 +3802,18 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 
 /* Donasi: QRIS DANA Wily Kun + riwayat + peringkat donatur. */
 .donasi-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
-.donasi-purpose{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:14px;font-weight:700;color:#f5c542}
+#donasi .section-heading{flex-direction:column;align-items:center;gap:2px;text-align:center}
+#donasi .section-heading p{max-width:560px}
+.donasi-purpose{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0 0;font-size:14px;font-weight:700;color:#f5c542;text-align:center}
 .donasi-purpose-icon{display:inline-flex;flex:none;width:20px;height:20px;color:#ff6b81}
 .donasi-purpose-icon svg{width:20px;height:20px}
 .donasi-stat{padding:14px 10px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(160deg,rgba(245,197,66,.07),rgba(13,25,21,.4));text-align:center}
 .donasi-stat span{display:block;font-size:11px;color:var(--muted)}
 .donasi-stat strong{display:block;margin-top:4px;font-size:20px;font-weight:800;color:#f5c542;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.donasi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
-.donasi-card{margin-bottom:14px}
-.donasi-card h3{margin:0 0 6px;font-size:16px}
-.donasi-card-desc{margin:0 0 12px;font-size:12px;line-height:1.6;color:var(--soft)}
+.donasi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:18px}
+.donasi-card{margin-bottom:18px}
+.donasi-card h3{margin:0 0 6px;font-size:16px;text-align:center}
+.donasi-card-desc{margin:0 0 12px;font-size:12px;line-height:1.6;color:var(--soft);text-align:center}
 .donasi-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .donasi-chips button{min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:rgba(231,250,238,.04);color:var(--text);font:inherit;font-size:13px;font-weight:700;cursor:pointer;touch-action:manipulation}
 .donasi-chips button.is-active{border-color:rgba(245,197,66,.6);background:rgba(245,197,66,.12);color:#f5c542}
@@ -3830,6 +3832,10 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .donasi-qr-actions{display:flex;gap:10px;margin-top:14px}
 .donasi-qr-actions .button{flex:1;min-width:0}
 .donasi-qr-save-hint{margin:10px 0 0;font-size:11px;line-height:1.6;color:var(--muted)}
+.donasi-qr-loading{display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px 12px;color:#5b6b60}
+.donasi-qr-loading p{margin:0;font-size:13px;line-height:1.5}
+.donasi-spinner{width:36px;height:36px;border-radius:50%;border:4px solid rgba(62,230,154,.25);border-top-color:#3ee69a;animation:donasi-spin .9s linear infinite}
+@keyframes donasi-spin{to{transform:rotate(360deg)}}
 .donasi-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .donasi-list-item{padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(231,250,238,.03)}
 .donasi-list-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
@@ -3838,6 +3844,9 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .donasi-list-message{margin:6px 0 0;font-size:12px;line-height:1.55;color:var(--soft);overflow-wrap:anywhere}
 .donasi-list-time{margin:6px 0 0;font-size:11px;color:var(--muted)}
 .donasi-show-qr{margin-top:10px}
+.donasi-pending-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.donasi-pending-actions .button{flex:1;min-width:0}
+.donasi-pending-actions .donasi-show-qr,.donasi-pending-actions .donasi-cancel{margin-top:0}
 .donasi-empty{text-align:center;color:var(--muted);font-size:12px;padding:12px 0}
 .donasi-ranking{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .donasi-ranking-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(231,250,238,.03)}
@@ -3852,7 +3861,14 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .donasi-static-img{display:block;width:280px;max-width:100%;height:auto;margin:12px auto;border-radius:12px;background:#fff;padding:8px}
 .donasi-static-merchant{text-align:center;font-size:12px;color:var(--soft)}
 .donasi-tutorial-way{margin-top:14px}
-.donasi-tutorial-way h4{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:14px;line-height:1.4}
+.donasi-spoiler{margin-top:14px}
+.donasi-spoiler>summary{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;font-weight:800;line-height:1.4;cursor:pointer;list-style:none}
+.donasi-spoiler>summary::-webkit-details-marker{display:none}
+.donasi-spoiler>summary:focus-visible{outline:2px solid var(--green);outline-offset:2px;border-radius:6px}
+.donasi-spoiler>summary::after{content:"";flex:none;width:8px;height:8px;margin-left:auto;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(45deg);transition:transform .2s}
+.donasi-spoiler[open]>summary::after{transform:rotate(225deg)}
+.donasi-spoiler-static>summary{justify-content:center;font-size:16px}
+.donasi-spoiler-static>summary::after{margin-left:0}
 .donasi-tutorial-icon{display:inline-flex;flex:none;width:28px;height:28px;align-items:center;justify-content:center;border:1px solid rgba(62,230,154,.3);border-radius:9px;background:rgba(62,230,154,.08);color:#3ee69a}
 .donasi-tutorial-icon svg{width:17px;height:17px}
 .donasi-tutorial-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;counter-reset:donasi-step}
@@ -3869,12 +3885,14 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
   .donasi-stat{padding:10px 6px}
   .donasi-stat strong{font-size:16px}
   .donasi-grid{grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:10px}
-  .donasi-qr-box{padding:12px}
+  .donasi-qr-box{padding:12px;max-width:100%}
   .donasi-qr-amount strong{font-size:22px}
   .donasi-qr-actions{flex-direction:column}
   .donasi-qr-actions .button{min-height:44px}
   .donasi-chips button{min-height:44px}
   .donasi-show-qr{min-height:44px;width:100%}
+  .donasi-pending-actions{flex-direction:column}
+  .donasi-pending-actions .button{min-height:44px;width:100%}
   .donasi-secret-row{flex-direction:column;align-items:stretch}
   .donasi-secret-row .button{min-height:44px}
   #donasi-submit{min-height:44px}
