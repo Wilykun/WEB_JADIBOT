@@ -45,7 +45,7 @@ test('buildDynamicQrisPayload: tag 01 jadi 12, tag 54 disisipkan setelah 53, CRC
   const tags = parseQrisTlv(dynamic);
   const byId = new Map(tags.map((tag) => [tag.id, tag.value]));
   assert.equal(byId.get('01'), '12', 'tag 01 payload dinamis harus 12');
-  assert.equal(byId.get('54'), '50127', 'tag 54 harus jumlah unik 50127');
+  assert.equal(byId.get('54'), '50127', 'tag 54 harus 50127');
   assert.equal(tags[tags.findIndex((tag) => tag.id === '53') + 1].id, '54', 'tag 54 harus tepat setelah tag 53');
   assert.equal(verifyQrisCrc(dynamic), true, 'payload dinamis harus lolos verifikasi CRC');
   // Semua tag lain (kecuali 01/54/63) harus sama dengan payload statis.
@@ -87,10 +87,13 @@ test('server donasi: route invoice + daftar + webhook ada dan aman', async () =>
   assert.ok(server.includes('donasiWriteQueue'), 'penyimpanan donasi harus lewat antrean tulis');
   assert.ok(server.includes("await fs.chmod(DONASI_CONFIG_FILE, 0o600)"), 'config.json harus chmod 0600 seperti file donasi lama');
   assert.ok(server.includes('Number.isFinite(time)'), 'donasiWibDay harus tahan terhadap tanggal rusak');
-  assert.ok(server.includes("const reservedAmounts = new Set(donasiStore.donations.filter((item) => {"), 'jumlah unik harus dicadangkan dari semua status yang relevan, bukan cuma pending');
-  assert.ok(server.includes("item.status === 'cancelled' || item.status === 'expired'"), 'jumlah unik invoice cancelled/expired harus tetap dicadangkan 24 jam');
-  assert.ok(server.includes('nowMs - Date.parse(item.createdAt) <= DONASI_PENDING_TTL_MS'), 'cadangan jumlah unik invoice batal/kedaluwarsa harus dibatasi 24 jam');
-  assert.ok(server.includes("if (!reservedAmounts.has(candidateAmount))"), 'pemilihan kode unik harus memakai daftar cadangan');
+  assert.ok(server.includes('const uniqueAmount = amount;'), 'invoice harus memakai nominal yang diketik persis sebagai uniqueAmount');
+  assert.ok(server.includes('const uniqueCode = 0;'), 'uniqueCode harus 0 (tidak ada lagi kode unik)');
+  assert.ok(!server.includes('reservedAmounts'), 'tidak boleh ada lagi logika reservasi jumlah unik');
+  assert.ok(!server.includes('randomInt(100, 1000)'), 'tidak boleh ada lagi kode unik acak 100..999');
+  assert.ok(server.includes('const candidates = donasiStore.donations'), 'webhook harus mengumpulkan semua invoice pending dengan jumlah sama');
+  assert.ok(server.includes('candidates.find((item) => normalizeName(item.donorName) === senderKey || normalizeName(item.displayName) === senderKey)'), 'webhook harus mengutamakan invoice yang nama donaturnya cocok dengan nama pengirim');
+  assert.ok(server.includes(') || candidates[0];'), 'tanpa nama cocok, webhook harus mengambil invoice pending tertua (FIFO)');
   // Route batalkan invoice.
   assert.ok(server.includes("route === 'POST /api/donasi/invoice/cancel'"), 'server harus punya route batalkan invoice');
   assert.ok(server.includes("allowRateLimit(`donasi-invoice-cancel:${user.id}`, 30, 60 * 1000)"), 'batalkan invoice harus dibatasi 30/menit per user');
@@ -114,7 +117,6 @@ test('server donasi: route invoice + daftar + webhook ada dan aman', async () =>
   assert.ok(server.includes("if (isAdmin) body.webhook = { secret: donasiStore.webhookSecret, url: 'https://readsw.my.id/api/donasi/webhook' }"), 'secret webhook hanya boleh dikirim ke Admin Utama');
   assert.ok(server.includes("uniqueAmount === amount"), 'webhook harus mencocokkan pembayaran lewat uniqueAmount');
   assert.ok(server.includes("`DN-${today}-${String(todayCount + 1).padStart(4, '0')}`"), 'ID invoice harus DN-YYYYMMDD-nomor urut hari itu');
-  assert.ok(server.includes("if (!uniqueFound) return sendError(res, 500, 'Coba lagi.')"), 'bentrok uniqueAmount 20x harus dijawab 500');
   assert.ok(server.includes('function donasiWibDay'), 'nomor urut invoice harus memakai tanggal WIB');
   assert.ok(server.includes("['/vendor/qrcode-generator.js', ['vendor/qrcode-generator.js', 'text/javascript; charset=utf-8']]"), 'aset qrcode-generator.js harus terdaftar di Map aset');
   assert.ok(server.includes("['/donasi-qris.jpg', ['donasi-qris.jpg', 'image/jpeg']]"), 'aset donasi-qris.jpg harus terdaftar di Map aset');
@@ -202,13 +204,13 @@ test('donasi: migrasi legacy ke folder per akun + invoice + cancel + webhook', {
     const today = wibDay();
     const seedPaid = {
       id: `DN-${today}-0001`, userId: member1.id, username: 'DonorMember', displayName: 'DonorMember',
-      donorName: 'DonorMember', message: '', amount: 5000, uniqueAmount: 5421, uniqueCode: 421,
+      donorName: 'DonorMember', message: '', amount: 5000, uniqueAmount: 5000, uniqueCode: 0,
       status: 'paid', senderName: 'Donatur Tes', paymentSource: 'DANA', eventId: 'evt-seed-paid',
       createdAt: nowIso, paidAt: nowIso, payload: '',
     };
     const seedPending = {
       id: `DN-${today}-0002`, userId: member2.id, username: 'Donor Member 2!', displayName: 'Donor Member 2!',
-      donorName: 'Donor Member 2!', message: 'semangat', amount: 10000, uniqueAmount: 10412, uniqueCode: 412,
+      donorName: 'Donor Member 2!', message: 'semangat', amount: 10000, uniqueAmount: 10000, uniqueCode: 0,
       status: 'pending', senderName: '', paymentSource: '', eventId: '',
       createdAt: nowIso, paidAt: null, payload: 'PAYLOAD-SEED',
     };
@@ -277,7 +279,19 @@ test('donasi: migrasi legacy ke folder per akun + invoice + cancel + webhook', {
     const inv1 = await jsonRequest(base, '/api/donasi/invoice', { method: 'POST', cookie: member1Login.cookie, body: { amount: 1000 } });
     assert.equal(inv1.status, 200);
     assert.equal(inv1.payload.invoice.id, `DN-${wibDay()}-0003`, 'invoice baru harus bernomor urut 0003 (2 seed hari ini)');
-    assert.ok(inv1.payload.invoice.uniqueAmount >= 1100 && inv1.payload.invoice.uniqueAmount <= 1999, 'uniqueAmount harus amount + kode 100..999');
+    assert.equal(inv1.payload.invoice.uniqueAmount, 1000, 'uniqueAmount harus sama persis dengan nominal yang diketik (1000)');
+    assert.equal(inv1.payload.invoice.uniqueCode, 0, 'uniqueCode harus 0');
+    assert.equal(inv1.payload.invoice.amount, 1000, 'amount harus 1000');
+    const inv1Tags = new Map(parseQrisTlv(inv1.payload.invoice.payload).map((tag) => [tag.id, tag.value]));
+    assert.equal(inv1Tags.get('54'), '1000', 'payload QRIS invoice harus membawa tag 54 = 1000 (nominal persis)');
+    assert.equal(inv1Tags.get('01'), '12', 'payload QRIS invoice harus dinamis (tag 01 = 12)');
+    assert.equal(verifyQrisCrc(inv1.payload.invoice.payload), true, 'payload QRIS invoice harus lolos verifikasi CRC');
+
+    // Di bawah minimum: server menolak, tanpa invoice.
+    const invTooSmall = await jsonRequest(base, '/api/donasi/invoice', { method: 'POST', cookie: member1Login.cookie, body: { amount: 999 } });
+    assert.equal(invTooSmall.status, 400, 'invoice di bawah Rp1.000 harus ditolak 400');
+    const invZero = await jsonRequest(base, '/api/donasi/invoice', { method: 'POST', cookie: member1Login.cookie, body: { amount: 0 } });
+    assert.equal(invZero.status, 400, 'invoice Rp0 harus ditolak 400');
 
     // Batalkan sebagai pemilik: sukses, hilang dari pending, tersimpan cancelled di disk.
     const cancel1 = await jsonRequest(base, '/api/donasi/invoice/cancel', { method: 'POST', cookie: member1Login.cookie, body: { id: inv1.payload.invoice.id } });
@@ -348,6 +362,35 @@ test('donasi: migrasi legacy ke folder per akun + invoice + cancel + webhook', {
     assert.deepEqual(webhookNoMatch.payload, { ok: true, matched: null });
     const unmatchedFinal = JSON.parse(await readFile(path.join(dataDir, 'donasi', 'unmatched', 'unmatched.json'), 'utf8'));
     assert.deepEqual(unmatchedFinal.unmatched.map((item) => item.eventId), ['evt-seed-1', 'evt-nomatch'], 'unmatched baru harus menempel di file unmatched');
+
+    // Webhook dengan jumlah sama: nama donatur yang cocok menang atas FIFO.
+    const invA = await jsonRequest(base, '/api/donasi/invoice', { method: 'POST', cookie: member1Login.cookie, body: { amount: 3000, donorName: 'Budi Santoso' } });
+    assert.equal(invA.status, 200);
+    assert.equal(invA.payload.invoice.uniqueAmount, 3000, 'invoice kedua dengan jumlah sama harus tetap 3000');
+    const invB = await jsonRequest(base, '/api/donasi/invoice', { method: 'POST', cookie: member2Login.cookie, body: { amount: 3000, donorName: 'Ani Wijaya' } });
+    assert.equal(invB.status, 200);
+    assert.equal(invB.payload.invoice.uniqueAmount, 3000, 'invoice ketiga dengan jumlah sama harus tetap 3000');
+    const webhookName = await jsonRequest(base, '/api/donasi/webhook', {
+      method: 'POST', headers: { 'x-webhook-secret': legacySecret },
+      body: { event_id: 'evt-name-match', payment: { amount: 3000, sender_name: 'ani wijaya', payment_source: 'DANA' } },
+    });
+    assert.deepEqual(webhookName.payload, { ok: true, matched: invB.payload.invoice.id, donor: 'donormember2' }, 'webhook harus mencocokkan invoice yang nama donaturnya sama dengan pengirim (case-insensitive, abaikan spasi), bukan yang tertua');
+    // Tanpa nama cocok: invoice pending tertua dengan jumlah sama (FIFO).
+    const webhookFifo = await jsonRequest(base, '/api/donasi/webhook', {
+      method: 'POST', headers: { 'x-webhook-secret': legacySecret },
+      body: { event_id: 'evt-fifo', payment: { amount: 3000, sender_name: 'Tidak Cocok', payment_source: 'DANA' } },
+    });
+    assert.deepEqual(webhookFifo.payload, { ok: true, matched: invA.payload.invoice.id, donor: 'donormember' }, 'tanpa nama cocok, webhook harus mencocokkan invoice pending tertua dengan jumlah sama');
+    // FIFO dengan dua pending: yang dibuat duluan yang menang.
+    const invC = await jsonRequest(base, '/api/donasi/invoice', { method: 'POST', cookie: member1Login.cookie, body: { amount: 4000, donorName: 'Citra' } });
+    assert.equal(invC.status, 200);
+    const invD = await jsonRequest(base, '/api/donasi/invoice', { method: 'POST', cookie: member2Login.cookie, body: { amount: 4000, donorName: 'Dedi' } });
+    assert.equal(invD.status, 200);
+    const webhookFifo2 = await jsonRequest(base, '/api/donasi/webhook', {
+      method: 'POST', headers: { 'x-webhook-secret': legacySecret },
+      body: { event_id: 'evt-fifo-2', payment: { amount: 4000, sender_name: 'Siapa Saja', payment_source: 'DANA' } },
+    });
+    assert.deepEqual(webhookFifo2.payload, { ok: true, matched: invC.payload.invoice.id, donor: 'donormember' }, 'dengan dua pending berjumlah sama dan tanpa nama cocok, webhook harus mencocokkan yang dibuat duluan');
   } finally {
     if (child && child.exitCode === null) {
       child.kill('SIGTERM');

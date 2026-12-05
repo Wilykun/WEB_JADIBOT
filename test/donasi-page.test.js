@@ -46,7 +46,7 @@ test('halaman Donasi punya judul, statistik, form, QR, tutorial, riwayat, dan pe
     assert.ok(html.includes(`data-donasi-amount="${amount}"`), `harus ada chip nominal ${amount}`);
   }
   assert.ok(html.includes('id="donasi-qr-box"'), 'harus ada area QR dinamis');
-  assert.ok(html.includes('id="donasi-qr-amount"'), 'harus ada nominal unik yang besar');
+  assert.ok(html.includes('id="donasi-qr-amount"'), 'harus ada nominal yang besar');
   assert.ok(html.includes('Wily Kun'), 'area QR harus menyebut nama merchant Wily Kun');
   assert.ok(html.includes('id="donasi-qr-save"'), 'harus ada tombol Simpan gambar QR');
   assert.ok(html.includes('id="donasi-qr-copy"'), 'harus ada tombol Salin nominal');
@@ -64,8 +64,8 @@ test('halaman Donasi punya judul, statistik, form, QR, tutorial, riwayat, dan pe
   assert.ok(js.includes("document.querySelector('#donasi')?.classList.remove('hidden');"), 'halaman Donasi harus dibuka setelah login');
 });
 
-test('donasi seikhlasnya: tanpa batas maksimal, tujuan "buat beli roti dan susu" tampil', () => {
-  assert.ok(html.includes('Donasi seikhlasnya — buat beli roti dan susu.'), 'tujuan donasi harus tampil di halaman Donasi');
+test('donasi seikhlasnya: tanpa batas maksimal, tujuan "buat beli roti dan susu, dan buat beli data internet" tampil', () => {
+  assert.ok(html.includes('Donasi seikhlasnya — buat beli roti dan susu, dan buat beli data internet.'), 'tujuan donasi harus tampil di halaman Donasi');
   assert.ok(html.includes('class="donasi-purpose"'), 'kalimat tujuan harus punya gaya sendiri');
   assert.ok(html.includes('Isi nominal seikhlasnya'), 'form harus menyebut nominal seikhlasnya');
   const amountTag = html.slice(html.indexOf('id="donasi-amount"'), html.indexOf('id="donasi-amount"') + 200);
@@ -77,14 +77,17 @@ test('donasi seikhlasnya: tanpa batas maksimal, tujuan "buat beli roti dan susu"
 });
 
 test('tutorial scan menjelaskan dua cara termasuk lewat galeri', () => {
-  const tutorial = html.slice(html.indexOf('id="donasi-tutorial"'));
+  const tutorial = html.slice(html.indexOf('id="donasi-tutorial"'), html.indexOf('id="donasi-webhook-card"'));
   assert.ok(tutorial.includes('Cara 1'), 'tutorial harus punya Cara 1 (scan langsung)');
   assert.ok(tutorial.includes('Cara 2'), 'tutorial harus punya Cara 2 (lewat gambar)');
   assert.ok(tutorial.includes('galeri'), 'tutorial harus menyebut galeri');
   assert.ok(tutorial.includes('Simpan gambar QR'), 'tutorial harus menyebut tombol Simpan gambar QR');
   assert.ok(tutorial.includes('tidak bisa scan layar sendiri'), 'tutorial harus menjelaskan kenapa cara galeri diperlukan');
-  assert.ok(tutorial.includes('JANGAN diubah nominalnya'), 'tutorial harus melarang mengubah nominal unik');
-  assert.ok(tutorial.includes('Rp50.127'), 'tutorial harus mencontohkan nominal unik');
+  assert.ok(tutorial.includes('JANGAN diubah nominalnya'), 'tutorial harus melarang mengubah nominal');
+  assert.ok(tutorial.includes('Rp50.000'), 'tutorial harus mencontohkan nominal yang diketik persis');
+  assert.ok(tutorial.includes('sama persis dengan yang diketik'), 'tutorial harus menjelaskan nominal QR sama persis dengan ketikan');
+  assert.ok(!tutorial.includes('sudah unik'), 'tutorial tidak boleh lagi menyebut nominal unik');
+  assert.ok(!tutorial.includes('Rp50.127'), 'contoh nominal unik lama tidak boleh tersisa di tutorial');
   assert.ok(tutorial.includes('<svg'), 'tutorial harus memakai ikon SVG');
 });
 
@@ -152,8 +155,8 @@ test('gaya Donasi ada: area QR putih, medali peringkat, kotak secret monospace, 
 });
 
 test('slug cache baru dipakai di halaman dan pustaka QR', () => {
-  assert.ok(html.includes('/style.css?v=donasi-lanjutkan-20261205'), 'style.css harus memakai slug donasi-fix-20261205');
-  assert.ok(html.includes('/app.js?v=donasi-lanjutkan-20261205'), 'app.js harus memakai slug donasi-fix-20261205');
+  assert.ok(html.includes('/style.css?v=donasi-nominal-pas-20261205'), 'style.css harus memakai slug donasi-fix-20261205');
+  assert.ok(html.includes('/app.js?v=donasi-nominal-pas-20261205'), 'app.js harus memakai slug donasi-fix-20261205');
   assert.ok(!html.includes('notif-tertaut-fiturbot-20261205'), 'slug lama tidak boleh tersisa di halaman');
 });
 
@@ -169,6 +172,29 @@ test('klik menu tidak ditolak karena section masih ber-class hidden (regresi #do
   assert.ok(js.includes("if (item.id === 'backup-nav' && item.classList.contains('nav-item-locked'))"), 'guard menu Backup terkunci harus tetap ada');
   assert.ok(js.includes("if (item.id === 'botcontrol-nav' && item.classList.contains('nav-item-locked'))"), 'guard menu Kontrol Bot terkunci harus tetap ada');
   assert.ok(js.includes("if (item.id === 'data-akun-nav' && item.classList.contains('nav-item-locked'))"), 'guard menu Data Akun terkunci harus tetap ada');
+});
+
+test('nominal di bawah minimum: notice terlihat + toast, tanpa invoice/QR', () => {
+  const submitBlock = js.slice(js.indexOf("if (!Number.isInteger(amount) || amount < 1000) {"));
+  const minBranch = submitBlock.slice(0, submitBlock.indexOf('return;'));
+  assert.ok(minBranch.includes('notice.hidden = false;'), 'notice minimal harus dibuat terlihat (hidden = false)');
+  assert.ok(minBranch.includes("notice.textContent = 'Isi nominal donasi minimal Rp1.000.';"), 'notice harus menjelaskan minimal Rp1.000');
+  assert.ok(minBranch.includes("showToast('Isi nominal donasi minimal Rp1.000.');"), 'toast minimal harus tampil juga');
+  assert.ok(!minBranch.includes("api('/api/donasi/invoice'"), 'di bawah minimum tidak boleh ada pemanggilan invoice');
+  assert.ok(!minBranch.includes('showDonasiInvoice'), 'di bawah minimum tidak boleh menampilkan QR');
+  assert.ok(css.includes('.donasi-notice{'), 'notice harus punya gaya sendiri');
+  const noticeCss = css.slice(css.indexOf('.donasi-notice{'));
+  assert.ok(noticeCss.includes('border:1px solid rgba(245,197,66'), 'notice harus punya bingkai supaya mudah terlihat');
+  assert.ok(noticeCss.includes('font-weight:700'), 'notice harus ditebalkan supaya mudah terlihat');
+});
+
+test('UI Donasi tidak lagi menyebut nominal unik', () => {
+  const donasiSection = html.slice(html.indexOf('<section id="donasi"'), html.indexOf('id="donasi-webhook-card"'));
+  assert.ok(!donasiSection.includes('unik'), 'seksi Donasi tidak boleh lagi menyebut unik');
+  assert.ok(donasiSection.includes('<span>Nominal</span>'), 'label kartu QR harus Nominal');
+  assert.ok(js.includes("amount.textContent = formatRupiah(invoice.uniqueAmount);"), 'kartu QR harus menampilkan uniqueAmount (kini sama dengan nominal ketikan)');
+  assert.ok(js.includes('void copyDonasiText(donasiCurrentInvoice.uniqueAmount,'), 'Salin nominal harus menyalin uniqueAmount (kini sama dengan nominal ketikan)');
+  assert.ok(js.includes('showDonasiInvoice({ id: found.id, uniqueAmount: found.uniqueAmount,'), 'Tampilkan QR harus memakai uniqueAmount invoice pending (kini sama dengan nominal ketikan)');
 });
 
 test('alur bertahap: tombol Lanjutkan, loading spinner di kartu QR, dan QR basi dibersihkan saat nominal berubah', () => {
@@ -201,8 +227,13 @@ test('tutorial dan QRIS statis dibungkus spoiler details yang default tertutup; 
   assert.equal(spoilers.length, 3, 'harus ada 3 spoiler Donasi: Cara 1, Cara 2, QRIS statis');
   assert.ok(!html.includes('<details class="donasi-spoiler" open'), 'spoiler tidak boleh terbuka secara default');
   assert.ok(!html.includes('<details class="donasi-spoiler donasi-spoiler-static" open'), 'spoiler QRIS statis tidak boleh terbuka secara default');
-  assert.ok(html.includes('Cara 1 — Scan langsung (HP lain / layar lain)</summary>'), 'summary Cara 1 harus menjelaskan isinya');
-  assert.ok(html.includes('Cara 2 — Scan lewat gambar / galeri</summary>'), 'summary Cara 2 harus menjelaskan isinya');
+  assert.ok(html.includes('<span class="donasi-tutorial-num">Cara 1</span> — Scan langsung</strong><small>HP lain / layar lain</small>'), 'summary Cara 1 harus ringkas: judul + sub-teks kecil');
+  assert.ok(html.includes('<span class="donasi-tutorial-num">Cara 2</span> — Scan lewat gambar</strong><small>Dari galeri HP</small>'), 'summary Cara 2 harus ringkas: judul + sub-teks kecil');
+  assert.ok(css.includes('.donasi-tutorial-title{'), 'judul tutorial harus punya gaya sendiri (kolom judul + sub-teks)');
+  assert.ok(css.includes('.donasi-tutorial-num{color:#3ee69a}'), 'label Cara 1/Cara 2 harus berwarna aksen hijau');
+  assert.ok(html.includes('Nominal sudah terisi otomatis dari kode QR'), 'langkah Cara 1 harus benar: nominal selalu terisi otomatis dari QR');
+  assert.ok(!html.includes('Masukkan nominal bila belum terisi otomatis'), 'kalimat lama yang tidak akurat harus hilang');
+  assert.ok(html.includes('<form id="donasi-form" class="admin-card donasi-card" novalidate>'), 'form harus novalidate supaya notif minimal panel yang tampil, bukan validasi bawaan browser');
   assert.ok(html.includes('>QRIS statis (cadangan)</summary>'), 'summary QRIS statis harus menjelaskan isinya');
   assert.ok(html.includes('<div id="donasi-qr-card"'), 'kartu QR utama harus tetap berupa kartu biasa, bukan di dalam spoiler');
   const qrIndex = html.indexOf('id="donasi-qr-card"');

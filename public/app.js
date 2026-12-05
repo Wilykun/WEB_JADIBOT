@@ -3236,6 +3236,7 @@ document.querySelector('#donasi-form')?.addEventListener('submit', async (event)
       notice.hidden = false;
       notice.textContent = 'Isi nominal donasi minimal Rp1.000.';
     }
+    showToast('Isi nominal donasi minimal Rp1.000.');
     return;
   }
   // Donasi seikhlasnya: form tidak menetapkan batas maksimal. Batas teknis

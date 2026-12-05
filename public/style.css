@@ -3817,7 +3817,7 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .donasi-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .donasi-chips button{min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:rgba(231,250,238,.04);color:var(--text);font:inherit;font-size:13px;font-weight:700;cursor:pointer;touch-action:manipulation}
 .donasi-chips button.is-active{border-color:rgba(245,197,66,.6);background:rgba(245,197,66,.12);color:#f5c542}
-.donasi-notice{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--soft)}
+.donasi-notice{margin:10px 0 0;padding:10px 12px;border:1px solid rgba(245,197,66,.55);border-radius:12px;background:rgba(245,197,66,.1);font-size:13px;font-weight:700;line-height:1.5;color:#f5c542;text-align:center}
 .donasi-qr-card{text-align:center}
 .donasi-qr-box{display:flex;justify-content:center;margin:12px auto;padding:16px;border-radius:16px;background:#fff;max-width:340px}
 .donasi-qr-box svg{display:block;width:100%;height:auto;max-width:300px}
@@ -3871,6 +3871,10 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .donasi-spoiler-static>summary::after{margin-left:0}
 .donasi-tutorial-icon{display:inline-flex;flex:none;width:28px;height:28px;align-items:center;justify-content:center;border:1px solid rgba(62,230,154,.3);border-radius:9px;background:rgba(62,230,154,.08);color:#3ee69a}
 .donasi-tutorial-icon svg{width:17px;height:17px}
+.donasi-tutorial-title{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.donasi-tutorial-title strong{display:block;font-size:14px;font-weight:800;line-height:1.35;color:var(--text);overflow-wrap:anywhere}
+.donasi-tutorial-num{color:#3ee69a}
+.donasi-tutorial-title small{display:block;font-size:12px;font-weight:600;line-height:1.4;color:var(--soft)}
 .donasi-tutorial-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;counter-reset:donasi-step}
 .donasi-tutorial-steps li{counter-increment:donasi-step;display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.55;color:var(--soft)}
 .donasi-tutorial-steps li::before{content:counter(donasi-step);flex:none;width:22px;height:22px;border-radius:50%;background:rgba(62,230,154,.14);color:#3ee69a;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-top:1px}
@@ -3898,6 +3902,8 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
   #donasi-submit{min-height:44px}
   .donasi-list-head{flex-wrap:wrap}
   .donasi-static-img{width:240px}
+  .donasi-tutorial-title strong{font-size:14px}
+  .donasi-tutorial-title small{font-size:11px}
   .donasi-rank-position{flex-basis:30px}
   .donasi-ranking-item{gap:8px;padding:10px}
 }

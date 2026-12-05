@@ -2777,8 +2777,11 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, { seen: await readInfoUpdateSeen(user) });
   }
   // Donasi panel: buat invoice QRIS dinamis dari QRIS statis DANA Wily.
-  // Jumlah unik = amount + kode acak 100..999 supaya webhook bisa
-  // mencocokkan pembayaran tanpa ID pembayaran resmi.
+  // Donasi seikhlasnya: nominal bebas — QR menampilkan jumlah yang diketik
+  // persis, tanpa kode unik tambahan. uniqueAmount dipertahankan sama dengan
+  // amount dan uniqueCode 0 demi kompatibilitas data lama; webhook
+  // mencocokkan lewat jumlah persis + nama donatur (FIFO bila nama tidak
+  // cocok).
   if (route === 'POST /api/donasi/invoice') {
     if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
     if (!allowRateLimit(`donasi-invoice:${user.id}`, 10, 60 * 1000)) return sendError(res, 429, 'Terlalu sering. Coba lagi sebentar.');
@@ -2795,32 +2798,11 @@ async function handleApi(req, res, url) {
     if (body?.message !== undefined && typeof body.message !== 'string') return sendError(res, 400, 'Pesan donasi tidak valid.');
     const message = typeof body?.message === 'string' ? body.message.trim() : '';
     if (message.length > 200) return sendError(res, 400, 'Pesan donasi maksimal 200 karakter.');
-    // Jumlah unik dicadangkan selama invoice pending, plus 24 jam setelah
-    // invoice dibatalkan/kedaluwarsa: pembayaran telat untuk invoice yang
-    // sudah batal tidak boleh jatuh ke invoice baru dengan jumlah unik
-    // yang sama (salah atribusi donatur).
-    const nowMs = Date.now();
-    const reservedAmounts = new Set(donasiStore.donations.filter((item) => {
-      if (item.status === 'pending') return true;
-      if ((item.status === 'cancelled' || item.status === 'expired') && Number.isFinite(Date.parse(item.createdAt))) {
-        return nowMs - Date.parse(item.createdAt) <= DONASI_PENDING_TTL_MS;
-      }
-      return false;
-    }).map((item) => item.uniqueAmount));
-    let uniqueCode = 0;
-    let uniqueAmount = 0;
-    let uniqueFound = false;
-    for (let attempt = 0; attempt < 20; attempt += 1) {
-      const candidateCode = randomInt(100, 1000);
-      const candidateAmount = amount + candidateCode;
-      if (!reservedAmounts.has(candidateAmount)) {
-        uniqueCode = candidateCode;
-        uniqueAmount = candidateAmount;
-        uniqueFound = true;
-        break;
-      }
-    }
-    if (!uniqueFound) return sendError(res, 500, 'Coba lagi.');
+    // Nominal persis: tidak ada kode unik, tidak ada reservasi jumlah —
+    // jumlah yang sama dari donatur berbeda kini normal dan dibedakan
+    // webhook lewat nama donatur (FIFO bila nama tidak cocok).
+    const uniqueCode = 0;
+    const uniqueAmount = amount;
     const today = donasiWibDay();
     const todayCount = donasiStore.donations.filter((item) => donasiWibDay(new Date(item.createdAt)) === today).length;
     const createdAt = new Date().toISOString();
@@ -2844,7 +2826,7 @@ async function handleApi(req, res, url) {
     };
     donasiStore.donations.push(donation);
     await saveDonasi();
-    return sendJson(res, 200, { invoice: { id: donation.id, uniqueAmount, amount, donorName, message, payload: donation.payload, createdAt } });
+    return sendJson(res, 200, { invoice: { id: donation.id, uniqueAmount, uniqueCode, amount, donorName, message, payload: donation.payload, createdAt } });
   }
   // Donasi panel: daftar donasi paid + invoice pending + statistik + peringkat.
   // Pending yang sudah lewat 24 jam ditandai 'expired' saat dibaca (malas).
@@ -2935,7 +2917,23 @@ async function handleApi(req, res, url) {
       if (duplicate) return sendJson(res, 200, { ok: true, duplicate: true });
     }
     if (Number.isInteger(amount) && amount > 0) {
-      const invoice = donasiStore.donations.find((item) => item.status === 'pending' && item.uniqueAmount === amount);
+      // Cocokkan lewat jumlah persis. Bila beberapa invoice pending punya
+      // jumlah sama, utamakan yang nama donaturnya cocok dengan nama
+      // pengirim di notifikasi DANA (case-insensitive, abaikan spasi);
+      // bila tidak ada yang cocok nama, ambil invoice pending tertua
+      // (FIFO, createdAt korup dianggap paling lama).
+      const normalizeName = (value) => String(value || '').toLowerCase().replace(/\s+/g, '');
+      const senderKey = normalizeName(senderName);
+      const candidates = donasiStore.donations
+        .filter((item) => item.status === 'pending' && item.uniqueAmount === amount)
+        .sort((a, b) => {
+          const aMs = Date.parse(a.createdAt);
+          const bMs = Date.parse(b.createdAt);
+          return (Number.isFinite(aMs) ? aMs : 0) - (Number.isFinite(bMs) ? bMs : 0);
+        });
+      const invoice = (senderKey
+        ? candidates.find((item) => normalizeName(item.donorName) === senderKey || normalizeName(item.displayName) === senderKey)
+        : undefined) || candidates[0];
       if (invoice) {
         invoice.status = 'paid';
         invoice.paidAt = new Date().toISOString();
