@@ -3799,3 +3799,87 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .data-akun-card.is-main-admin .data-akun-identity strong{color:#53bdeb}
 .data-akun-card.is-admin .data-akun-identity strong{color:#3ee69a}
 .rankbot-role.is-admin::before,.rankbot-role.is-main-admin::before{content:"";position:absolute;inset:-2px;border-radius:999px;z-index:-1;pointer-events:none;background:conic-gradient(from var(--chip-angle),transparent 0deg,var(--chip-glow) 70deg,var(--chip-glow-light) 100deg,var(--chip-glow) 130deg,transparent 200deg,transparent 360deg);filter:blur(1.5px);animation:chat-chip-spin 1.5s linear infinite}
+
+/* Donasi: QRIS DANA Wily Kun + riwayat + peringkat donatur. */
+.donasi-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.donasi-purpose{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:14px;font-weight:700;color:#f5c542}
+.donasi-purpose-icon{display:inline-flex;flex:none;width:20px;height:20px;color:#ff6b81}
+.donasi-purpose-icon svg{width:20px;height:20px}
+.donasi-stat{padding:14px 10px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(160deg,rgba(245,197,66,.07),rgba(13,25,21,.4));text-align:center}
+.donasi-stat span{display:block;font-size:11px;color:var(--muted)}
+.donasi-stat strong{display:block;margin-top:4px;font-size:20px;font-weight:800;color:#f5c542;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.donasi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.donasi-card{margin-bottom:14px}
+.donasi-card h3{margin:0 0 6px;font-size:16px}
+.donasi-card-desc{margin:0 0 12px;font-size:12px;line-height:1.6;color:var(--soft)}
+.donasi-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.donasi-chips button{min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:rgba(231,250,238,.04);color:var(--text);font:inherit;font-size:13px;font-weight:700;cursor:pointer;touch-action:manipulation}
+.donasi-chips button.is-active{border-color:rgba(245,197,66,.6);background:rgba(245,197,66,.12);color:#f5c542}
+.donasi-notice{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--soft)}
+.donasi-qr-card{text-align:center}
+.donasi-qr-box{display:flex;justify-content:center;margin:12px auto;padding:16px;border-radius:16px;background:#fff;max-width:340px}
+.donasi-qr-box svg{display:block;width:100%;height:auto;max-width:300px}
+.donasi-qr-empty{margin:0;color:#5b6b60;font-size:13px;line-height:1.5}
+.donasi-qr-amount{margin:10px 0 2px;font-size:12px;color:var(--muted)}
+.donasi-qr-amount strong{display:block;margin-top:2px;font-size:26px;font-weight:800;color:#f5c542;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.donasi-qr-merchant{margin:0;font-size:12px;color:var(--soft)}
+.donasi-qr-status{margin:8px 0 0;font-size:13px;font-weight:700;color:#3ee69a}
+.donasi-qr-status.is-paid{display:inline-block;background:rgba(62,230,154,.14);border:1px solid rgba(62,230,154,.45);border-radius:999px;padding:4px 10px}
+.donasi-qr-status.is-expired{color:#ff8a8a}
+.donasi-qr-note{margin:8px 0 0;font-size:12px;line-height:1.6;color:var(--muted)}
+.donasi-qr-actions{display:flex;gap:10px;margin-top:14px}
+.donasi-qr-actions .button{flex:1;min-width:0}
+.donasi-qr-save-hint{margin:10px 0 0;font-size:11px;line-height:1.6;color:var(--muted)}
+.donasi-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.donasi-list-item{padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(231,250,238,.03)}
+.donasi-list-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.donasi-list-name{font-size:14px;font-weight:800;overflow-wrap:anywhere}
+.donasi-list-amount{flex:none;font-size:14px;font-weight:800;color:#f5c542;font-variant-numeric:tabular-nums}
+.donasi-list-message{margin:6px 0 0;font-size:12px;line-height:1.55;color:var(--soft);overflow-wrap:anywhere}
+.donasi-list-time{margin:6px 0 0;font-size:11px;color:var(--muted)}
+.donasi-show-qr{margin-top:10px}
+.donasi-empty{text-align:center;color:var(--muted);font-size:12px;padding:12px 0}
+.donasi-ranking{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.donasi-ranking-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(231,250,238,.03)}
+.donasi-rank-position{flex:0 0 38px;text-align:center;padding:4px 0;border-radius:999px;font-size:13px;font-weight:800;background:rgba(231,250,238,.07);color:var(--soft)}
+.donasi-ranking-item.rank-top-1 .donasi-rank-position{background:linear-gradient(135deg,#f5c542,#d99a1f);color:#241a02}
+.donasi-ranking-item.rank-top-2 .donasi-rank-position{background:linear-gradient(135deg,#dfe6ea,#9aa7b0);color:#1c2530}
+.donasi-ranking-item.rank-top-3 .donasi-rank-position{background:linear-gradient(135deg,#e0a075,#a55f33);color:#2b1404}
+.donasi-rank-identity{flex:1 1 auto;min-width:0}
+.donasi-rank-name{font-size:14px;font-weight:800;overflow-wrap:anywhere}
+.donasi-rank-sub{margin-top:2px;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.donasi-rank-total{flex:none;font-size:14px;font-weight:800;color:#f5c542;font-variant-numeric:tabular-nums}
+.donasi-static-img{display:block;width:280px;max-width:100%;height:auto;margin:12px auto;border-radius:12px;background:#fff;padding:8px}
+.donasi-static-merchant{text-align:center;font-size:12px;color:var(--soft)}
+.donasi-tutorial-way{margin-top:14px}
+.donasi-tutorial-way h4{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:14px;line-height:1.4}
+.donasi-tutorial-icon{display:inline-flex;flex:none;width:28px;height:28px;align-items:center;justify-content:center;border:1px solid rgba(62,230,154,.3);border-radius:9px;background:rgba(62,230,154,.08);color:#3ee69a}
+.donasi-tutorial-icon svg{width:17px;height:17px}
+.donasi-tutorial-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;counter-reset:donasi-step}
+.donasi-tutorial-steps li{counter-increment:donasi-step;display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.55;color:var(--soft)}
+.donasi-tutorial-steps li::before{content:counter(donasi-step);flex:none;width:22px;height:22px;border-radius:50%;background:rgba(62,230,154,.14);color:#3ee69a;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-top:1px}
+.donasi-step-icon{flex:none;width:18px;height:18px;color:#3ee69a;margin-top:2px}
+.donasi-step-icon svg{display:block;width:18px;height:18px}
+.donasi-tutorial-note{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:rgba(245,197,66,.08);border:1px solid rgba(245,197,66,.25);font-size:12px;line-height:1.6;color:var(--soft)}
+.donasi-secret-row{display:flex;gap:8px;align-items:center;margin:6px 0 12px}
+.donasi-secret-row code{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.3);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;overflow-wrap:anywhere;color:var(--text)}
+.donasi-webhook-steps{margin:0;padding-left:20px;font-size:12px;line-height:1.7;color:var(--soft)}
+@media(max-width:560px){
+  .donasi-stats{gap:8px;margin-bottom:10px}
+  .donasi-stat{padding:10px 6px}
+  .donasi-stat strong{font-size:16px}
+  .donasi-grid{grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:10px}
+  .donasi-qr-box{padding:12px}
+  .donasi-qr-amount strong{font-size:22px}
+  .donasi-qr-actions{flex-direction:column}
+  .donasi-qr-actions .button{min-height:44px}
+  .donasi-chips button{min-height:44px}
+  .donasi-show-qr{min-height:44px;width:100%}
+  .donasi-secret-row{flex-direction:column;align-items:stretch}
+  .donasi-secret-row .button{min-height:44px}
+  #donasi-submit{min-height:44px}
+  .donasi-list-head{flex-wrap:wrap}
+  .donasi-static-img{width:240px}
+  .donasi-rank-position{flex-basis:30px}
+  .donasi-ranking-item{gap:8px;padding:10px}
+}

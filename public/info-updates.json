@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-05T11.42:00+07:00",
+  "updatedAt": "2026-12-05T14.49:00+07:00",
   "updates": [
+    {
+      "day": "Sabtu, 5 Des 2026",
+      "time": "14.49 WIB",
+      "title": "Halaman Donasi baru: QRIS DANA, deteksi otomatis & peringkat donatur",
+      "tag": "Perubahan",
+      "description": "Menu Donasi kini ada di atas taskbar: isi nominal, nama, dan pesan, lalu bayar lewat QRIS dinamis dengan jumlah unik (mis. Rp50.127) supaya donasi tercatat atas nama akunmu. Donasi yang masuk langsung muncul di daftar riwayat lengkap dengan hari, tanggal, dan jamnya, plus peringkat donatur terbanyak dan statistik total donasi. Notifikasi \"Donasi masuk!\" realtime hanya muncul untuk Admin Utama; akun lain tetap melihat daftarnya ikut ter-update. Ada tutorial cara scan yang lengkap, termasuk scan lewat gambar/galeri karena di HP tidak bisa scan layar sendiri, dan QRIS statis DANA sebagai cadangan."
+    },
     {
       "day": "Sabtu, 5 Des 2026",
       "time": "11.42 WIB",

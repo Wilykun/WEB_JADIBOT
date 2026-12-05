@@ -2828,6 +2828,459 @@ function startAccountActivityPolling() {
   }, 15000);
 }
 
+// --- Donasi: QRIS DANA Wily Kun + riwayat + peringkat donatur ---
+// Payload QRIS statis (DANA, merchant "Wily Kun", NMID ID1025463009916);
+// dipakai untuk merender QR statis bila pustaka QR gagal dimuat, dan sebagai
+// dasar payload dinamis invoice (server yang membangun payload dinamisnya).
+const DONASI_STATIC_QRIS = '00020101021126570011ID.DANA.WWW011893600915300009592302090000959230303UMI51440014ID.CO.QRIS.WWW0215ID10254630099160303UMI5204581253033605802ID5908Wily Kun6015Kabupaten Suban61054121163042F93';
+let donasiTimer = null;
+let donasiWatchTimer = null;
+let donasiLoading = false;
+// null = belum dimuat sekali; sesudahnya berisi id donasi paid yang sudah
+// dilihat, supaya donasi lama tidak dianggap baru tiap halaman dibuka.
+let donasiPaidIds = null;
+let donasiCurrentInvoice = null; // { id, uniqueAmount, payload } invoice aktif
+let donasiCurrentQrDataUrl = ''; // data URL PNG dari QR yang sedang tampil
+
+function formatRupiah(value) {
+  return `Rp${(Number(value) || 0).toLocaleString('id-ID')}`;
+}
+
+function formatDonasiWaktu(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  const parts = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).formatToParts(date);
+  const get = (type) => parts.find((part) => part.type === type)?.value || '';
+  return `${get('weekday')}, ${get('day')} ${get('month')} ${get('year')} · ${get('hour')}.${get('minute')} WIB`;
+}
+
+let qrcodeGeneratorLoadPromise = null;
+function ensureQrcodeGenerator() {
+  if (window.qrcode) return Promise.resolve();
+  if (!qrcodeGeneratorLoadPromise) {
+    qrcodeGeneratorLoadPromise = new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.src = '/vendor/qrcode-generator.js?v=donasi-20261205';
+      script.onload = () => resolve();
+      script.onerror = () => resolve();
+      document.head.append(script);
+    });
+  }
+  return qrcodeGeneratorLoadPromise;
+}
+
+async function renderDonasiQr(payload, element) {
+  if (!element) return false;
+  await ensureQrcodeGenerator();
+  if (!window.qrcode || !payload) {
+    element.innerHTML = '';
+    const fallback = document.createElement('p');
+    fallback.className = 'donasi-qr-empty';
+    fallback.textContent = 'Kode QR tidak bisa dimuat — coba muat ulang halaman.';
+    element.append(fallback);
+    return false;
+  }
+  try {
+    const qr = window.qrcode(0, 'M');
+    qr.addData(String(payload));
+    qr.make();
+    element.innerHTML = qr.createSvgTag(6, 4);
+    donasiCurrentQrDataUrl = qr.createDataURL(8, 4);
+    return true;
+  } catch {
+    element.innerHTML = '';
+    const fallback = document.createElement('p');
+    fallback.className = 'donasi-qr-empty';
+    fallback.textContent = 'Kode QR tidak bisa dibuat dari invoice ini — coba buat invoice baru.';
+    element.append(fallback);
+    return false;
+  }
+}
+
+function renderDonasiStats(stats) {
+  const total = document.querySelector('#donasi-stat-total');
+  if (total) total.textContent = formatRupiah(stats?.totalAmount);
+  const count = document.querySelector('#donasi-stat-count');
+  if (count) count.textContent = String(Number(stats?.count) || 0);
+  const max = document.querySelector('#donasi-stat-max');
+  if (max) max.textContent = formatRupiah(stats?.maxAmount);
+}
+
+function renderDonasiList(donations) {
+  const list = document.querySelector('#donasi-list');
+  if (!list) return;
+  list.innerHTML = '';
+  const items = Array.isArray(donations) ? donations : [];
+  if (!items.length) {
+    const empty = document.createElement('li');
+    empty.className = 'donasi-empty';
+    empty.textContent = 'Belum ada donasi — jadilah yang pertama.';
+    list.append(empty);
+    return;
+  }
+  for (const item of items) {
+    const row = document.createElement('li');
+    row.className = 'donasi-list-item';
+    const head = document.createElement('div');
+    head.className = 'donasi-list-head';
+    const name = document.createElement('strong');
+    name.className = 'donasi-list-name';
+    name.textContent = item.donorName || item.displayName || item.username || 'Donatur';
+    const amount = document.createElement('span');
+    amount.className = 'donasi-list-amount';
+    amount.textContent = formatRupiah(item.amount);
+    head.append(name, amount);
+    row.append(head);
+    if (item.message) {
+      const message = document.createElement('p');
+      message.className = 'donasi-list-message';
+      message.textContent = item.message;
+      row.append(message);
+    }
+    const time = document.createElement('p');
+    time.className = 'donasi-list-time';
+    time.textContent = formatDonasiWaktu(item.paidAt || item.createdAt);
+    row.append(time);
+    list.append(row);
+  }
+}
+
+function renderDonasiRanking(ranking) {
+  const list = document.querySelector('#donasi-ranking');
+  if (!list) return;
+  list.innerHTML = '';
+  const items = Array.isArray(ranking) ? ranking : [];
+  if (!items.length) {
+    const empty = document.createElement('li');
+    empty.className = 'donasi-empty';
+    empty.textContent = 'Belum ada peringkat — donasi pertama akan memuncaki daftar.';
+    list.append(empty);
+    return;
+  }
+  items.forEach((entry, index) => {
+    const position = index + 1;
+    const row = document.createElement('li');
+    row.className = `donasi-ranking-item${position <= 3 ? ` rank-top-${position}` : ''}`;
+    const badge = document.createElement('span');
+    badge.className = 'donasi-rank-position';
+    badge.textContent = `#${position}`;
+    const identity = document.createElement('div');
+    identity.className = 'donasi-rank-identity';
+    const name = document.createElement('div');
+    name.className = 'donasi-rank-name';
+    name.textContent = entry.displayName || entry.username || 'Donatur';
+    const sub = document.createElement('div');
+    sub.className = 'donasi-rank-sub';
+    sub.textContent = `@${entry.username || ''} · ${Number(entry.count) || 0} donasi`;
+    identity.append(name, sub);
+    const total = document.createElement('div');
+    total.className = 'donasi-rank-total';
+    total.textContent = formatRupiah(entry.total);
+    row.append(badge, identity, total);
+    list.append(row);
+  });
+}
+
+function renderDonasiPending(pending) {
+  const card = document.querySelector('#donasi-pending-card');
+  const list = document.querySelector('#donasi-pending-list');
+  if (!card || !list) return;
+  const items = Array.isArray(pending) ? pending : [];
+  card.hidden = items.length === 0;
+  list.innerHTML = '';
+  for (const item of items) {
+    const row = document.createElement('li');
+    row.className = 'donasi-list-item';
+    const head = document.createElement('div');
+    head.className = 'donasi-list-head';
+    const name = document.createElement('strong');
+    name.className = 'donasi-list-name';
+    name.textContent = item.donorName || item.displayName || item.username || 'Donatur';
+    const amount = document.createElement('span');
+    amount.className = 'donasi-list-amount';
+    amount.textContent = formatRupiah(item.uniqueAmount);
+    head.append(name, amount);
+    row.append(head);
+    const time = document.createElement('p');
+    time.className = 'donasi-list-time';
+    time.textContent = `Menunggu dibayar · ${formatDonasiWaktu(item.createdAt)} · berlaku 24 jam`;
+    row.append(time);
+    if (item.payload) {
+      const showButton = document.createElement('button');
+      showButton.type = 'button';
+      showButton.className = 'button button-secondary donasi-show-qr';
+      showButton.textContent = 'Tampilkan QR';
+      showButton.dataset.donasiShowQr = item.id;
+      row.append(showButton);
+    }
+    list.append(row);
+  }
+}
+
+function renderDonasiWebhook(webhook) {
+  const card = document.querySelector('#donasi-webhook-card');
+  if (!card) return;
+  // Kotak secret HANYA tampil bila server mengirim webhook — server hanya
+  // mengirimnya ke Admin Utama, jadi member tidak pernah melihatnya.
+  card.hidden = !webhook;
+  if (!webhook) return;
+  const secret = document.querySelector('#donasi-webhook-secret');
+  if (secret) secret.textContent = webhook.secret || '—';
+  const url = document.querySelector('#donasi-webhook-url');
+  if (url) url.textContent = webhook.url || '—';
+}
+
+// Donasi paid yang belum pernah dilihat: muatan pertama hanya menandai,
+// tanpa notifikasi, supaya donasi lama tidak dianggap baru tiap halaman
+// dibuka. Sesudahnya, donasi paid baru memberi tahu Admin Utama saja.
+function checkDonasiNewPaid(donations) {
+  const list = Array.isArray(donations) ? donations : [];
+  if (donasiPaidIds === null) {
+    donasiPaidIds = new Set(list.map((item) => String(item.id)));
+    return;
+  }
+  const fresh = list.filter((item) => !donasiPaidIds.has(String(item.id)));
+  for (const item of list) donasiPaidIds.add(String(item.id));
+  if (!fresh.length) return;
+  if (currentUser?.isMainAdmin !== true) return;
+  const newest = fresh[0];
+  showNoticeOverlay({
+    title: 'Donasi masuk!',
+    text: `${formatRupiah(newest.amount)} dari ${newest.donorName || newest.displayName || newest.username || 'donatur'} — ${newest.message ? newest.message : 'tanpa pesan'}`,
+    context: { kind: 'donasi', version: String(newest.id) },
+    addLabel: 'Lihat Donasi',
+    onAdd: () => setWorkspacePage('donasi'),
+    icon: '♥',
+  });
+}
+
+async function loadDonasi() {
+  if (donasiLoading) return;
+  donasiLoading = true;
+  try {
+    const result = await api('/api/donasi');
+    renderDonasiStats(result.stats);
+    renderDonasiList(result.donations);
+    renderDonasiRanking(result.ranking);
+    renderDonasiPending(result.pending);
+    renderDonasiWebhook(result.webhook);
+    syncDonasiQrStatus(result);
+    checkDonasiNewPaid(result.donations);
+    const updated = document.querySelector('#donasi-updated');
+    if (updated) updated.textContent = `Diperbarui ${new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date())} WIB`;
+    const nameInput = document.querySelector('#donasi-name');
+    if (nameInput && !nameInput.value) nameInput.value = currentUser?.displayName || currentUser?.username || '';
+  } catch (error) {
+    if (error.status === 401) showAuth();
+  } finally {
+    donasiLoading = false;
+  }
+}
+
+function startDonasiPolling() {
+  if (donasiTimer) return;
+  donasiTimer = window.setInterval(() => {
+    if (activeWorkspacePage === 'donasi' && document.visibilityState === 'visible') void loadDonasi();
+  }, 15000);
+}
+
+function stopDonasiPolling() {
+  if (donasiTimer) window.clearInterval(donasiTimer);
+  donasiTimer = null;
+}
+
+// Pantau donasi masuk sejak login, bukan hanya saat halaman Donasi dibuka:
+// poll 15 detik tiap tab terlihat, sama seperti pantau salip Rank Bot.
+function startDonasiWatch() {
+  if (donasiWatchTimer) return;
+  donasiWatchTimer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') void loadDonasi();
+  }, 15000);
+}
+
+// Status kartu QR mengikuti data live: invoice yang sudah dibayar berubah
+// jadi LUNAS, yang tidak lagi pending dan tidak dibayar berarti kedaluwarsa
+// (pending di server hanya berlaku 24 jam).
+function syncDonasiQrStatus(result) {
+  if (!donasiCurrentInvoice) return;
+  const status = document.querySelector('#donasi-qr-status');
+  if (!status) return;
+  const id = String(donasiCurrentInvoice.id);
+  const paid = (result.donations || []).some((item) => String(item.id) === id);
+  if (paid) {
+    status.textContent = 'LUNAS';
+    status.classList.add('is-paid');
+    status.classList.remove('is-expired');
+    return;
+  }
+  const stillPending = (result.pending || []).some((item) => String(item.id) === id);
+  if (stillPending) {
+    status.textContent = 'Menunggu dibayar';
+    status.classList.remove('is-paid', 'is-expired');
+    return;
+  }
+  // Bukan paid dan tidak lagi pending: hanya tandai kedaluwarsa bila umur
+  // invoice sudah lewat 24 jam — jangan tuduh kedaluwarsa hanya karena
+  // daftar pending sesaat tidak memuatnya.
+  const createdMs = Date.parse(donasiCurrentInvoice.createdAt || '');
+  if (!Number.isNaN(createdMs) && Date.now() - createdMs > 24 * 60 * 60 * 1000) {
+    status.textContent = 'Kedaluwarsa';
+    status.classList.add('is-expired');
+    status.classList.remove('is-paid');
+    return;
+  }
+  status.textContent = 'Menunggu dibayar';
+  status.classList.remove('is-paid', 'is-expired');
+}
+
+function showDonasiInvoice(invoice) {
+  donasiCurrentInvoice = invoice;
+  const qrCard = document.querySelector('#donasi-qr-card');
+  if (qrCard) qrCard.hidden = false;
+  const amount = document.querySelector('#donasi-qr-amount');
+  if (amount) amount.textContent = formatRupiah(invoice.uniqueAmount);
+  const status = document.querySelector('#donasi-qr-status');
+  if (status) {
+    status.textContent = 'Menunggu dibayar';
+    status.classList.remove('is-paid', 'is-expired');
+  }
+  const qrBox = document.querySelector('#donasi-qr-box');
+  void renderDonasiQr(invoice.payload, qrBox);
+  qrCard?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function copyDonasiText(value, label) {
+  if (!value) {
+    showToast('Belum ada yang bisa disalin.');
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(String(value));
+    showToast(`${label} disalin.`);
+  } catch {
+    const temp = document.createElement('textarea');
+    temp.value = String(value);
+    document.body.append(temp);
+    temp.select();
+    try {
+      document.execCommand('copy');
+      showToast(`${label} disalin.`);
+    } catch {
+      showToast(`Salin manual: ${value}`);
+    }
+    temp.remove();
+  }
+}
+
+document.querySelectorAll('[data-donasi-amount]').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    const amountInput = document.querySelector('#donasi-amount');
+    if (amountInput) amountInput.value = chip.dataset.donasiAmount;
+    document.querySelectorAll('[data-donasi-amount]').forEach((other) => other.classList.toggle('is-active', other === chip));
+    amountInput?.focus();
+  });
+});
+
+document.querySelector('#donasi-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const amountInput = document.querySelector('#donasi-amount');
+  const nameInput = document.querySelector('#donasi-name');
+  const messageInput = document.querySelector('#donasi-message');
+  const notice = document.querySelector('#donasi-form-notice');
+  const submit = document.querySelector('#donasi-submit');
+  const amount = Number(amountInput?.value);
+  if (!Number.isInteger(amount) || amount < 1000) {
+    if (notice) {
+      notice.hidden = false;
+      notice.textContent = 'Isi nominal donasi minimal Rp1.000.';
+    }
+    return;
+  }
+  // Donasi seikhlasnya: form tidak menetapkan batas maksimal. Batas teknis
+  // jaringan QRIS (Rp10.000.000 per transaksi) hanya dijaga server secara
+  // diam-diam dan tidak pernah ditampilkan sebagai batas donasi.
+  if (amount > 10000000) {
+    if (notice) {
+      notice.hidden = false;
+      notice.textContent = 'Nominal donasi tidak bisa diproses.';
+    }
+    return;
+  }
+  if (submit) submit.disabled = true;
+  if (notice) {
+    notice.hidden = false;
+    notice.textContent = 'Membuat kode QRIS…';
+  }
+  try {
+    const result = await api('/api/donasi/invoice', {
+      method: 'POST',
+      body: JSON.stringify({
+        amount,
+        donorName: nameInput?.value?.trim() || undefined,
+        message: messageInput?.value?.trim() || undefined,
+      }),
+    });
+    showDonasiInvoice(result.invoice);
+    if (notice) notice.textContent = 'Kode QRIS dibuat — scan sebelum 24 jam.';
+    void loadDonasi();
+  } catch (error) {
+    if (notice) notice.textContent = error?.message || 'Gagal membuat kode QRIS. Coba lagi.';
+  } finally {
+    if (submit) submit.disabled = false;
+  }
+});
+
+document.querySelector('#donasi-qr-save')?.addEventListener('click', () => {
+  if (!donasiCurrentQrDataUrl || !donasiCurrentInvoice) {
+    showToast('Buat kode QRIS dulu lewat form donasi.');
+    return;
+  }
+  const link = document.createElement('a');
+  link.href = donasiCurrentQrDataUrl;
+  link.download = `qris-donasi-${donasiCurrentInvoice.id}.png`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  showToast('Gambar QR diunduh — di HP, tekan lama gambar lalu Simpan bila unduhan tidak muncul.');
+});
+
+document.querySelector('#donasi-qr-copy')?.addEventListener('click', () => {
+  if (!donasiCurrentInvoice) {
+    showToast('Belum ada nominal untuk disalin.');
+    return;
+  }
+  void copyDonasiText(donasiCurrentInvoice.uniqueAmount, `Nominal ${formatRupiah(donasiCurrentInvoice.uniqueAmount)}`);
+});
+
+document.querySelector('#donasi-pending-list')?.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-donasi-show-qr]');
+  if (!button) return;
+  const invoiceId = button.dataset.donasiShowQr;
+  // Payload pending hanya ada di data terakhir yang dimuat: baca ulang dari
+  // server supaya QR yang ditampilkan selalu yang terbaru.
+  void (async () => {
+    try {
+      const result = await api('/api/donasi');
+      const found = (result.pending || []).find((item) => String(item.id) === String(invoiceId));
+      if (!found?.payload) {
+        showToast('Invoice ini sudah tidak bisa ditampilkan QR-nya.');
+        return;
+      }
+      showDonasiInvoice({ id: found.id, uniqueAmount: found.uniqueAmount, amount: found.amount, payload: found.payload });
+    } catch (error) {
+      if (error.status === 401) showAuth();
+    }
+  })();
+});
+
+document.querySelector('#donasi-copy-secret')?.addEventListener('click', () => {
+  void copyDonasiText(document.querySelector('#donasi-webhook-secret')?.textContent, 'Secret webhook');
+});
+
+document.querySelector('#donasi-copy-url')?.addEventListener('click', () => {
+  void copyDonasiText(document.querySelector('#donasi-webhook-url')?.textContent, 'URL webhook');
+});
+
 // Kontrol Bot: daftar bot akun lain untuk admin. Admin biasa hanya bisa
 // mengelola member, Admin Utama juga bisa mengelola admin biasa, dan Admin
 // Utama sendiri tidak bisa dikelola siapa pun — aturan yang sama dipakai
@@ -4045,7 +4498,7 @@ function renderBotWorkerUi(workerStatus, connectionStatus, workerStartedAt = nul
   if (running) logPollTimer = setInterval(() => { void loadPairingLogs(); }, 4000);
 }
 
-const workspacePageTitles = { dashboard: 'Panel', mode: 'Fitur Bot', activity: 'Log Bot', profile: 'Profil akun', pairing: 'Pairing WhatsApp', developer: 'Developer', infoupdate: 'Pembaruan', server: 'Server', bots: 'List Bot', admin: 'List Pengguna', backup: 'Backup & pemulihan', 'data-akun': 'Data Akun', botcontrol: 'Kontrol Bot', rankbot: 'Rank Bot', accountactivity: 'Aktivitas Akun', chat: 'Obrolan' };
+const workspacePageTitles = { dashboard: 'Panel', mode: 'Fitur Bot', activity: 'Log Bot', profile: 'Profil akun', pairing: 'Pairing WhatsApp', developer: 'Developer', infoupdate: 'Pembaruan', server: 'Server', bots: 'List Bot', admin: 'List Pengguna', backup: 'Backup & pemulihan', 'data-akun': 'Data Akun', botcontrol: 'Kontrol Bot', rankbot: 'Rank Bot', accountactivity: 'Aktivitas Akun', chat: 'Obrolan', donasi: 'Donasi' };
 let activeWorkspacePage = null;
 let privateLogAutoRefreshTimer = null;
 let privateLogScrollOnNextRender = false;
@@ -4252,6 +4705,14 @@ function setWorkspacePage(page, smoothScroll = true, options = {}) {
     void loadAccountActivity();
     startAccountActivityPolling();
   }
+  // Halaman Donasi memuat ulang statistik, riwayat, dan peringkat setiap kali
+  // dibuka agar angkanya selalu dari data live, bukan sisa login.
+  if (page === 'donasi') {
+    void loadDonasi();
+    startDonasiPolling();
+  } else {
+    stopDonasiPolling();
+  }
   // Halaman Pairing memuat pustaka nomor telepon hanya saat dibuka, supaya
   // halaman login tidak ikut mengunduh file 252 KB itu di awal.
   if (page === 'pairing') {
@@ -4311,6 +4772,7 @@ function renderLinkGate(pairing) {
   document.querySelector('#admin')?.classList.toggle('hidden', !adminVisible);
   document.querySelector('#rankbot')?.classList.remove('hidden');
   document.querySelector('#accountactivity')?.classList.remove('hidden');
+  document.querySelector('#donasi')?.classList.remove('hidden');
   document.querySelector('#admin-nav')?.classList.toggle('hidden', !adminVisible);
   document.querySelector('.side-nav .nav-item[href="#dashboard"]')?.classList.toggle('hidden', !hasLinkedSession);
   document.querySelector('.side-nav .nav-item[href="#activity"]')?.classList.toggle('hidden', !hasLinkedSession);
@@ -6758,6 +7220,10 @@ async function showDashboard(user) {
   // muncul realtime walau sedang di halaman lain, bukan hanya saat Rank Bot dibuka.
   startRankBotOvertakeWatch();
   void refreshRankBotData();
+  // Donasi juga dipantau sejak login: poll 15 detik supaya notifikasi
+  // "Donasi masuk!" muncul realtime untuk Admin Utama walau sedang di
+  // halaman lain, bukan hanya saat halaman Donasi dibuka.
+  startDonasiWatch();
   // Antrean salip yang belum ditutup dimuat dari DATA_AKUN akun ini,
   // supaya notifikasi lama tetap bisa dilihat lagi setelah login ulang.
   void refreshRankOvertakeQueue();

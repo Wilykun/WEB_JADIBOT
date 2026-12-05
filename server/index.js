@@ -12,6 +12,7 @@ import { readAvatarUpload } from './avatar-upload.js';
 import { BANNED_LOGIN_NOTICE, DELETED_LOGIN_NOTICE, botControlPolicyError, isBannedAccount, isMainAdminUser, memberAdminPolicyError, normalizeBanReason, withMemberLifecycleLock } from './member-admin-policy.js';
 import { BackupArchiveError, createEncryptedBackup, createPlainBackupZip, decryptEncryptedBackup, MAX_ARCHIVE_BYTES, MAX_PLAINTEXT_BYTES } from './admin-backup.js';
 import { createDefaultBotRecord } from './default-bot.js';
+import { DONASI_STATIC_QRIS, buildDynamicQrisPayload } from './donasi-qris.js';
 import { TELEGRAM_API_BASE, readStoredTelegramConfig, validateTelegramChat, validateTelegramConfig } from './telegram-config.js';
 import { acquireRestoreLock } from './session-lock.js';
 import {
@@ -142,6 +143,34 @@ function saveChatSeen() {
   });
   chatSeenWriteQueue = operation.then(() => undefined, () => undefined);
   return operation;
+}
+// Donasi panel (data/donasi.json): invoice QRIS + webhook QRIS Hook.
+// Satu donasi: {id, userId, username, displayName, donorName, message,
+// amount, uniqueAmount, uniqueCode, status: 'pending'|'paid'|'expired',
+// senderName, paymentSource, eventId, createdAt, paidAt, payload}.
+// Satu unmatched: {eventId, amount, senderName, paymentSource, receivedAt, raw}.
+// LIVE-ONLY: data/donasi.json + public/donasi-qris.jpg tidak masuk manifest push GitHub.
+const DONASI_FILE = path.join(DATA_DIR, 'donasi.json');
+const DONASI_PENDING_TTL_MS = 24 * 60 * 60 * 1000;
+const DONASI_MAX_UNMATCHED = 200;
+let donasiStore = { webhookSecret: '', donations: [], unmatched: [] };
+let donasiWriteQueue = Promise.resolve();
+function saveDonasi() {
+  const operation = donasiWriteQueue.then(async () => {
+    await atomicWriteJson(DONASI_FILE, donasiStore);
+  });
+  donasiWriteQueue = operation.then(() => undefined, () => undefined);
+  return operation;
+}
+// Tanggal WIB (YYYYMMDD) untuk nomor urut invoice harian.
+function donasiWibDay(date = new Date()) {
+  return new Date(date.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+}
+// Bandingkan secret webhook dengan waktu konstan bila panjangnya sama.
+function donasiSecretEqual(secret, expected) {
+  if (!secret || !expected) return false;
+  if (secret.length !== expected.length) return false;
+  return timingSafeEqual(Buffer.from(secret, 'utf8'), Buffer.from(expected, 'utf8'));
 }
 function chatPrivateKey(a, b) {
   return [String(a), String(b)].sort().join('__');
@@ -878,6 +907,28 @@ async function initializeStore() {
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
     chatSeenStore = {};
+  }
+  // Donasi: invoice + webhook QRIS Hook. File tidak ada atau rusak ->
+  // mulai dari default (bukan throw) supaya panel tetap jalan; secret
+  // kosong -> generate lalu simpan.
+  try {
+    const rawDonasi = await fs.readFile(DONASI_FILE, 'utf8');
+    const parsedDonasi = JSON.parse(rawDonasi);
+    if (parsedDonasi && typeof parsedDonasi === 'object' && !Array.isArray(parsedDonasi)) {
+      donasiStore = {
+        webhookSecret: typeof parsedDonasi.webhookSecret === 'string' ? parsedDonasi.webhookSecret : '',
+        donations: Array.isArray(parsedDonasi.donations) ? parsedDonasi.donations : [],
+        unmatched: Array.isArray(parsedDonasi.unmatched) ? parsedDonasi.unmatched : [],
+      };
+    }
+    await fs.chmod(DONASI_FILE, 0o600).catch(() => {});
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn('[panel] Gagal membaca donasi.json, mulai dari kosong:', error?.message || error);
+    donasiStore = { webhookSecret: '', donations: [], unmatched: [] };
+  }
+  if (!donasiStore.webhookSecret) {
+    donasiStore.webhookSecret = randomBytes(32).toString('hex');
+    await atomicWriteJson(DONASI_FILE, donasiStore);
   }
   // Bersihkan field lama dari store.json bila masih ada (pesan sudah pindah ke Obrolan.json).
   if (Array.isArray(store.chatMessages)) {
@@ -1853,7 +1904,9 @@ async function resumeStoredAccounts() {
 
 async function handleApi(req, res, url) {
   const route = `${req.method} ${url.pathname}`;
-  if (req.method !== 'GET' && !checkOrigin(req)) return sendError(res, 403, 'Asal permintaan tidak diizinkan.');
+  // Webhook QRIS Hook POST dari aplikasi Android tanpa Origin, jadi
+  // dikecualikan dari gate checkOrigin (auth-nya header x-webhook-secret).
+  if (route !== 'POST /api/donasi/webhook' && req.method !== 'GET' && !checkOrigin(req)) return sendError(res, 403, 'Asal permintaan tidak diizinkan.');
   if (restoreInProgress && route !== 'POST /api/admin/backup/restore') {
     return sendError(res, 503, 'Pemulihan backup sedang berlangsung. Coba lagi setelah selesai.');
   }
@@ -2617,6 +2670,170 @@ async function handleApi(req, res, url) {
     if (!seen.day || !seen.time || !seen.title) return sendError(res, 400, 'Penanda update tidak lengkap.');
     await writeInfoUpdateSeen(user, seen);
     return sendJson(res, 200, { seen: await readInfoUpdateSeen(user) });
+  }
+  // Donasi panel: buat invoice QRIS dinamis dari QRIS statis DANA Wily.
+  // Jumlah unik = amount + kode acak 100..999 supaya webhook bisa
+  // mencocokkan pembayaran tanpa ID pembayaran resmi.
+  if (route === 'POST /api/donasi/invoice') {
+    if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
+    if (!allowRateLimit(`donasi-invoice:${user.id}`, 10, 60 * 1000)) return sendError(res, 429, 'Terlalu sering. Coba lagi sebentar.');
+    const body = await readJson(req);
+    const amount = body?.amount;
+    if (!Number.isInteger(amount) || amount < 1000) return sendError(res, 400, 'Jumlah donasi minimal Rp1.000.');
+    // Donasi seikhlasnya: tidak ada batas maksimal yang ditetapkan halaman.
+    // Batas teknis jaringan QRIS per transaksi tetap dijaga server secara
+    // diam-diam dan tidak pernah ditampilkan sebagai batas donasi.
+    if (amount > 10000000) return sendError(res, 400, 'Jumlah donasi tidak bisa diproses.');
+    if (body?.donorName !== undefined && typeof body.donorName !== 'string') return sendError(res, 400, 'Nama donatur tidak valid.');
+    const donorName = (typeof body?.donorName === 'string' ? body.donorName.trim() : '') || user.displayName || user.username || '';
+    if (!donorName || donorName.length > 60) return sendError(res, 400, 'Nama donatur 1 sampai 60 karakter.');
+    if (body?.message !== undefined && typeof body.message !== 'string') return sendError(res, 400, 'Pesan donasi tidak valid.');
+    const message = typeof body?.message === 'string' ? body.message.trim() : '';
+    if (message.length > 200) return sendError(res, 400, 'Pesan donasi maksimal 200 karakter.');
+    const pendingAmounts = new Set(donasiStore.donations.filter((item) => item.status === 'pending').map((item) => item.uniqueAmount));
+    let uniqueCode = 0;
+    let uniqueAmount = 0;
+    let uniqueFound = false;
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const candidateCode = randomInt(100, 1000);
+      const candidateAmount = amount + candidateCode;
+      if (!pendingAmounts.has(candidateAmount)) {
+        uniqueCode = candidateCode;
+        uniqueAmount = candidateAmount;
+        uniqueFound = true;
+        break;
+      }
+    }
+    if (!uniqueFound) return sendError(res, 500, 'Coba lagi.');
+    const today = donasiWibDay();
+    const todayCount = donasiStore.donations.filter((item) => donasiWibDay(new Date(item.createdAt)) === today).length;
+    const createdAt = new Date().toISOString();
+    const donation = {
+      id: `DN-${today}-${String(todayCount + 1).padStart(4, '0')}`,
+      userId: user.id,
+      username: user.username,
+      displayName: user.displayName || user.username,
+      donorName,
+      message,
+      amount,
+      uniqueAmount,
+      uniqueCode,
+      status: 'pending',
+      senderName: '',
+      paymentSource: '',
+      eventId: '',
+      createdAt,
+      paidAt: null,
+      payload: buildDynamicQrisPayload(DONASI_STATIC_QRIS, uniqueAmount),
+    };
+    donasiStore.donations.push(donation);
+    await saveDonasi();
+    return sendJson(res, 200, { invoice: { id: donation.id, uniqueAmount, amount, donorName, message, payload: donation.payload, createdAt } });
+  }
+  // Donasi panel: daftar donasi paid + invoice pending + statistik + peringkat.
+  // Pending yang sudah lewat 24 jam ditandai 'expired' saat dibaca (malas).
+  // Secret webhook HANYA dikirim ke Admin Utama.
+  if (route === 'GET /api/donasi') {
+    if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
+    const now = Date.now();
+    let changed = false;
+    for (const item of donasiStore.donations) {
+      if (item.status === 'pending' && now - Date.parse(item.createdAt) > DONASI_PENDING_TTL_MS) {
+        item.status = 'expired';
+        changed = true;
+      }
+    }
+    if (changed) await saveDonasi();
+    const paid = donasiStore.donations
+      .filter((item) => item.status === 'paid')
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const isAdmin = isMainAdmin(user);
+    const pending = donasiStore.donations
+      .filter((item) => item.status === 'pending' && (isAdmin || item.userId === user.id))
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const totalAmount = paid.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    const rankingMap = new Map();
+    for (const item of paid) {
+      if (!item.userId) continue;
+      const entry = rankingMap.get(item.userId) || { userId: item.userId, username: item.username || '', displayName: item.displayName || item.username || '', total: 0, count: 0 };
+      entry.total += Number(item.amount) || 0;
+      entry.count += 1;
+      rankingMap.set(item.userId, entry);
+    }
+    const ranking = [...rankingMap.values()].sort((a, b) => b.total - a.total).slice(0, 10);
+    // Payload QRIS tidak dikirim untuk donasi paid; pending tetap membawa
+    // payload supaya pemiliknya bisa menampilkan lagi kode QR-nya.
+    const withoutPayload = (item) => {
+      const { payload, ...rest } = item;
+      return rest;
+    };
+    const body = {
+      donations: paid.slice(0, 100).map(withoutPayload),
+      pending,
+      stats: {
+        totalAmount,
+        count: paid.length,
+        maxAmount: paid.reduce((max, item) => Math.max(max, Number(item.amount) || 0), 0),
+      },
+      ranking,
+    };
+    if (isAdmin) body.webhook = { secret: donasiStore.webhookSecret, url: 'https://readsw.my.id/api/donasi/webhook' };
+    return sendJson(res, 200, body);
+  }
+  // Webhook QRIS Hook (tanpa login; auth = header x-webhook-secret).
+  // Idempotent per event_id; selalu jawab 200 bila secret valid supaya
+  // QRIS Hook tidak me-retry. Pembayaran yang tidak cocok dengan invoice
+  // pending masuk daftar unmatched.
+  if (route === 'POST /api/donasi/webhook') {
+    const ip = clientKey(req);
+    if (!allowRateLimit(`donasi-webhook:${ip}`, 60, 60 * 1000)) return sendError(res, 429, 'Terlalu banyak percobaan. Coba lagi nanti.');
+    const secret = String(req.headers['x-webhook-secret'] || '');
+    if (!donasiSecretEqual(secret, donasiStore.webhookSecret)) return sendError(res, 401, 'Secret webhook tidak valid.');
+    let body;
+    try {
+      body = await readJson(req);
+    } catch {
+      return sendError(res, 400, 'Format JSON tidak valid.');
+    }
+    const payment = (body?.payment && typeof body.payment === 'object') ? body.payment : {};
+    const raw = (body?.raw && typeof body.raw === 'object') ? body.raw : {};
+    const eventId = String(body?.event_id || '');
+    const senderName = String(payment.sender_name || body?.sender_name || '');
+    const paymentSource = String(payment.payment_source || body?.source_app || '');
+    const receivedAt = String(body?.received_at || new Date().toISOString());
+    let amount = null;
+    if (typeof payment.amount === 'number' && Number.isSafeInteger(payment.amount)) amount = payment.amount;
+    else if (typeof body?.amount === 'number' && Number.isSafeInteger(body.amount)) amount = body.amount;
+    else if (typeof body?.amount === 'string' && /^\d+$/.test(body.amount.trim())) amount = Number(body.amount.trim());
+    else {
+      const text = `${String(raw.text || '')} ${String(raw.title || '')}`;
+      const match = text.match(/Rp\s?([\d.,]+)/i);
+      if (match) {
+        const digits = match[1].replace(/[.,]/g, '');
+        if (/^\d+$/.test(digits)) amount = Number(digits);
+      }
+    }
+    if (eventId) {
+      const duplicate = donasiStore.donations.some((item) => item.status === 'paid' && item.eventId === eventId)
+        || donasiStore.unmatched.some((item) => item.eventId === eventId);
+      if (duplicate) return sendJson(res, 200, { ok: true, duplicate: true });
+    }
+    if (Number.isInteger(amount) && amount > 0) {
+      const invoice = donasiStore.donations.find((item) => item.status === 'pending' && item.uniqueAmount === amount);
+      if (invoice) {
+        invoice.status = 'paid';
+        invoice.paidAt = new Date().toISOString();
+        invoice.senderName = senderName;
+        invoice.paymentSource = paymentSource;
+        invoice.eventId = eventId;
+        await saveDonasi();
+        return sendJson(res, 200, { ok: true, matched: invoice.id, donor: invoice.username });
+      }
+    }
+    donasiStore.unmatched.push({ eventId, amount, senderName, paymentSource, receivedAt, raw });
+    if (donasiStore.unmatched.length > DONASI_MAX_UNMATCHED) donasiStore.unmatched.splice(0, donasiStore.unmatched.length - DONASI_MAX_UNMATCHED);
+    await saveDonasi();
+    return sendJson(res, 200, { ok: true, matched: null });
   }
   // Badge Member: baca dan simpan penanda akun terbaru yang sudah dilihat.
   if (route === 'GET /api/member-list/seen') {
@@ -3756,6 +3973,8 @@ const assets = new Map([
   ['/dmca', ['dmca.html', 'text/html; charset=utf-8']],
   ['/terms', ['terms.html', 'text/html; charset=utf-8']],
   ['/vendor/libphonenumber-max.js', ['vendor/libphonenumber-max.js', 'text/javascript; charset=utf-8']],
+  ['/vendor/qrcode-generator.js', ['vendor/qrcode-generator.js', 'text/javascript; charset=utf-8']],
+  ['/donasi-qris.jpg', ['donasi-qris.jpg', 'image/jpeg']],
   ['/manus-routes.json', ['manus-routes.json', 'application/json; charset=utf-8']],
   ['/info-updates.json', ['info-updates.json', 'application/json; charset=utf-8']],
   ['/avatars/avatar-01.webp', ['avatars/avatar-01.webp', 'image/webp']],
