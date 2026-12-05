@@ -97,7 +97,7 @@ test('fungsi Donasi ada: muat, polling, pantau, format waktu, dan render QR', ()
   assert.ok(js.includes('function formatDonasiWaktu(iso)'), 'harus ada pemformat waktu donasi');
   assert.ok(js.includes('function renderDonasiQr(payload, element)'), 'harus ada perender QR donasi');
   assert.ok(js.includes('function ensureQrcodeGenerator()'), 'pustaka QR harus dimuat malas seperti libphonenumber');
-  assert.ok(js.includes("script.src = '/vendor/qrcode-generator.js?v=donasi-20261205';"), 'pustaka QR harus memakai slug cache baru');
+  assert.ok(js.includes("script.src = '/vendor/qrcode-generator.js?v=donasi-fix-20261205';"), 'pustaka QR harus memakai slug cache baru');
   assert.ok(js.includes('function formatRupiah(value)'), 'harus ada pemformat rupiah');
   assert.ok(js.includes('function syncDonasiQrStatus(result)'), 'status kartu QR harus disinkronkan dengan data live');
   assert.ok(js.includes("status.textContent = 'LUNAS';"), 'invoice yang sudah dibayar harus tampil LUNAS di kartu QR');
@@ -152,7 +152,21 @@ test('gaya Donasi ada: area QR putih, medali peringkat, kotak secret monospace, 
 });
 
 test('slug cache baru dipakai di halaman dan pustaka QR', () => {
-  assert.ok(html.includes('/style.css?v=donasi-20261205'), 'style.css harus memakai slug donasi-20261205');
-  assert.ok(html.includes('/app.js?v=donasi-20261205'), 'app.js harus memakai slug donasi-20261205');
+  assert.ok(html.includes('/style.css?v=donasi-fix-20261205'), 'style.css harus memakai slug donasi-fix-20261205');
+  assert.ok(html.includes('/app.js?v=donasi-fix-20261205'), 'app.js harus memakai slug donasi-fix-20261205');
   assert.ok(!html.includes('notif-tertaut-fiturbot-20261205'), 'slug lama tidak boleh tersisa di halaman');
+});
+
+test('klik menu tidak ditolak karena section masih ber-class hidden (regresi #donasi)', () => {
+  // Regresi: handler klik nav sempat return dini bila section target masih
+  // `hidden` — tab dengan app.js lama di bawah slug baru tidak pernah membuka
+  // section Donasi, sehingga klik hanya mengganti URL jadi #donasi tanpa
+  // pindah halaman. Guard di setWorkspacePage (nav tersembunyi, judul,
+  // peran admin) sudah cukup menjaga halaman terkunci.
+  assert.ok(!js.includes("if (!target || target.classList.contains('hidden')) return;"), 'klik menu tidak boleh ditolak karena section masih hidden');
+  assert.ok(js.includes('setWorkspacePage(target.id);'), 'klik menu harus membuka halaman target');
+  assert.ok(js.includes("document.getElementById(page)?.classList.remove('hidden');"), 'halaman yang dibuka harus dihapus class hidden-nya supaya benar-benar terlihat');
+  assert.ok(js.includes("if (item.id === 'backup-nav' && item.classList.contains('nav-item-locked'))"), 'guard menu Backup terkunci harus tetap ada');
+  assert.ok(js.includes("if (item.id === 'botcontrol-nav' && item.classList.contains('nav-item-locked'))"), 'guard menu Kontrol Bot terkunci harus tetap ada');
+  assert.ok(js.includes("if (item.id === 'data-akun-nav' && item.classList.contains('nav-item-locked'))"), 'guard menu Data Akun terkunci harus tetap ada');
 });

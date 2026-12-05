@@ -2860,7 +2860,7 @@ function ensureQrcodeGenerator() {
   if (!qrcodeGeneratorLoadPromise) {
     qrcodeGeneratorLoadPromise = new Promise((resolve) => {
       const script = document.createElement('script');
-      script.src = '/vendor/qrcode-generator.js?v=donasi-20261205';
+      script.src = '/vendor/qrcode-generator.js?v=donasi-fix-20261205';
       script.onload = () => resolve();
       script.onerror = () => resolve();
       document.head.append(script);
@@ -4608,6 +4608,12 @@ function setWorkspacePage(page, smoothScroll = true, options = {}) {
   document.querySelectorAll('[data-page-view]').forEach((view) => {
     view.classList.toggle('view-hidden', view.dataset.pageView !== page);
   });
+  // Halaman yang dibuka harus benar-benar terlihat: section berawal `hidden`
+  // di HTML (pra-gate) dan hanya dibuka renderLinkGate — bila guard di atas
+  // sudah mengizinkan halaman ini, hapus `hidden` dari section utamanya
+  // supaya tidak blank. Sub-elemen (mis. data-linked-only) tetap diatur
+  // renderLinkGate, bukan di sini.
+  document.getElementById(page)?.classList.remove('hidden');
   document.querySelectorAll('.side-nav .nav-item[href^="#"]').forEach((item) => {
     item.classList.toggle('active', item.getAttribute('href') === `#${page}`);
   });
@@ -9043,7 +9049,14 @@ document.querySelectorAll('.nav-item[href^="#"]').forEach((item) => {
       return;
     }
     const target = document.querySelector(item.getAttribute('href'));
-    if (!target || target.classList.contains('hidden')) return;
+    // Jangan tolak klik karena section target masih ber-class `hidden`:
+    // section memang berawal `hidden` di HTML dan hanya dibuka renderLinkGate
+    // atau setWorkspacePage — tab dengan app.js lama yang ter-cache di bawah
+    // slug baru tidak pernah membuka section itu, sehingga klik hanya mengganti
+    // URL jadi #halaman tanpa pindah halaman. Guard di dalam setWorkspacePage
+    // (nav tersembunyi, judul halaman, peran admin) sudah cukup menjaga
+    // halaman yang memang terkunci/tersembunyi.
+    if (!target) return;
     event.preventDefault();
     setWorkspacePage(target.id);
   });

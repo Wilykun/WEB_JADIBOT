@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-05T14.49:00+07:00",
+  "updatedAt": "2026-12-05T15.27:00+07:00",
   "updates": [
+    {
+      "day": "Sabtu, 5 Des 2026",
+      "time": "15.27 WIB",
+      "title": "Menu Donasi kini bisa dibuka semua akun",
+      "tag": "Perbaikan",
+      "description": "Menu Donasi sempat tidak bisa dibuka di browser yang tab-nya sudah lama terbuka: klik menu hanya mengubah alamat jadi #donasi tanpa pindah halaman. Kini diperbaiki — klik menu Donasi langsung membuka halamannya untuk semua akun (Admin Utama, admin, member). Kalau masih belum bisa, cukup muat ulang halaman sekali supaya dapat versi terbaru."
+    },
     {
       "day": "Sabtu, 5 Des 2026",
       "time": "14.49 WIB",
