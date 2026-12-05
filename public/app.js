@@ -241,10 +241,10 @@ let noticeContext = null;
 // Akun Kontrol Bot yang notifikasinya sudah ditutup selagi keadaannya masih
 // aktif — ditutup per akun supaya admin tidak diganggu berulang kali.
 const botControlEmojiNoticeDismissed = new Set();
-function showNoticeOverlay({ title, text, context, addTarget, addLabel, onAdd, icon }) {
+function showNoticeOverlay({ title, text, context, addTarget, addLabel, onAdd, secondaryLabel, onSecondary, icon }) {
   const overlay = document.querySelector('#emoji-notice-overlay');
   if (!overlay) return;
-  const nextContext = { ...(context || {}), addTarget: addTarget || null, onAdd: onAdd || null };
+  const nextContext = { ...(context || {}), addTarget: addTarget || null, onAdd: onAdd || null, onSecondary: onSecondary || null };
   // Notifikasi yang sama sudah tampil: jangan ambil alih fokus pengguna dengan
   // menampilkannya ulang (misalnya saat daftar Kontrol Bot diperbarui tiap 15 detik).
   if (!overlay.classList.contains('hidden')
@@ -263,6 +263,11 @@ function showNoticeOverlay({ title, text, context, addTarget, addLabel, onAdd, i
     addButton.classList.toggle('hidden', addLabel === null);
     if (addLabel !== null) addButton.textContent = addLabel || 'Tambah emoji';
   }
+  // Tombol kedua: secondaryLabel mengganti label "Tutup" bawaan dengan aksi
+  // lain (misalnya "Lihat Profil" di notif tertaut); tanpa secondaryLabel
+  // tombol ini tetap "Tutup" dan hanya menutup modal.
+  const secondaryButton = overlay.querySelector('[data-emoji-notice-secondary]');
+  if (secondaryButton) secondaryButton.textContent = secondaryLabel || 'Tutup';
   noticeContext = nextContext;
   overlay.classList.remove('hidden');
   if (addLabel === null) overlay.querySelector('[data-emoji-notice-close]')?.focus();
@@ -332,6 +337,14 @@ document.querySelector('#emoji-notice-overlay')?.addEventListener('click', (even
   if (event.target === event.currentTarget) dismissNoticeOverlay();
   const closeButton = event.target.closest('[data-emoji-notice-close]');
   if (closeButton) dismissNoticeOverlay();
+  const secondaryButton = event.target.closest('[data-emoji-notice-secondary]');
+  if (secondaryButton) {
+    // Tangkap konteks dulu: dismissNoticeOverlay mengosongkan konteksnya.
+    const onSecondary = noticeContext?.onSecondary;
+    dismissNoticeOverlay();
+    if (typeof onSecondary === 'function') onSecondary();
+    return;
+  }
   const addButton = event.target.closest('[data-emoji-notice-add]');
   if (addButton) {
     // Tangkap konteks dulu: dismissNoticeOverlay mengosongkan konteksnya.
@@ -4528,19 +4541,21 @@ function renderPairingState(pairing) {
     void loadPairingLogs();
     if (['awaiting_code', 'linking', 'connecting', 'checking_number', 'awaiting_qr'].includes(previousPairingStatus)) {
       // Baru saja tertaut dari alur pairing: beri tahu di layar dan arahkan
-      // ke kartu Start bot supaya pengguna langsung melihat bot jalan.
+      // ke Fitur Bot supaya pengguna langsung mengatur mode botnya; tombol
+      // kedua membuka Profil. Tombol × tetap menutup modal.
       showNoticeOverlay({
         title: workerRunning ? 'WhatsApp tertaut — bot jalan otomatis' : 'WhatsApp tertaut',
         text: workerRunning
-          ? 'Bot langsung jalan (npm start otomatis) dan memantau story/status realtime. Lihat statusnya di kartu Start bot.'
-          : 'WhatsApp sudah tertaut, tetapi bot belum jalan. Buka kartu Start bot untuk menyalakannya.',
+          ? 'Bot langsung jalan (npm start otomatis) dan memantau story/status realtime. Atur mode botmu di Fitur Bot — Read Only, Read Only + ReadSW, atau Online 24 Jam — atau lihat akunmu di Profil.'
+          : 'WhatsApp sudah tertaut, tetapi bot belum jalan. Pilih mode botmu di Fitur Bot untuk menyalakannya, atau lihat akunmu di Profil.',
         context: { kind: 'linked' },
-        addLabel: 'Lihat Start bot',
+        addLabel: 'Lihat Fitur Bot',
         onAdd: () => {
-          setWorkspacePage('dashboard');
-          setTimeout(() => {
-            document.querySelector('.bot-worker-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }, 150);
+          setWorkspacePage('mode');
+        },
+        secondaryLabel: 'Lihat Profil',
+        onSecondary: () => {
+          setWorkspacePage('profile');
         },
         icon: '✓',
       });

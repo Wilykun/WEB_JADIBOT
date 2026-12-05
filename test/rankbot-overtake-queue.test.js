@@ -213,7 +213,7 @@ test('tombol Lihat, Tutup, dan Tutup semua berdampingan dan kecil di HP', () => 
   // Di HP tombol aksi kartu notifikasi harus sebaris (bukan menumpuk ke bawah),
   // supaya kartunya tidak kepotong: tiga tombol dalam satu baris, kecil.
   assert.ok(css.includes('.notice-actions{flex-direction:row;gap:8px;margin-top:14px}'), 'tombol aksi kartu harus sebaris di HP');
-  assert.ok(css.includes('.notice-actions button{width:auto;padding:10px 6px;font-size:12px}'), 'tombol aksi kartu harus kecil dan tidak selebar kartu di HP');
+  assert.ok(css.includes('.notice-actions button{width:auto;min-height:44px;padding:10px 6px;font-size:12px}'), 'tombol aksi kartu harus kecil dan tidak selebar kartu di HP, dengan tinggi ketuk minimum 44px');
   assert.ok(!css.includes('.notice-actions{flex-direction:column}'), 'tombol aksi kartu tidak boleh lagi menumpuk ke bawah di HP');
   const html = read('public/index.html');
   assert.ok(html.includes('data-rank-overtake-notice-view'), 'kartu salip harus punya tombol Lihat');

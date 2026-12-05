@@ -62,7 +62,24 @@ test('kata worker di layar diganti bot / start bot', async () => {
   assert.ok(!managerJs.includes('worker default menunggu'), 'log server tidak boleh lagi worker default');
 });
 
-test('baru tertaut dari pairing: notif di layar mengarahkan ke kartu Start bot', async () => {
+test('tombol kedua notifikasi: label bisa diganti dan menjalankan aksi, × tetap menutup', async () => {
+  const js = await read('public/app.js');
+  const html = await read('public/index.html');
+  // Tombol kedua punya atribut sendiri (bukan data-emoji-notice-close) supaya
+  // ketukannya tidak disamakan dengan tombol ×.
+  assert.ok(html.includes('data-emoji-notice-secondary'), 'tombol kedua harus punya atribut data-emoji-notice-secondary');
+  assert.ok(html.includes('data-emoji-notice-close'), 'tombol × harus tetap punya atribut data-emoji-notice-close');
+  const overlayFn = sliceBetween(js, 'function showNoticeOverlay(', '\nfunction hideNoticeOverlay() {');
+  assert.ok(overlayFn.includes('secondaryLabel'), 'showNoticeOverlay harus menerima secondaryLabel');
+  assert.ok(overlayFn.includes('onSecondary'), 'showNoticeOverlay harus menerima onSecondary');
+  assert.ok(overlayFn.includes("secondaryButton.textContent = secondaryLabel || 'Tutup'"), 'tanpa secondaryLabel tombol kedua harus tetap bertuliskan Tutup');
+  const handler = sliceBetween(js, "document.querySelector('#emoji-notice-overlay')?.addEventListener('click'", "document.querySelector('#info-update-notice-overlay')?.addEventListener('click'");
+  assert.ok(handler.includes("event.target.closest('[data-emoji-notice-secondary]')"), 'handler klik harus menangani tombol kedua');
+  assert.ok(handler.includes('const onSecondary = noticeContext?.onSecondary;'), 'handler harus menangkap onSecondary sebelum dismiss');
+  assert.ok(handler.includes("if (typeof onSecondary === 'function') onSecondary();"), 'handler harus menjalankan onSecondary sesudah dismiss');
+});
+
+test('baru tertaut dari pairing: notif di layar mengarahkan ke Fitur Bot dan Profil', async () => {
   const js = await read('public/app.js');
   const linked = sliceBetween(
     js,
@@ -75,10 +92,15 @@ test('baru tertaut dari pairing: notif di layar mengarahkan ke kartu Start bot',
   );
   assert.ok(linked.includes("showNoticeOverlay({"), 'notif harus memakai kartu notifikasi tengah layar');
   assert.ok(linked.includes("context: { kind: 'linked' }"), 'notif harus berkind linked');
-  assert.ok(linked.includes("addLabel: 'Lihat Start bot'"), 'notif harus punya tombol Lihat Start bot');
-  assert.ok(linked.includes("setWorkspacePage('dashboard')"), 'tombol harus pindah ke dashboard');
-  assert.ok(linked.includes("document.querySelector('.bot-worker-card')?.scrollIntoView"), 'tombol harus menggulir ke kartu Start bot');
+  assert.ok(linked.includes("addLabel: 'Lihat Fitur Bot'"), 'notif harus punya tombol Lihat Fitur Bot');
+  assert.ok(linked.includes("setWorkspacePage('mode')"), 'tombol utama harus pindah ke halaman Fitur Bot');
+  assert.ok(linked.includes("secondaryLabel: 'Lihat Profil'"), 'notif harus punya tombol kedua Lihat Profil');
+  assert.ok(linked.includes("setWorkspacePage('profile')"), 'tombol kedua harus pindah ke halaman Profil');
+  assert.ok(!linked.includes("addLabel: 'Lihat Start bot'"), 'notif tidak boleh lagi punya tombol Lihat Start bot');
+  assert.ok(!linked.includes("document.querySelector('.bot-worker-card')?.scrollIntoView"), 'tombol tidak boleh lagi menggulir ke kartu Start bot');
+  assert.ok(!linked.includes('kartu Start bot'), 'teks notif tidak boleh lagi menyebut kartu Start bot');
   assert.ok(linked.includes('bot jalan otomatis'), 'judul notif harus menyebut bot jalan otomatis');
+  assert.ok(linked.includes('Atur mode botmu di Fitur Bot'), 'teks notif harus mengarahkan ke Fitur Bot');
   // Menutup notif ini tidak boleh mematikan pengingat emoji.
   const dismiss = sliceBetween(js, 'function dismissNoticeOverlay() {', '\nfunction syncStoryEmojiNotice() {');
   assert.ok(dismiss.includes("noticeContext?.kind === 'linked'"), 'dismiss harus kenal kind linked');
