@@ -6,7 +6,7 @@
       "time": "16.03 WIB",
       "title": "Nominal QRIS Donasi kini sama persis dengan yang diketik",
       "tag": "Perbaikan",
-      "description": "Kode QRIS di halaman Donasi kini menampilkan nominal yang sama persis dengan yang diketik — tanpa tambahan kode unik lagi. Ketik Rp1.000, QRIS-nya Rp1.000; di bawah Rp1.000 muncul pemberitahuan minimal donasi yang jelas tanpa membuat invoice atau QR baru. Teks tujuan donasi diperbarui (buat beli roti dan susu, dan buat beli data internet), judul tutorial cara scan dirapikan supaya pas di layar HP, dan langkah tutorial yang sudah tidak akurat diperbaiki."
+      "description": "Kode QRIS di halaman Donasi kini menampilkan nominal yang sama persis dengan yang diketik — tanpa tambahan kode unik lagi. Ketik Rp1.000, QRIS-nya Rp1.000; di bawah Rp1.000 muncul pemberitahuan minimal donasi yang jelas tanpa membuat invoice atau QR baru. Teks tujuan donasi diperbarui (buat beli roti dan susu, dan buat beli data internet), judul tutorial cara scan dirapikan supaya pas di layar HP, dan langkah tutorial yang sudah tidak akurat diperbaiki. Tombol cepat nominal (10rb/25rb/50rb/100rb) juga dihapus supaya donatur mengetik bebas — hanya minimal Rp1.000 yang berlaku, tanpa jumlah yang disarankan."
     },
     {
       "day": "Sabtu, 5 Des 2026",

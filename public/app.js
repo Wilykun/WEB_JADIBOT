@@ -3206,17 +3206,6 @@ async function copyDonasiText(value, label) {
   }
 }
 
-document.querySelectorAll('[data-donasi-amount]').forEach((chip) => {
-  chip.addEventListener('click', () => {
-    const amountInput = document.querySelector('#donasi-amount');
-    if (amountInput) amountInput.value = chip.dataset.donasiAmount;
-    // Nominal berubah lewat chip: QR lama sudah tidak cocok lagi.
-    clearDonasiStaleQr();
-    document.querySelectorAll('[data-donasi-amount]').forEach((other) => other.classList.toggle('is-active', other === chip));
-    amountInput?.focus();
-  });
-});
-
 // Nominal diketik/diubah: QR lama langsung dibersihkan supaya tidak tampil
 // dengan nominal yang tidak cocok (QR basi).
 document.querySelector('#donasi-amount')?.addEventListener('input', () => {

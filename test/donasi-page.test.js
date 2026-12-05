@@ -42,9 +42,9 @@ test('halaman Donasi punya judul, statistik, form, QR, tutorial, riwayat, dan pe
   assert.ok(html.includes('id="donasi-amount"'), 'form harus punya input nominal');
   assert.ok(html.includes('id="donasi-name"'), 'form harus punya input nama donatur');
   assert.ok(html.includes('id="donasi-message"'), 'form harus punya input pesan');
-  for (const amount of ['10000', '25000', '50000', '100000']) {
-    assert.ok(html.includes(`data-donasi-amount="${amount}"`), `harus ada chip nominal ${amount}`);
-  }
+  assert.ok(html.includes('placeholder="Minimal Rp1.000"'), 'input nominal harus ber-placeholder netral tanpa menyarankan jumlah');
+  assert.ok(!html.includes('donasi-chips'), 'tidak boleh ada lagi tombol cepat nominal (chip) di form Donasi');
+  assert.ok(!html.includes('data-donasi-amount'), 'tidak boleh ada lagi atribut chip nominal di halaman Donasi');
   assert.ok(html.includes('id="donasi-qr-box"'), 'harus ada area QR dinamis');
   assert.ok(html.includes('id="donasi-qr-amount"'), 'harus ada nominal yang besar');
   assert.ok(html.includes('Wily Kun'), 'area QR harus menyebut nama merchant Wily Kun');
@@ -215,8 +215,7 @@ test('alur bertahap: tombol Lanjutkan, loading spinner di kartu QR, dan QR basi 
   assert.ok(js.includes("document.querySelector('#donasi-amount')?.addEventListener('input'"), 'perubahan nominal harus didengarkan');
   const inputBlock = js.slice(js.indexOf("addEventListener('input'"));
   assert.ok(inputBlock.includes('clearDonasiStaleQr()'), 'event input nominal harus memanggil pembersih QR basi');
-  const chipBlock = js.slice(js.indexOf("document.querySelectorAll('[data-donasi-amount]')"), js.indexOf("document.querySelector('#donasi-form')"));
-  assert.ok(chipBlock.includes('clearDonasiStaleQr()'), 'ketuk chip nominal cepat juga harus membersihkan QR basi');
+  assert.ok(!js.includes('data-donasi-amount'), 'JS Donasi tidak boleh lagi merujuk chip nominal cepat');
   assert.ok(js.includes('showDonasiInvoice(result.invoice);'), 'QR tetap dirender dari invoice yang baru dibuat');
   assert.ok(js.includes("if (notice) notice.textContent = error?.message || 'Gagal membuat kode QRIS. Coba lagi.';"), 'error tetap tampil di notice form');
   assert.ok(js.includes('if (amountInput && Number.isInteger(found.amount)) amountInput.value = String(found.amount);'), 'Tampilkan QR harus mengisi input nominal dengan amount dasar invoice supaya form dan QR sinkron');

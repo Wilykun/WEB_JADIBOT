@@ -3814,9 +3814,6 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
 .donasi-card{margin-bottom:18px}
 .donasi-card h3{margin:0 0 6px;font-size:16px;text-align:center}
 .donasi-card-desc{margin:0 0 12px;font-size:12px;line-height:1.6;color:var(--soft);text-align:center}
-.donasi-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
-.donasi-chips button{min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:rgba(231,250,238,.04);color:var(--text);font:inherit;font-size:13px;font-weight:700;cursor:pointer;touch-action:manipulation}
-.donasi-chips button.is-active{border-color:rgba(245,197,66,.6);background:rgba(245,197,66,.12);color:#f5c542}
 .donasi-notice{margin:10px 0 0;padding:10px 12px;border:1px solid rgba(245,197,66,.55);border-radius:12px;background:rgba(245,197,66,.1);font-size:13px;font-weight:700;line-height:1.5;color:#f5c542;text-align:center}
 .donasi-qr-card{text-align:center}
 .donasi-qr-box{display:flex;justify-content:center;margin:12px auto;padding:16px;border-radius:16px;background:#fff;max-width:340px}
@@ -3893,7 +3890,6 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
   .donasi-qr-amount strong{font-size:22px}
   .donasi-qr-actions{flex-direction:column}
   .donasi-qr-actions .button{min-height:44px}
-  .donasi-chips button{min-height:44px}
   .donasi-show-qr{min-height:44px;width:100%}
   .donasi-pending-actions{flex-direction:column}
   .donasi-pending-actions .button{min-height:44px;width:100%}
