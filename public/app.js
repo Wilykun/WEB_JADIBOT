@@ -161,6 +161,8 @@ function renderEmojiPool(options, selectedPool) {
   const selected = new Set(Array.isArray(selectedPool) ? selectedPool : []);
   grid.replaceChildren();
   const unique = [...new Set(Array.isArray(options) ? options : [])];
+  const emojiCount = document.querySelector('#story-emoji-count');
+  if (emojiCount) emojiCount.textContent = `Total emoji: ${unique.length}`;
   if (!unique.length) {
     const empty = document.createElement('small');
     empty.className = 'emoji-empty';
