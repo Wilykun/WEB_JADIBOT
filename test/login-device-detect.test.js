@@ -44,6 +44,7 @@ function runDetect(fakeNavigator) {
 
 const BRAVE_WINDOWS_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 14; SM-G998B Build/UP1A.231005.007) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.6099.144 Mobile Safari/537.36';
+const ANDROID_K_UA = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36';
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1';
 const FIREFOX_LINUX_UA = 'Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0';
 
@@ -68,12 +69,28 @@ test('klien: detectDevice membaca perangkat asli dari browser', () => {
       mobile: true,
     },
   }), { category: 'HP', os: 'Android 14', browser: 'Chrome 120.0.6099.144', model: 'SM-G998B' }, 'HP Android harus terdeteksi lengkap dengan modelnya');
+  // HP Android baru: model diganti 'K' (privasi Chrome 110+) — segmen
+  // 'K) AppleWebKit/...' bukan model, jangan bocor ke label.
+  assert.deepEqual(runDetect({
+    userAgent: ANDROID_K_UA,
+    userAgentData: {
+      brands: [{ brand: 'Google Chrome', version: '158.0.0.0' }, { brand: 'Chromium', version: '158.0.0.0' }],
+      platform: 'Android',
+      mobile: true,
+    },
+  }), { category: 'HP', os: 'Android 10', browser: 'Chrome 158.0.0.0', model: null }, 'UA Android baru (model K) tidak boleh menghasilkan model dari potongan UA');
   // iPhone Safari tanpa userAgentData (bukan Chromium): fallback parse UA.
   assert.deepEqual(runDetect({ userAgent: IPHONE_UA }), { category: 'HP', os: 'iOS 17.2', browser: 'Safari 17.2', model: 'iPhone' }, 'iPhone Safari harus terdeteksi dari UA');
   // Firefox Linux tanpa userAgentData.
   assert.deepEqual(runDetect({ userAgent: FIREFOX_LINUX_UA }), { category: 'Desktop', os: 'Linux', browser: 'Firefox 121.0', model: null }, 'Firefox Linux harus terdeteksi dari UA');
   // Tanpa navigator sama sekali: jangan crash, fallback 'Tidak diketahui'.
   assert.deepEqual(runDetect(undefined), { category: 'Desktop', os: 'Tidak diketahui', browser: 'Tidak diketahui', model: null }, 'tanpa navigator harus fallback aman');
+});
+
+test('klien: baris sesi ini menampilkan aktivitas terakhir, bukan jam login', () => {
+  assert.ok(appJs.includes('entry.current && entry.lastSeenAt ? entry.lastSeenAt : entry.createdAt'), 'render riwayat harus memakai lastSeenAt untuk sesi ini');
+  const indexHtml = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.ok(indexHtml.includes("Baris 'sesi ini' menampilkan aktivitas terakhir perangkat yang sedang dipakai."), 'teks penjelasan harus menyebut aktivitas terakhir sesi ini');
 });
 
 test('klien: keempat jalur login mengirim device hasil deteksi', () => {
@@ -131,8 +148,16 @@ test('server: riwayat login menyimpan perangkat klien; tanpa device fallback ke 
     await symlink(path.join(sourceRoot, 'node_modules'), path.join(root, 'node_modules'), 'dir');
     await mkdir(dataDir, { recursive: true });
     const member = fixtureUser('fixturemember', 'fixturemember@example.test', 'member', memberPassword);
+    // Entri lama dengan model rusak ('K) AppleWebKit/...' dari sebelum parser
+    // diperbaiki) — labelnya harus tampil bersih tanpa menyentuh data tersimpan.
+    const legacyBroken = {
+      id: randomUUID(), userId: member.id, sid: 'legacy-sid-not-current', ip: '103.153.247.218',
+      userAgent: ANDROID_K_UA,
+      device: { category: 'HP', os: 'Android 10', browser: 'Chrome 158.0.0.0', model: 'K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobil' },
+      createdAt: '2026-12-05T08:10:00.000Z',
+    };
     await writeFile(path.join(dataDir, 'store.json'), JSON.stringify({
-      users: [member], pendingRegistrations: [], bots: [], sessions: [], pairingLogs: [], loginHistory: [],
+      users: [member], pendingRegistrations: [], bots: [], sessions: [], pairingLogs: [], loginHistory: [legacyBroken],
     }));
     const port = await unusedPort();
     const base = `http://127.0.0.1:${port}`;
@@ -190,6 +215,35 @@ test('server: riwayat login menyimpan perangkat klien; tanpa device fallback ke 
     store = JSON.parse(await readFile(path.join(dataDir, 'store.json'), 'utf8'));
     last = store.loginHistory[store.loginHistory.length - 1];
     assert.deepEqual(last.device, { category: 'Desktop', os: 'Windows 10.0', browser: 'Chrome 120.0.0.0', model: null }, 'device sampah harus dibuang, parser header asli dipakai');
+
+    // 4) Sesi berjalan: lastSeenAt dari heartbeat — baris 'sesi ini' harus
+    //    menampilkan aktivitas terakhir, bukan jam login.
+    const hb = await jsonRequest(base, '/api/me/heartbeat', { method: 'POST', body: {}, cookie: withDevice.cookie });
+    assert.equal(hb.status, 200, 'heartbeat harus 200');
+    const afterHb = await jsonRequest(base, '/api/me/logins', { cookie: withDevice.cookie });
+    assert.equal(afterHb.status, 200, 'riwayat login setelah heartbeat harus bisa dibaca');
+    const currentEntry = afterHb.payload.logins.find((item) => item.current);
+    assert.ok(currentEntry, 'harus ada entri sesi ini');
+    assert.ok(currentEntry.lastSeenAt, 'entri sesi ini harus punya lastSeenAt');
+    assert.ok(Date.parse(currentEntry.lastSeenAt) >= Date.parse(currentEntry.createdAt), 'lastSeenAt tidak boleh lebih lama dari jam login');
+    assert.ok(Date.now() - Date.parse(currentEntry.lastSeenAt) < 10_000, 'lastSeenAt harus baru (dari heartbeat)');
+    assert.ok(afterHb.payload.logins.filter((item) => !item.current).every((item) => item.lastSeenAt === null), 'entri bukan sesi ini tidak punya lastSeenAt');
+    // Entri lama dengan model rusak tetap tampil bersih (label defensif).
+    assert.equal(afterHb.payload.logins.at(-1).deviceLabel, 'HP · Android 10 · Chrome 158.0.0.0', 'label entri lama dengan model rusak harus bersih');
+
+    // 5) UA Android baru tanpa device klien: parser header tidak boleh
+    //    menghasilkan model dari potongan 'K) AppleWebKit/...'.
+    const newAndroid = await jsonRequest(base, '/api/auth/login', {
+      method: 'POST',
+      body: { identifier: 'fixturemember', password: memberPassword },
+      userAgent: ANDROID_K_UA,
+    });
+    assert.equal(newAndroid.status, 200, 'login UA Android baru harus 200');
+    store = JSON.parse(await readFile(path.join(dataDir, 'store.json'), 'utf8'));
+    last = store.loginHistory[store.loginHistory.length - 1];
+    assert.deepEqual(last.device, { category: 'HP', os: 'Android 10', browser: 'Chrome 158.0.0.0', model: null }, 'model K dari UA baru harus dibuang');
+    const loginsNew = await jsonRequest(base, '/api/me/logins', { cookie: newAndroid.cookie });
+    assert.equal(loginsNew.payload.logins[0].deviceLabel, 'HP · Android 10 · Chrome 158.0.0.0', 'label HP Android baru harus bersih tanpa potongan UA');
   } finally {
     if (child) child.kill('SIGTERM');
     await rm(temp, { recursive: true, force: true });

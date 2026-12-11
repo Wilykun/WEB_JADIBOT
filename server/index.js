@@ -1298,16 +1298,32 @@ function parseDevice(userAgent) {
   if (/iphone/i.test(ua)) model = 'iPhone';
   else if (/ipad/i.test(ua)) model = 'iPad';
   else if ((m = ua.match(/Android\s+[\d.]+;\s*([^;]+)/i))) {
-    const candidate = m[1].split(/\s+Build\//i)[0].trim();
-    if (candidate && !/^linux$/i.test(candidate)) model = candidate;
+    model = cleanAndroidModel(m[1]);
   }
   return { category, os, browser, model };
+}
+
+// Model Android dari UA: Chrome 110+ mengganti model perangkat dengan 'K'
+// (privasi) sehingga segmen setelah 'Android X;' berisi 'K) AppleWebKit/...'
+// — itu potongan mentah User-Agent, bukan model. Model asli hanya diterima
+// bila berupa kode/nama perangkat (tanpa '/', '(', ')', dan tanpa kata UA).
+function cleanAndroidModel(candidate) {
+  if (!candidate) return null;
+  const text = String(candidate).split(/\s+Build\//i)[0].trim();
+  if (!text || /^linux$/i.test(text)) return null;
+  if (/^k\)?$/i.test(text) || /^k\)\s/i.test(text)) return null;
+  if (/[()/]/.test(text)) return null;
+  if (/applewebkit|khtml|chrome\/|safari|mobile/i.test(text)) return null;
+  return text;
 }
 
 function deviceLabel(device) {
   if (!device || typeof device !== 'object') return 'Perangkat tidak diketahui';
   const parts = [device.category || 'Perangkat'];
-  if (device.model) parts.push(device.model);
+  // Entri lama bisa menyimpan model berupa potongan mentah UA ('K) AppleWebKit/...')
+  // dari sebelum parser diperbaiki — jangan tampilkan potongan itu.
+  const model = typeof device.model === 'string' && cleanAndroidModel(device.model) ? device.model : null;
+  if (model) parts.push(model);
   if (device.os) parts.push(device.os);
   if (device.browser) parts.push(device.browser);
   return parts.join(' · ');
@@ -3617,14 +3633,22 @@ async function handleApi(req, res, url) {
       .filter((entry) => entry.userId === user.id)
       .slice(-20)
       .reverse()
-      .map((entry) => ({
-        id: entry.id,
-        ip: entry.ip,
-        device: entry.device,
-        deviceLabel: deviceLabel(entry.device),
-        createdAt: entry.createdAt,
-        current: Boolean(sid && entry.sid && entry.sid === sid),
-      }));
+      .map((entry) => {
+        const current = Boolean(sid && entry.sid && entry.sid === sid);
+        // Sesi yang sedang berjalan: tampilkan aktivitas terakhir (heartbeat
+        // 25 detik), bukan jam login — kalau tidak, baris 'sesi ini' diam di
+        // jam login walau daftar di-refresh tiap 15 detik.
+        const session = current ? (store.sessions || []).find((item) => item.sid === entry.sid) : null;
+        return {
+          id: entry.id,
+          ip: entry.ip,
+          device: entry.device,
+          deviceLabel: deviceLabel(entry.device),
+          createdAt: entry.createdAt,
+          lastSeenAt: session && session.lastSeen ? new Date(session.lastSeen).toISOString() : null,
+          current,
+        };
+      });
     return sendJson(res, 200, { logins });
   }
   if (route === 'PATCH /api/me') {

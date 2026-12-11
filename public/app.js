@@ -4358,9 +4358,13 @@ function renderLoginHistory() {
   for (const entry of loginHistoryEntries.slice(start, start + LOGIN_HISTORY_PAGE_SIZE)) {
     const item = document.createElement('li');
     item.className = 'login-history-item';
+    // Baris 'sesi ini' menampilkan aktivitas terakhir (lastSeenAt dari
+    // heartbeat), bukan jam login — daftar di-refresh tiap 15 detik tapi
+    // createdAt tidak pernah bergerak selama sesi berjalan.
+    const shownAt = entry.current && entry.lastSeenAt ? entry.lastSeenAt : entry.createdAt;
     const time = new Intl.DateTimeFormat('id-ID', {
       day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta',
-    }).format(new Date(entry.createdAt));
+    }).format(new Date(shownAt));
     const main = document.createElement('div');
     main.className = 'login-history-main';
     const title = document.createElement('strong');
@@ -7642,8 +7646,14 @@ function detectDevice() {
   if (/iphone/i.test(ua)) model = 'iPhone';
   else if (/ipad/i.test(ua)) model = 'iPad';
   else if ((m = ua.match(/Android\s+[\d.]+;\s*([^;]+)/i))) {
+    // Chrome 110+ mengganti model perangkat dengan 'K' (privasi): segmen
+    // setelah 'Android X;' berisi 'K) AppleWebKit/...' — potongan mentah
+    // User-Agent, bukan model. Tolak kandidat seperti itu (aturan yang sama
+    // seperti cleanAndroidModel di server).
     const candidate = m[1].split(/\s+Build\//i)[0].trim();
-    if (candidate && !/^linux$/i.test(candidate)) model = candidate;
+    if (candidate && !/^linux$/i.test(candidate) && !/^k\)?$/i.test(candidate)
+      && !/^k\)\s/i.test(candidate) && !/[()/]/.test(candidate)
+      && !/applewebkit|khtml|chrome\/|safari|mobile/i.test(candidate)) model = candidate;
   }
   return { category, os, browser, model };
 }

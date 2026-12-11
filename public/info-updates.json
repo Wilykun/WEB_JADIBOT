@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-11T12.58:00+07:00",
+  "updatedAt": "2026-12-11T13.14:00+07:00",
   "updates": [
+    {
+      "day": "Jumat, 11 Des 2026",
+      "time": "13.14 WIB",
+      "title": "Sesi ini di riwayat login kini menampilkan aktivitas realtime",
+      "tag": "Perubahan",
+      "description": "Baris ‘sesi ini’ di Perangkat & riwayat login sebelumnya diam di jam login — mis. masih 9 Des 20.22 WIB padahal panel sedang dipakai 11 Des — karena daftar hanya menampilkan waktu login yang tidak pernah berubah. Kini baris itu menampilkan aktivitas terakhir sesi (diperbarui heartbeat), jadi ikut bergerak selama panel dipakai, dan login dari perangkat lain muncul tanpa reload manual. Label perangkat HP Android baru juga diperbaiki: tidak lagi menampilkan potongan mentah User-Agent, melainkan label bersih seperti HP · Android 10 · Chrome — termasuk untuk entri lama."
+    },
     {
       "day": "Jumat, 11 Des 2026",
       "time": "12.58 WIB",
