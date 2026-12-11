@@ -3923,3 +3923,220 @@ html[data-theme="light"] .member-page .member-account-item.is-main-admin{border-
   .donasi-rank-position{flex-basis:30px}
   .donasi-ranking-item{gap:8px;padding:10px}
 }
+
+/* Emoji Single & Gabung: tab kategori, chip gabung berkelompok, lihat semua */
+.emoji-tabs{display:flex;gap:6px;margin:10px 0 12px}
+.emoji-tab{flex:1.15;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:7px 8px;border:1px solid rgba(109,143,121,.25);border-radius:10px;background:rgba(237,255,243,.025);color:#9db8a8;font:inherit;font-size:11px;font-weight:700;cursor:pointer;touch-action:manipulation;transition:border-color .15s,background .15s,color .15s}
+.emoji-tab svg{width:14px;height:14px;flex:none}
+.emoji-tab:hover{border-color:rgba(76,210,132,.45)}
+.emoji-tab.is-active{border-color:rgba(65,214,135,.7);background:rgba(49,213,139,.16);color:#dff4e6;box-shadow:0 0 0 2px rgba(49,213,139,.08)}
+.emoji-tab-all{flex:.85}
+.emoji-tab-count{min-width:20px;padding:1px 6px;border-radius:999px;background:rgba(49,213,139,.14);color:#8ce9af;font-size:10px;font-weight:800;text-align:center}
+.emoji-tab:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.emoji-item-gabung{width:auto;max-width:100%;height:auto;min-height:44px}
+.emoji-choice-gabung{width:auto;min-width:40px;max-width:100%;height:auto;min-height:40px;padding:6px 9px;font-size:16px;letter-spacing:1px;line-height:1.35;text-align:center;overflow-wrap:anywhere}
+.botcontrol-emoji-item-gabung{width:auto;max-width:100%;height:auto;min-height:44px}
+.botcontrol-emoji-choice-gabung{width:auto;min-width:40px;max-width:100%;height:auto;min-height:40px;padding:6px 9px;font-size:16px;letter-spacing:1px;line-height:1.35;text-align:center;overflow-wrap:anywhere}
+.emoji-all-dialog{width:min(520px,100%);max-height:86vh;overflow:auto}
+.emoji-all-summary{margin:4px 0 2px;color:#9db8a8;font-size:11px;font-weight:700}
+.emoji-all-heading{margin:14px 0 6px;color:#cfe2d4;font-size:11px;font-weight:800}
+.emoji-all-row{margin:0;line-height:1.6;overflow-wrap:anywhere}
+.emoji-all-entry{display:inline-flex;align-items:center;gap:3px;max-width:100%;margin:0 4px 5px 0;padding:2px 4px 2px 8px;border:1px solid rgba(109,143,121,.25);border-radius:999px;background:rgba(237,255,243,.03);font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.emoji-all-entry.is-off{opacity:.35}
+.emoji-all-remove{flex:none;width:18px;height:18px;padding:0;border:1px solid rgba(213,232,219,.2);border-radius:50%;background:#1a2a21;color:#c8d8ce;font-size:13px;line-height:15px;cursor:pointer;touch-action:manipulation}
+.emoji-all-remove:hover,.emoji-all-remove:focus-visible{border-color:rgba(255,117,117,.65);background:#492321;color:#fff}
+.emoji-all-note{margin:14px 0 0;color:#809589;font-size:9px;line-height:1.5}
+html[data-theme="light"] .emoji-tab{border-color:#b6d2be;background:#f2f8f3;color:#3d5546}
+html[data-theme="light"] .emoji-tab.is-active{border-color:#3aa866;background:#e2f4e7;color:#14532d}
+html[data-theme="light"] .emoji-tab-count{background:#d3eedb;color:#176b3c}
+html[data-theme="light"] .emoji-all-summary,html[data-theme="light"] .emoji-all-note{color:#46534a}
+html[data-theme="light"] .emoji-all-heading{color:#17241b}
+html[data-theme="light"] .emoji-all-entry{border-color:#b6d2be;background:#f2f8f3}
+html[data-theme="light"] .emoji-all-remove{border-color:#b6d2be;background:#e2f4e7;color:#3d5546}
+@media(max-width:560px){
+  .emoji-tabs{gap:5px}
+  .emoji-tab{font-size:10px;gap:4px;padding:7px 4px;min-height:42px}
+  .emoji-tab svg{width:12px;height:12px}
+  .emoji-tab-count{min-width:17px;padding:1px 5px;font-size:9px}
+  .emoji-choice-gabung{font-size:15px;padding:5px 7px}
+  .botcontrol-emoji-choice-gabung{font-size:15px;padding:5px 7px}
+}
+
+/* Edit entri reaksi + tombol × overlay Lihat semua yang jelas terlihat */
+.emoji-pool{gap:11px 8px}
+.emoji-edit{position:absolute;z-index:2;bottom:-4px;left:-4px;width:21px;height:21px;display:grid;place-items:center;padding:0;border:1px solid rgba(130,240,183,.55);border-radius:50%;background:#123324;color:#8bf0b8;cursor:pointer;touch-action:manipulation;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.emoji-edit svg{width:11px;height:11px}
+.emoji-edit:hover,.emoji-edit:focus-visible{border-color:#3ee69a;background:#175c38;color:#fff;outline:none}
+.emoji-edit-dialog{width:min(440px,100%)}
+.emoji-edit-label{display:block;margin:14px 0 6px;color:#cfe2d4;font-size:11px;font-weight:800}
+.emoji-edit-input{width:100%;min-height:44px;padding:10px 12px;border:1px solid rgba(109,143,121,.35);border-radius:10px;background:rgba(4,13,9,.45);color:var(--text);font:inherit;font-size:14px}
+.emoji-edit-input::placeholder{color:#71877a}
+.emoji-edit-input:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.emoji-edit-help{margin:8px 0 0;color:#809589;font-size:10px;line-height:1.55}
+.emoji-edit-error{margin:8px 0 0;color:#ffb6aa;font-size:11px;font-weight:700;line-height:1.5}
+.emoji-edit-error:empty{display:none}
+.emoji-edit-dialog .confirm-actions{margin-top:16px}
+.emoji-all-entry{gap:6px;padding:3px 5px 3px 10px;font-size:15px}
+.emoji-all-remove{width:22px;height:22px;border:1px solid rgba(255,117,117,.6);background:#3d2220;color:#ffb4a8;font-size:15px;font-weight:700;line-height:1}
+.emoji-all-remove:hover,.emoji-all-remove:focus-visible{border-color:#ff7575;background:#5a2a26;color:#fff;outline:none}
+html[data-theme="light"] .emoji-edit{border-color:#3aa866;background:#e2f4e7;color:#176b3c}
+html[data-theme="light"] .emoji-edit-label{color:#17241b}
+html[data-theme="light"] .emoji-edit-input{border-color:#b6d2be;background:#fff;color:#17241b}
+html[data-theme="light"] .emoji-edit-help{color:#46534a}
+html[data-theme="light"] .emoji-all-remove{border-color:#e0a49c;background:#fdecea;color:#9c2b1f}
+@media(max-width:560px){
+  .emoji-edit{width:22px;height:22px}
+  .emoji-all-remove{width:24px;height:24px}
+}
+/* Toast bawah jangan tertimpa tombol kembali-ke-atas di pojok kanan. */
+.toast{right:64px;z-index:80}
+@media(max-width:560px){
+  .toast{left:16px;right:64px;bottom:16px}
+}
+
+/* Pilihan mode aktivasi emoji: Single saja / Gabung saja / Keduanya */
+.emoji-mode-label{display:block;margin:2px 0 6px;color:#cfe2d4;font-size:10px;font-weight:800}
+.emoji-mode-row{display:flex;gap:6px;margin:0 0 8px}
+.emoji-mode-button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:7px 8px;border:1px solid rgba(109,143,121,.25);border-radius:10px;background:rgba(237,255,243,.025);color:#9db8a8;font:inherit;font-size:11px;font-weight:700;cursor:pointer;touch-action:manipulation;transition:border-color .15s,background .15s,color .15s}
+.emoji-mode-button svg{width:14px;height:14px;flex:none}
+.emoji-mode-button:hover{border-color:rgba(76,210,132,.45)}
+.emoji-mode-button.is-active{border-color:rgba(65,214,135,.7);background:rgba(49,213,139,.16);color:#dff4e6;box-shadow:0 0 0 2px rgba(49,213,139,.08)}
+.emoji-mode-button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.emoji-mode-warning{margin:0 0 10px;padding:8px 10px;border:1px solid rgba(245,197,66,.35);border-radius:10px;background:rgba(245,197,66,.08);color:#f2d492;font-size:10px;line-height:1.55}
+.botcontrol-emoji-mode-row{margin:0 0 10px}
+html[data-theme="light"] .emoji-mode-label{color:#17241b}
+html[data-theme="light"] .emoji-mode-button{border-color:#b6d2be;background:#f2f8f3;color:#3d5546}
+html[data-theme="light"] .emoji-mode-button.is-active{border-color:#3aa866;background:#e2f4e7;color:#14532d}
+html[data-theme="light"] .emoji-mode-warning{border-color:#e3c878;background:#fdf6e0;color:#6b5410}
+@media(max-width:560px){
+  .emoji-mode-row{gap:5px}
+  .emoji-mode-button{font-size:10px;gap:4px;padding:7px 4px;min-height:42px}
+  .emoji-mode-button svg{width:12px;height:12px}
+}
+
+/* Penghitung emoji 3 kartu statistik berikon SVG + tab mengikuti mode */
+.emoji-count{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 8px;text-align:center}
+.emoji-count-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;padding:7px 4px 6px;border:1px solid rgba(109,143,121,.22);border-radius:10px;background:linear-gradient(160deg,rgba(237,255,243,.045),rgba(237,255,243,.015));color:#9db8a8}
+.emoji-count-item svg{width:15px;height:15px;flex:none;color:#3ee69a}
+.emoji-count-label{font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;line-height:1.2;white-space:nowrap}
+.emoji-count-item strong{color:#dff4e6;font-size:17px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.emoji-count-total{border-color:rgba(65,214,135,.5);background:linear-gradient(160deg,rgba(49,213,139,.18),rgba(49,213,139,.05))}
+.emoji-count-total strong{color:#8ce9af}
+html[data-theme="light"] .emoji-count-item{border-color:#b6d2be;background:linear-gradient(160deg,#f4faf5,#eaf4ec);color:#3d5546}
+html[data-theme="light"] .emoji-count-item svg{color:#178a4c}
+html[data-theme="light"] .emoji-count-item strong{color:#17241b}
+html[data-theme="light"] .emoji-count-total{border-color:#3aa866;background:linear-gradient(160deg,#e2f4e7,#d3eedb)}
+html[data-theme="light"] .emoji-count-total strong{color:#14532d}
+@media(max-width:560px){
+  .emoji-count{gap:5px}
+  .emoji-count-item{padding:6px 2px 5px;border-radius:9px}
+  .emoji-count-item svg{width:13px;height:13px}
+  .emoji-count-label{font-size:8.5px}
+  .emoji-count-item strong{font-size:16px}
+}
+
+/* Penjelasan Fitur: panduan spoiler Read Only, ReadSW, Online, Single, Gabung */
+.penjelasan-section{max-width:980px;margin:0 auto}
+.penjelasan-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:22px;border:1px solid rgba(82,226,146,.2);border-radius:22px;background:radial-gradient(ellipse at 88% 0%,rgba(49,213,139,.18),transparent 48%),linear-gradient(145deg,rgba(24,64,43,.72),rgba(13,25,21,.92));box-shadow:0 18px 42px rgba(0,0,0,.18)}
+.penjelasan-hero h2{margin:5px 0 7px;font-size:clamp(25px,4vw,36px);line-height:1.08;letter-spacing:-.8px;color:#f4fff7}
+.penjelasan-hero p{max-width:680px;margin:0;color:#a9c2b2;font-size:13.5px;line-height:1.65}
+.penjelasan-hero-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:62px;height:62px;border:1px solid rgba(130,240,183,.34);border-radius:19px;background:rgba(49,213,139,.12);color:#82f0b7;box-shadow:0 0 28px rgba(49,213,139,.16)}
+.penjelasan-hero-icon svg{width:31px;height:31px}
+.penjelasan-spoilers{display:grid;gap:12px;margin-top:14px}
+.penjelasan-spoiler{--penjelasan-accent:#82f0b7;--penjelasan-accent-soft:rgba(49,213,139,.12);overflow:hidden;border:1px solid var(--line);border-radius:18px;background:linear-gradient(155deg,rgba(255,255,255,.035),rgba(255,255,255,.012));transition:border-color .2s,background .2s}
+.penjelasan-spoiler[open]{border-color:color-mix(in srgb,var(--penjelasan-accent) 48%,transparent);background:linear-gradient(155deg,var(--penjelasan-accent-soft),rgba(255,255,255,.012) 58%)}
+.penjelasan-readonly{--penjelasan-accent:#8dbbec;--penjelasan-accent-soft:rgba(94,152,221,.13)}
+.penjelasan-readsw{--penjelasan-accent:#70e4a0;--penjelasan-accent-soft:rgba(72,209,129,.13)}
+.penjelasan-online{--penjelasan-accent:#bea3fa;--penjelasan-accent-soft:rgba(170,130,242,.14)}
+.penjelasan-single{--penjelasan-accent:#5eead4;--penjelasan-accent-soft:rgba(45,212,191,.12)}
+.penjelasan-gabung{--penjelasan-accent:#fbbf24;--penjelasan-accent-soft:rgba(245,158,11,.12)}
+.penjelasan-mode{--penjelasan-accent:#82f0b7;--penjelasan-accent-soft:rgba(49,213,139,.12)}
+.penjelasan-spoiler summary{display:flex;align-items:center;gap:12px;min-height:68px;padding:13px 15px;cursor:pointer;list-style:none;touch-action:manipulation}
+.penjelasan-spoiler summary::-webkit-details-marker{display:none}
+.penjelasan-spoiler summary:focus-visible{outline:2px solid var(--penjelasan-accent);outline-offset:-3px}
+.penjelasan-spoiler-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;border:1px solid color-mix(in srgb,var(--penjelasan-accent) 42%,transparent);border-radius:14px;background:var(--penjelasan-accent-soft);color:var(--penjelasan-accent)}
+.penjelasan-spoiler-icon svg{width:23px;height:23px}
+.penjelasan-spoiler-copy{display:grid;gap:2px;min-width:0;flex:1}
+.penjelasan-spoiler-copy strong{color:var(--penjelasan-accent);font-size:16px;line-height:1.25;letter-spacing:-.2px}
+.penjelasan-spoiler-copy small{color:var(--muted);font-size:11.5px;line-height:1.4}
+.penjelasan-spoiler-tag{flex:none;padding:4px 8px;border-radius:99px;background:var(--penjelasan-accent-soft);color:var(--penjelasan-accent);font-size:9px;font-weight:900;letter-spacing:.08em}
+.penjelasan-chevron{display:inline-flex;flex:none;color:var(--penjelasan-accent);transition:transform .2s}
+.penjelasan-chevron svg{width:19px;height:19px}
+.penjelasan-spoiler[open] .penjelasan-chevron{transform:rotate(180deg)}
+.penjelasan-body{padding:2px 18px 18px 71px;color:var(--soft);font-size:13.5px;line-height:1.7}
+.penjelasan-body p{margin:0 0 10px}
+.penjelasan-lead strong,.penjelasan-body li strong{color:var(--text)}
+.penjelasan-body ul{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.penjelasan-body li{position:relative;padding-left:19px}
+.penjelasan-body li::before{content:"";position:absolute;left:2px;top:.68em;width:6px;height:6px;border-radius:50%;background:var(--penjelasan-accent);box-shadow:0 0 9px color-mix(in srgb,var(--penjelasan-accent) 65%,transparent)}
+.penjelasan-figure{margin:15px 0 0;overflow:hidden;border:1px solid color-mix(in srgb,var(--penjelasan-accent) 36%,transparent);border-radius:15px;background:#050807}
+.penjelasan-figure img{display:block;width:100%;max-width:100%;height:auto;object-fit:contain}
+.penjelasan-figure figcaption{display:flex;align-items:center;gap:9px;padding:10px 12px;background:rgba(255,255,255,.035);color:#b9cbc0;font-size:11.5px;line-height:1.45}
+.penjelasan-figure-badge{flex:none;padding:3px 8px;border-radius:99px;background:var(--penjelasan-accent-soft);color:var(--penjelasan-accent);font-size:9px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+.penjelasan-mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.penjelasan-mode-card{display:grid;gap:4px;padding:12px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.025)}
+.penjelasan-mode-card strong{font-size:13px}
+.penjelasan-mode-card span{color:var(--muted);font-size:11.5px;line-height:1.5}
+.penjelasan-mode-card.is-single{border-color:rgba(94,234,212,.36)}.penjelasan-mode-card.is-single strong{color:#5eead4}
+.penjelasan-mode-card.is-gabung{border-color:rgba(251,191,36,.36)}.penjelasan-mode-card.is-gabung strong{color:#fbbf24}
+.penjelasan-mode-card.is-both{border-color:rgba(130,240,183,.4)}.penjelasan-mode-card.is-both strong{color:#82f0b7}
+html[data-theme="light"] .penjelasan-hero{border-color:#b9dcc4;background:radial-gradient(ellipse at 88% 0%,rgba(49,213,139,.2),transparent 48%),linear-gradient(145deg,#eef9f1,#ffffff)}
+html[data-theme="light"] .penjelasan-hero h2{color:#14251a}
+html[data-theme="light"] .penjelasan-hero p{color:#476354}
+html[data-theme="light"] .penjelasan-hero-icon{color:#147a43;background:#dff5e6;border-color:#9fd8b2}
+html[data-theme="light"] .penjelasan-spoiler{background:linear-gradient(155deg,#ffffff,#f5faf6)}
+html[data-theme="light"] .penjelasan-readonly{--penjelasan-accent:#2b6cb0}
+html[data-theme="light"] .penjelasan-readsw{--penjelasan-accent:#176b3c}
+html[data-theme="light"] .penjelasan-online{--penjelasan-accent:#5b3ea8}
+html[data-theme="light"] .penjelasan-single{--penjelasan-accent:#0f766e}
+html[data-theme="light"] .penjelasan-gabung{--penjelasan-accent:#b45309}
+html[data-theme="light"] .penjelasan-mode{--penjelasan-accent:#147a43}
+html[data-theme="light"] .penjelasan-body{color:#3d5546}
+html[data-theme="light"] .penjelasan-lead strong,html[data-theme="light"] .penjelasan-body li strong{color:#14251a}
+html[data-theme="light"] .penjelasan-figure figcaption{background:#f2f7f3;color:#476354}
+html[data-theme="light"] .penjelasan-mode-card{background:#fff}
+html[data-theme="light"] .penjelasan-mode-card.is-single strong{color:#0f766e}
+html[data-theme="light"] .penjelasan-mode-card.is-gabung strong{color:#b45309}
+html[data-theme="light"] .penjelasan-mode-card.is-both strong{color:#147a43}
+@media(max-width:560px){
+  .penjelasan-hero{align-items:flex-start;padding:17px;border-radius:19px}
+  .penjelasan-hero h2{font-size:25px}
+  .penjelasan-hero p{font-size:12.5px}
+  .penjelasan-hero-icon{width:48px;height:48px;border-radius:15px}
+  .penjelasan-hero-icon svg{width:24px;height:24px}
+  .penjelasan-spoilers{gap:10px}
+  .penjelasan-spoiler{border-radius:16px}
+  .penjelasan-spoiler summary{gap:10px;min-height:62px;padding:11px 12px}
+  .penjelasan-spoiler-icon{width:40px;height:40px;border-radius:12px}
+  .penjelasan-spoiler-icon svg{width:21px;height:21px}
+  .penjelasan-spoiler-copy strong{font-size:14.5px}
+  .penjelasan-spoiler-copy small{font-size:10.5px}
+  .penjelasan-spoiler-tag{display:none}
+  .penjelasan-body{padding:0 14px 15px;font-size:12.8px}
+  .penjelasan-figure{border-radius:13px}
+  .penjelasan-figure figcaption{align-items:flex-start;flex-direction:column;gap:5px;padding:9px 10px}
+  .penjelasan-mode-grid{gap:6px}
+  .penjelasan-mode-card{padding:9px 8px;border-radius:12px}
+  .penjelasan-mode-card strong{font-size:11.5px}
+  .penjelasan-mode-card span{font-size:10px}
+}
+
+
+/* Penjelasan Fitur: format teks kaya sesuai konteks */
+.penjelasan-body em{color:color-mix(in srgb,var(--penjelasan-accent) 72%,var(--text));font-style:italic}
+.penjelasan-body s{color:var(--muted);text-decoration-line:line-through;text-decoration-thickness:1.5px;text-decoration-color:color-mix(in srgb,var(--penjelasan-accent) 78%,transparent)}
+.penjelasan-body code{display:inline-block;max-width:100%;padding:.08em .42em;border:1px solid color-mix(in srgb,var(--penjelasan-accent) 38%,transparent);border-radius:7px;background:color-mix(in srgb,var(--penjelasan-accent) 11%,rgba(0,0,0,.18));color:color-mix(in srgb,var(--penjelasan-accent) 78%,#fff);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;font-weight:700;line-height:1.45;overflow-wrap:anywhere;vertical-align:baseline}
+.penjelasan-steps{display:grid;gap:7px;margin:0 0 11px;padding:0;list-style:none;counter-reset:penjelasan-step}
+.penjelasan-steps li{position:relative;min-height:28px;padding:3px 0 3px 38px;counter-increment:penjelasan-step}
+.penjelasan-steps li::before{content:counter(penjelasan-step);position:absolute;left:0;top:0;display:inline-flex;align-items:center;justify-content:center;width:27px;height:27px;border:1px solid color-mix(in srgb,var(--penjelasan-accent) 45%,transparent);border-radius:50%;background:var(--penjelasan-accent-soft);color:var(--penjelasan-accent);font-size:11px;font-weight:900}
+.penjelasan-quote{display:flex;align-items:flex-start;gap:10px;margin:14px 0 0;padding:12px 13px;border-left:3px solid var(--penjelasan-accent);border-radius:0 13px 13px 0;background:linear-gradient(90deg,var(--penjelasan-accent-soft),rgba(255,255,255,.015));color:var(--soft);font-size:12.8px;line-height:1.6}
+.penjelasan-quote svg{flex:none;width:19px;height:19px;margin-top:1px;color:var(--penjelasan-accent)}
+.penjelasan-quote strong{color:var(--penjelasan-accent)}
+html[data-theme="light"] .penjelasan-body code{background:color-mix(in srgb,var(--penjelasan-accent) 9%,#fff);color:var(--penjelasan-accent)}
+html[data-theme="light"] .penjelasan-quote{color:#3d5546;background:linear-gradient(90deg,var(--penjelasan-accent-soft),#fff)}
+@media(max-width:560px){
+  .penjelasan-body code{padding:.05em .34em;border-radius:6px}
+  .penjelasan-steps li{padding-left:34px}
+  .penjelasan-steps li::before{width:24px;height:24px}
+  .penjelasan-quote{gap:8px;padding:10px 11px;font-size:12.2px}
+}

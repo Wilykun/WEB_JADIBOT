@@ -127,8 +127,9 @@ test('admin dapat mengatur mode dan preferensi story member dan admin biasa; Adm
     const badDelay = await jsonRequest(base, '/api/admin/users/bot-settings', { method: 'PUT', cookie: mainLogin.cookie, body: settingsBody(memberId, { storySettings: { autoReaction: true, delayMinSeconds: 15, delayMaxSeconds: 5, randomDelay: true, emojiPoolVersion: 2, emojiOptions: ['💚'], emojiPool: ['💚'] } }) });
     assert.equal(badDelay.status, 400);
 
-    // Emoji bukan emoji tunggal: 400.
-    const badEmoji = await jsonRequest(base, '/api/admin/users/bot-settings', { method: 'PUT', cookie: mainLogin.cookie, body: settingsBody(memberId, { storySettings: { autoReaction: true, delayMinSeconds: 2, delayMaxSeconds: 10, randomDelay: true, emojiPoolVersion: 2, emojiOptions: ['abc'], emojiPool: ['abc'] } }) });
+    // Entri rusak (karakter kontrol): 400. (Entri teks gabung seperti
+    // "UANG MELEMAH 🐚" sah seperti .emojiadd di bot — dibuktikan di bawah.)
+    const badEmoji = await jsonRequest(base, '/api/admin/users/bot-settings', { method: 'PUT', cookie: mainLogin.cookie, body: settingsBody(memberId, { storySettings: { autoReaction: true, delayMinSeconds: 2, delayMaxSeconds: 10, randomDelay: true, emojiPoolVersion: 2, emojiOptions: ['halo\u0007dunia'], emojiPool: ['halo\u0007dunia'] } }) });
     assert.equal(badEmoji.status, 400);
 
     // Admin Utama mengatur bot member yang belum punya profil: 200, profil dibuat.
@@ -142,9 +143,11 @@ test('admin dapat mengatur mode dan preferensi story member dan admin biasa; Adm
     assert.deepEqual(saved.payload.bot.storySettings.emojiOptions, ['💚', '🔥']);
     assert.deepEqual(saved.payload.bot.storySettings.emojiPool, ['💚']);
 
-    // Admin biasa boleh mengatur bot member: 200, mode berubah.
-    const adminSaved = await jsonRequest(base, '/api/admin/users/bot-settings', { method: 'PUT', cookie: adminLogin.cookie, body: settingsBody(memberId, { mode: 'readonly', online24: false, storySettings: { autoReaction: false, delayMinSeconds: 1, delayMaxSeconds: 20, randomDelay: true, emojiPoolVersion: 2, emojiOptions: ['💚'], emojiPool: ['💚'] } }) });
+    // Admin biasa boleh mengatur bot member: 200, mode berubah. Entri teks
+    // gabung ("UANG MELEMAH 🐚") diterima seperti .emojiadd di bot.
+    const adminSaved = await jsonRequest(base, '/api/admin/users/bot-settings', { method: 'PUT', cookie: adminLogin.cookie, body: settingsBody(memberId, { mode: 'readonly', online24: false, storySettings: { autoReaction: false, delayMinSeconds: 1, delayMaxSeconds: 20, randomDelay: true, emojiPoolVersion: 3, emojiOptions: ['💚', 'UANG MELEMAH 🐚'], emojiPool: ['💚'] } }) });
     assert.equal(adminSaved.status, 200);
+    assert.ok(adminSaved.payload.bot.storySettings.emojiOptions.includes('UANG MELEMAH 🐚'), 'entri teks gabung harus diterima endpoint Kontrol Bot');
     assert.equal(adminSaved.payload.bot.mode, 'readonly');
     assert.equal(adminSaved.payload.bot.online24, false);
     assert.equal(adminSaved.payload.bot.storySettings.autoReaction, false);

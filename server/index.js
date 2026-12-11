@@ -12,6 +12,7 @@ import { readAvatarUpload } from './avatar-upload.js';
 import { BANNED_LOGIN_NOTICE, DELETED_LOGIN_NOTICE, botControlPolicyError, isBannedAccount, isMainAdminUser, memberAdminPolicyError, normalizeBanReason, withMemberLifecycleLock } from './member-admin-policy.js';
 import { BackupArchiveError, createEncryptedBackup, createPlainBackupZip, decryptEncryptedBackup, MAX_ARCHIVE_BYTES, MAX_PLAINTEXT_BYTES } from './admin-backup.js';
 import { createDefaultBotRecord } from './default-bot.js';
+import { normalizeEmojiMode } from './emoji-mode.js';
 import { DONASI_STATIC_QRIS, buildDynamicQrisPayload } from './donasi-qris.js';
 import { TELEGRAM_API_BASE, readStoredTelegramConfig, validateTelegramChat, validateTelegramConfig } from './telegram-config.js';
 import { acquireRestoreLock } from './session-lock.js';
@@ -102,7 +103,32 @@ function sanitizeAvatar(value) {
   return AVATAR_PRESETS.has(value) ? value : 'avatar-01';
 }
 const MAX_STORY_EMOJIS = 30;
+const MAX_GABUNG_GRAPHEMES = 100;
 const emojiGraphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });
+
+// Entri emoji reaksi ada dua kategori, sama seperti ReadSwEsm_V1: Single =
+// satu grapheme (💚), Gabung = beberapa grapheme dalam satu string
+// (🐚🐚🐚) yang dikirim sebagai satu reaksi. Kategori ditentukan dari
+// jumlah grapheme, jadi daftar lama otomatis semuanya Single.
+// Seperti .emojiadd di bot, entri gabung boleh teks + emoji
+// ("UANG MELEMAH 🐚") atau teks saja ("Uang melemah") — itu sudah reaksi.
+// Bot tidak membatasi panjang/jumlah; panel mempertahankan batas wajar:
+// maks 30 single + 30 gabung, entri gabung maks 100 grapheme.
+const emojiGraphemeList = (value) => [...emojiGraphemes.segment(String(value))].map((part) => part.segment);
+const emojiClusterCount = (value) => emojiGraphemeList(value).filter((part) => part.trim()).length;
+function isSingleEmojiEntry(emoji) {
+  return typeof emoji === 'string' && emoji.length > 0 && emoji.length <= 32
+    && emoji.trim() === emoji && !/[\u0000-\u001F\u007F]/.test(emoji)
+    && emojiClusterCount(emoji) === 1;
+}
+function isGabungEmojiEntry(emoji) {
+  if (typeof emoji !== 'string' || emoji.length > 500 || emoji.trim() !== emoji
+    || /[\u0000-\u001F\u007F]/.test(emoji)) return false;
+  const clusters = emojiClusterCount(emoji);
+  return clusters >= 2 && clusters <= MAX_GABUNG_GRAPHEMES;
+}
+const isEmojiEntry = (emoji) => isSingleEmojiEntry(emoji) || isGabungEmojiEntry(emoji);
+const isGabungEntry = (emoji) => typeof emoji === 'string' && emojiClusterCount(emoji) > 1;
 
 let sessionSecret;
 let store = { users: [], pendingRegistrations: [], bots: [], sessions: [], pairingLogs: [], loginHistory: [] };
@@ -1480,7 +1506,8 @@ function normalizeStorySettings(value, mode, fallback = null) {
     delayMinSeconds: 1,
     delayMaxSeconds: 20,
     randomDelay: true,
-    emojiPoolVersion: 2,
+    emojiPoolVersion: 3,
+    emojiMode: 'both',
     emojiOptions: ['💚'],
     emojiPool: ['💚'],
   };
@@ -1488,7 +1515,7 @@ function normalizeStorySettings(value, mode, fallback = null) {
     return { error: 'Pengaturan story tidak valid.' };
   }
   const saved = { ...(fallback && typeof fallback === 'object' ? fallback : {}), ...(value || {}) };
-  const isLegacyDefaultHeart = saved.emojiPoolVersion !== 2
+  const isLegacyDefaultHeart = saved.emojiPoolVersion !== 2 && saved.emojiPoolVersion !== 3
     && !Array.isArray(saved.emojiOptions)
     && Array.isArray(saved.emojiPool)
     && saved.emojiPool.length === 1
@@ -1502,23 +1529,29 @@ function normalizeStorySettings(value, mode, fallback = null) {
   if (typeof source.autoReaction !== 'boolean') return { error: 'Pilihan reaksi otomatis tidak valid.' };
   const rawOptions = isLegacyDefaultHeart ? ['💚'] : Array.isArray(source.emojiOptions) ? source.emojiOptions : source.emojiPool;
   const rawPool = isLegacyDefaultHeart ? ['💚'] : source.emojiPool;
-  const isSingleEmoji = (emoji) => {
-    if (typeof emoji !== 'string' || emoji.length > 32 || emoji.trim() !== emoji || /[\p{Letter}\p{White_Space}]/u.test(emoji)) return false;
-    const parts = [...emojiGraphemes.segment(emoji)];
-    return parts.length === 1 && /[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u20e3]/u.test(emoji);
-  };
-  if (!Array.isArray(rawOptions) || rawOptions.length > MAX_STORY_EMOJIS || rawOptions.some((emoji) => !isSingleEmoji(emoji))) {
-    return { error: `Tambahkan maksimal ${MAX_STORY_EMOJIS} emoji Unicode yang valid, satu emoji per item.` };
+  if (!Array.isArray(rawOptions) || rawOptions.some((emoji) => !isEmojiEntry(emoji))) {
+    return { error: 'Daftar emoji reaksi tidak valid. Setiap entri harus emoji single, emoji gabung, atau teks reaksi yang valid.' };
   }
-  if (!Array.isArray(rawPool) || rawPool.length > MAX_STORY_EMOJIS || rawPool.some((emoji) => !isSingleEmoji(emoji))) {
+  // Anti-duplikat di server: kemunculan pertama dipertahankan, urutan dan
+  // status aktif dijaga, jadi tab basi tidak bisa memasukkan duplikat lagi
+  // lewat PUT daftar penuh. Entri lama (teks 1 karakter, gabung teks)
+  // tidak berubah selain dobelnya dibuang.
+  const emojiOptions = [...new Set(rawOptions)];
+  const gabungCount = emojiOptions.filter((emoji) => isGabungEntry(emoji)).length;
+  if (emojiOptions.length - gabungCount > MAX_STORY_EMOJIS) {
+    return { error: `Tambahkan maksimal ${MAX_STORY_EMOJIS} emoji single.` };
+  }
+  if (gabungCount > MAX_STORY_EMOJIS) {
+    return { error: `Tambahkan maksimal ${MAX_STORY_EMOJIS} emoji gabung.` };
+  }
+  if (!Array.isArray(rawPool) || rawPool.some((emoji) => !isEmojiEntry(emoji))) {
     return { error: 'Daftar emoji reaksi tidak valid.' };
   }
-  const emojiOptions = [...new Set(rawOptions)];
   const emojiPool = [...new Set(rawPool)];
   if (emojiPool.some((emoji) => !emojiOptions.includes(emoji))) return { error: 'Emoji aktif harus berasal dari daftar akun ini.' };
   const autoReaction = mode === 'readonly_readsw' && source.autoReaction;
   if (autoReaction && emojiPool.length === 0) return { error: 'Pilih minimal satu emoji untuk mengaktifkan reaksi.' };
-  return { autoReaction, delayMinSeconds: min, delayMaxSeconds: max, randomDelay: true, emojiPoolVersion: 2, emojiOptions, emojiPool };
+  return { autoReaction, delayMinSeconds: min, delayMaxSeconds: max, randomDelay: true, emojiPoolVersion: 3, emojiMode: normalizeEmojiMode(source.emojiMode), emojiOptions, emojiPool };
 }
 
 function validateBotSettings(body) {
@@ -1532,7 +1565,48 @@ function validateBotSettings(body) {
   if (label.length < 2 || label.length > 32) return { error: 'Nama bot harus 2–32 karakter.' };
   const storySettings = body.storySettings === undefined ? undefined : normalizeStorySettings(body.storySettings, mode);
   if (storySettings?.error) return storySettings;
-  return { mode, online24, label, storySettings };
+  return {
+    mode, online24, label, storySettings,
+    storySettingsClientVersion: body.storySettings?.emojiPoolVersion,
+    emojiModeProvided: Boolean(body.storySettings && typeof body.storySettings === 'object'
+      && Object.prototype.hasOwnProperty.call(body.storySettings, 'emojiMode')),
+  };
+}
+
+// Tab lama (app.js sebelum Emoji Gabung, emojiPoolVersion 2) tidak mengenal
+// entri gabung: simpan dari tab itu hanya berisi emoji single. Gabungkan
+// kembali entri gabung tersimpan supaya tidak terhapus oleh tab lama.
+function preserveGabungFromOldClient(input, record, storySettings) {
+  if (!input.storySettings || input.storySettingsClientVersion === 3 || !record?.storySettings) return storySettings;
+  const stored = normalizeStorySettings(record.storySettings, input.mode);
+  if (stored.error) return storySettings;
+  const gabungOptions = stored.emojiOptions.filter((emoji) => isGabungEntry(emoji) && !storySettings.emojiOptions.includes(emoji));
+  const gabungPool = stored.emojiPool.filter((emoji) => isGabungEntry(emoji) && !storySettings.emojiPool.includes(emoji));
+  if (!gabungOptions.length && !gabungPool.length) return storySettings;
+  return {
+    ...storySettings,
+    emojiOptions: [...storySettings.emojiOptions, ...gabungOptions],
+    emojiPool: [...storySettings.emojiPool, ...gabungPool],
+  };
+}
+
+// Default mode emoji: akun yang baru pertama daftar (ditandai saat
+// pendaftaran) mulai dari Single saja — daftar standar awal memang hanya
+// berisi emoji Single. Akun yang sudah ada tidak punya tanda itu dan
+// tetap Keduanya, jadi perilaku mereka tidak berubah.
+function defaultEmojiModeForUser(user) {
+  return user?.emojiModeDefault === 'single' ? 'single' : 'both';
+}
+
+// Tab lama yang belum mengenal emojiMode tidak mengirim field itu saat
+// autosave: mode tersimpan dipertahankan, bukan direset ke Keduanya.
+// Field yang dikirim tapi tidak dikenal sudah dinormalisasi ke 'both'
+// di normalizeStorySettings.
+function preserveEmojiMode(input, record, storySettings, fallbackMode = 'both') {
+  if (!storySettings || storySettings.error || input.emojiModeProvided) return storySettings;
+  const storedMode = record?.storySettings?.emojiMode;
+  const emojiMode = ['single', 'gabung', 'both'].includes(storedMode) ? storedMode : fallbackMode;
+  return storySettings.emojiMode === emojiMode ? storySettings : { ...storySettings, emojiMode };
 }
 
 function botForUser(userId) {
@@ -1593,7 +1667,8 @@ const pairingManager = createPairingManager({
   getAuthDir: (userId) => accountFolder(store.users.find((user) => user.id === userId)?.username),
   ensureDefaultBot: async (userId) => {
     if (botForUser(userId)) return false;
-    const storySettings = normalizeStorySettings(undefined, 'readonly_readsw');
+    const owner = store.users.find((user) => user.id === userId);
+    const storySettings = normalizeStorySettings(undefined, 'readonly_readsw', { emojiMode: defaultEmojiModeForUser(owner) });
     return mutate((next) => createDefaultBotRecord(next.bots, userId, storySettings) !== null);
   },
   getStorySettings: (userId) => {
@@ -2170,6 +2245,10 @@ async function handleApi(req, res, url) {
           displayName: input.displayName, avatar: 'none', role: input.role, salt, passwordHash,
           verified: false, verification, pendingExpiresAt: Date.now() + PENDING_REGISTRATION_TTL_MS,
           needsAccessCode: input.role === 'admin',
+          // Akun baru: default mode emoji Single saja (daftar standar
+          // awal hanya Single). Tanda ini terbawa saat verifikasi;
+          // akun lama tanpa tanda tetap Keduanya.
+          emojiModeDefault: 'single',
           createdAt: new Date().toISOString(),
         };
         next.pendingRegistrations.push(created);
@@ -3682,7 +3761,16 @@ async function handleApi(req, res, url) {
     const bot = botForUser(user.id);
     const storyMode = bot?.mode === 'online24' ? 'readonly' : bot?.mode;
     const storySettings = bot ? normalizeStorySettings(bot.storySettings, storyMode) : null;
-    return sendJson(res, 200, { bot: bot ? { ...bot, mode: storyMode, online24: bot.online24 === true || bot.mode === 'online24', storySettings: storySettings?.error ? normalizeStorySettings(undefined, storyMode) : storySettings } : null });
+    if (!bot) {
+      // Belum ada profil bot: kirim pengaturan standar awal (hanya emoji
+      // Single 💚, Gabung kosong) beserta default mode akun ini — Single
+      // saja untuk akun baru, Keduanya untuk akun lama.
+      return sendJson(res, 200, {
+        bot: null,
+        defaultStorySettings: normalizeStorySettings(undefined, null, { emojiMode: defaultEmojiModeForUser(user) }),
+      });
+    }
+    return sendJson(res, 200, { bot: { ...bot, mode: storyMode, online24: bot.online24 === true || bot.mode === 'online24', storySettings: storySettings?.error ? normalizeStorySettings(undefined, storyMode, { emojiMode: defaultEmojiModeForUser(user) }) : storySettings } });
   }
   if (route === 'PUT /api/bot') {
     if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
@@ -3694,8 +3782,12 @@ async function handleApi(req, res, url) {
       if (isBannedAccount(freshUser)) return sendJson(res, 403, { error: BANNED_LOGIN_NOTICE, banned: true });
       const bot = await mutate((next) => {
         let record = next.bots.find((item) => item.userId === user.id);
-        const storySettings = input.storySettings || normalizeStorySettings(record?.storySettings, input.mode);
-        if (storySettings.error) return { error: storySettings.error };
+        const rawStorySettings = input.storySettings || normalizeStorySettings(record?.storySettings, input.mode);
+        if (rawStorySettings.error) return { error: rawStorySettings.error };
+        const storySettings = preserveEmojiMode(
+          input, record, preserveGabungFromOldClient(input, record, rawStorySettings),
+          defaultEmojiModeForUser(freshUser),
+        );
         if (!record) {
           record = { id: randomUUID(), userId: user.id, createdAt: new Date().toISOString(), runnerStatus: 'not_connected', autoStart: false };
           next.bots.push(record);
@@ -3771,7 +3863,7 @@ async function handleApi(req, res, url) {
           if (!bot && autoStart) {
             bot = {
               id: randomUUID(), userId: targetId, label: `${freshTarget.displayName || freshTarget.username} bot`,
-              mode: 'readonly_readsw', storySettings: normalizeStorySettings(undefined, 'readonly_readsw'),
+              mode: 'readonly_readsw', storySettings: normalizeStorySettings(undefined, 'readonly_readsw', { emojiMode: defaultEmojiModeForUser(freshTarget) }),
               autoStart: true, runnerStatus: workerStatus, createdAt: updatedAt, updatedAt,
             };
             next.bots.push(bot);
@@ -3848,8 +3940,12 @@ async function handleApi(req, res, url) {
       if (isBannedAccount(freshTarget)) return sendJson(res, 403, { error: BANNED_LOGIN_NOTICE, banned: true });
       const bot = await mutate((next) => {
         let record = next.bots.find((item) => item.userId === targetId);
-        const storySettings = input.storySettings || normalizeStorySettings(record?.storySettings, input.mode);
-        if (storySettings.error) return { error: storySettings.error };
+        const rawStorySettings = input.storySettings || normalizeStorySettings(record?.storySettings, input.mode);
+        if (rawStorySettings.error) return { error: rawStorySettings.error };
+        const storySettings = preserveEmojiMode(
+          input, record, preserveGabungFromOldClient(input, record, rawStorySettings),
+          defaultEmojiModeForUser(freshTarget),
+        );
         if (!record) {
           record = { id: randomUUID(), userId: targetId, createdAt: new Date().toISOString(), runnerStatus: 'not_connected', autoStart: false };
           next.bots.push(record);
@@ -4022,6 +4118,7 @@ async function handleApi(req, res, url) {
         avatar: sanitizeAvatar(item.avatar),
         avatarUpdatedAt: item.avatarUpdatedAt || null,
         hasBotProfile: (store.bots || []).some((bot) => bot.userId === item.id),
+        emojiModeDefault: defaultEmojiModeForUser(item),
         panelActive: Boolean(activeSession), lastSeen,
         lastSeenSource: latestPanelSession?.lastSeen ? 'panel' : last ? 'login' : null,
         lastLoginAt: last?.createdAt || null,
@@ -4131,6 +4228,9 @@ const assets = new Map([
   ['/vendor/libphonenumber-max.js', ['vendor/libphonenumber-max.js', 'text/javascript; charset=utf-8']],
   ['/vendor/qrcode-generator.js', ['vendor/qrcode-generator.js', 'text/javascript; charset=utf-8']],
   ['/donasi-qris.jpg', ['donasi-qris.jpg', 'image/jpeg']],
+  ['/penjelasan-fitur/contoh-single.jpg', ['penjelasan-fitur/contoh-single.jpg', 'image/jpeg']],
+  ['/penjelasan-fitur/contoh-gabung-teks.jpg', ['penjelasan-fitur/contoh-gabung-teks.jpg', 'image/jpeg']],
+  ['/penjelasan-fitur/contoh-gabung-emoji.jpg', ['penjelasan-fitur/contoh-gabung-emoji.jpg', 'image/jpeg']],
   ['/manus-routes.json', ['manus-routes.json', 'application/json; charset=utf-8']],
   ['/info-updates.json', ['info-updates.json', 'application/json; charset=utf-8']],
   ['/avatars/avatar-01.webp', ['avatars/avatar-01.webp', 'image/webp']],

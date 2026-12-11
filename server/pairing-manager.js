@@ -9,6 +9,7 @@ import { acquireSessionLock, SessionLockError } from './session-lock.js';
 import { useSingleFileAuthState } from './single-file-auth.js';
 import { createStoryBacklog } from './story-backlog.js';
 import { getWhatsAppProxyAgent } from './proxy-agent.js';
+import { filterEmojiPoolByMode, normalizeEmojiMode } from './emoji-mode.js';
 
 const PAIRING_CODE_TTL_MS = 180_000;
 const PAIRING_REQUEST_DELAY_MS = 7_000;
@@ -1060,7 +1061,15 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
       autoReaction: profile.mode === 'readonly_readsw' && settings.autoReaction === true,
       delayMinSeconds: min,
       delayMaxSeconds: max,
-      emojiPool: Array.isArray(settings.emojiPool) ? settings.emojiPool.filter((emoji) => typeof emoji === 'string').slice(0, 12) : [],
+      // Pool = entri aktif dari kategori yang dipilih mode emoji akun
+      // (Single saja / Gabung saja / Keduanya; maks 30 + 30). Mode dibaca
+      // dari store tiap event story, jadi ganti mode langsung berlaku
+      // untuk story berikutnya tanpa restart. Kategori terpilih kosong
+      // berarti pool kosong: tidak ada reaksi dan tidak fallback ke
+      // kategori lain. Entri gabung dikirim utuh sebagai satu reaksi,
+      // sama seperti ReadSwEsm_V1.
+      emojiMode: normalizeEmojiMode(settings.emojiMode),
+      emojiPool: filterEmojiPoolByMode(settings.emojiPool, settings.emojiMode).slice(0, 60),
     };
   }
 

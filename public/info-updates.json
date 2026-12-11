@@ -1,6 +1,69 @@
 {
-  "updatedAt": "2026-12-11T13.14:00+07:00",
+  "updatedAt": "2026-12-11T18.57:00+07:00",
   "updates": [
+    {
+      "day": "Jumat, 11 Des 2026",
+      "time": "18.57 WIB",
+      "title": "Halaman Penjelasan Fitur kini tersedia",
+      "tag": "Fitur baru",
+      "description": "Di menu kini ada halaman Penjelasan Fitur untuk semua akun yang login, termasuk member yang WhatsApp-nya belum tertaut. Isinya menjelaskan Read Only, ReadSW + ReactionSW, Online 24 Jam, Emoji Single, Emoji Gabung, dan Mode emoji aktif dalam spoiler berwarna sesuai konteks yang bisa dibuka-tutup, lengkap dengan teks tebal, miring, coret, kode sebaris, daftar bernomor dan berpoin, kutipan, serta ikon SVG dan rapi di HP maupun desktop. Bagian Emoji Single dan Emoji Gabung dilengkapi gambar contoh reaksi asli dengan keterangan yang akurat, supaya bedanya gampang dipahami sebelum mengatur Fitur Bot."
+    },
+    {
+      "day": "Jumat, 11 Des 2026",
+      "time": "17.38 WIB",
+      "title": "Penghitung emoji kini berikon dan tab mengikuti mode aktif",
+      "tag": "Fitur Bot",
+      "description": "Baris penghitung di bagian emoji Fitur Bot kini tampil sebagai tiga kartu rapi berikon — Single, Gabung, dan Total emoji — dengan angka yang selalu akurat dan berubah realtime, pas di layar HP maupun desktop. Tab kategori juga mengikuti mode emoji aktif secara realtime: mode Single saja menyembunyikan tab Emoji Gabung, mode Gabung saja menyembunyikan tab Emoji Single, dan mode Keduanya menampilkan dua-duanya. Kalau tab yang sedang terbuka ikut hilang, tampilan otomatis pindah ke tab yang tampil; tab Lihat semua dan pemilih mode selalu ada supaya gampang ganti balik."
+    },
+    {
+      "day": "Jumat, 11 Des 2026",
+      "time": "17.20 WIB",
+      "title": "Mode emoji aktif kini bisa dipilih: Single, Gabung, atau Keduanya",
+      "tag": "Fitur Bot",
+      "description": "Di bagian emoji Fitur Bot kini ada pilihan Mode emoji aktif: Single saja, Gabung saja, atau Keduanya. Ganti mode langsung berlaku realtime — tampilan, peringatan, redup di Lihat semua, dan pool reaksi worker untuk story berikutnya mengikuti mode baru tanpa restart bot dan tanpa reload halaman, tersimpan per akun dengan notifikasi di bawah. Kalau kategori terpilih kosong, bot tidak mengirim reaksi dan tidak diam-diam memakai kategori lain; panel memberi peringatan yang akurat. Akun yang baru pertama daftar mulai dari mode Single saja mengikuti daftar standar awal yang hanya berisi emoji Single, sedangkan akun yang sudah ada tetap Keduanya. Admin juga bisa melihat dan mengganti mode ini di editor Kontrol Bot."
+    },
+    {
+      "day": "Jumat, 11 Des 2026",
+      "time": "16.25 WIB",
+      "title": "Menghapus emoji kini ada notifikasi di bawah",
+      "tag": "Fitur Bot",
+      "description": "Menghapus entri emoji lewat tombol × — dari grid Emoji Single, grid Emoji Gabung, maupun daftar Lihat semua — kini memunculkan notifikasi di bawah yang menyebut entri yang dihapus. Notifikasinya tampil rapi dan pas di layar HP, dan penghapusan langsung tersimpan otomatis ke data akun yang sedang masuk secara realtime, tanpa perlu menekan Simpan sekarang. Penghitung Single, Gabung, dan Total langsung berubah mengikuti."
+    },
+    {
+      "day": "Jumat, 11 Des 2026",
+      "time": "15.58 WIB",
+      "title": "Kolom tambah Emoji Single kini bisa banyak emoji sekaligus",
+      "tag": "Fitur Bot",
+      "description": "Kolom tambah Emoji Single kini menerima banyak emoji sekaligus — tempel ☀️⭐⚡ tanpa pemisah langsung jadi tiga entri Single terpisah, dan pemisah koma, baris baru, atau spasi juga jalan. Teks di kolom Single tetap ditolak dengan notifikasi bawah yang akurat dan diarahkan ke tab Gabung; kalau input campuran emoji + teks, emoji yang sah ditambahkan sedangkan teksnya ditolak dan tetap di kolom supaya tidak hilang. Aturan tepat 1 emoji hanya berlaku untuk edit entri Single. Emoji Gabung tidak berubah: tetap bisa emoji, teks, atau gabungan keduanya. Entri duplikat kini ditolak dengan notifikasi bawah yang menyebut entrinya — berlaku saat menambah di Single maupun Gabung, duplikat di dalam satu tempelan, dan saat edit entri menjadi entri yang sudah ada. Entri-entri fitur emoji ini juga kini terhitung di kategori Fitur Bot di Pembaruan."
+    },
+    {
+      "day": "Jumat, 11 Des 2026",
+      "time": "15.48 WIB",
+      "title": "Emoji Single kini wajib 1 emoji saja",
+      "tag": "Fitur Bot",
+      "description": "Kolom Emoji Single kini hanya menerima 1 emoji per entri — teks atau gabungan ditolak dengan notifikasi bawah yang jelas dan diarahkan ke tab Gabung, tidak lagi berpindah diam-diam. Banyak emoji sekaligus tetap bisa dengan pemisah koma atau baris baru. Edit entri Single mengikuti aturan yang sama, sedangkan Emoji Gabung tetap bebas emoji, teks, atau gabungan keduanya."
+    },
+    {
+      "day": "Jumat, 11 Des 2026",
+      "time": "15.42 WIB",
+      "title": "Entri emoji kini bisa diedit, tombol × Lihat semua jelas terlihat",
+      "tag": "Fitur Bot",
+      "description": "Entri Emoji Single dan Emoji Gabung di Fitur Bot kini bisa diedit: ketuk pensil di chip, ubah isinya (bisa emoji, teks, atau gabungan keduanya), lalu Simpan perubahan — tersimpan ke akun dan muncul notifikasi di bawah sebagai konfirmasi. Kategori Single/Gabung ditentukan ulang dari isinya dan penghitung berubah realtime. Di overlay Lihat semua, tombol × tiap entri kini besar dan kontras sehingga jelas terlihat di desktop dan HP untuk menghapus langsung dari situ. Placeholder dan teks bantuan kolom tambah juga dibuat lebih jelas dan ringkas: isinya bisa emoji, teks, atau gabungan keduanya."
+    },
+    {
+      "day": "Jumat, 11 Des 2026",
+      "time": "15.23 WIB",
+      "title": "Emoji Gabung kini bisa teks + emoji seperti bot",
+      "tag": "Fitur Bot",
+      "description": "Kolom tambah Emoji Gabung di Fitur Bot kini menerima entri seperti .emojiadd di bot ReadSwEsm_V1: teks + emoji (mis. UANG MELEMAH 🐚), teks saja (mis. Uang melemah), dan beberapa entri sekaligus dipisahkan koma atau baris baru (mis. UANG RUPIAH MELEMAH 🐚, UANG BJIR jadi dua entri). Kategori Single atau Gabung ditentukan dari jumlah grapheme dari kolom mana pun, penghitung Single, Gabung, dan Total tetap berubah realtime, dan entri teks dikirim utuh sebagai satu reaksi. Di overlay Lihat semua, tiap entri kini bisa dihapus langsung dengan tombol ×."
+    },
+    {
+      "day": "Jumat, 11 Des 2026",
+      "time": "15.07 WIB",
+      "title": "Emoji reaksi kini ada kategori Single & Gabung",
+      "tag": "Fitur Bot",
+      "description": "Bagian emoji reaksi di Fitur Bot kini punya dua kategori seperti bot ReadSwEsm_V1: Emoji Single dan Emoji Gabung, dengan tab horizontal, grid dan kolom tambah masing-masing. Emoji gabung adalah beberapa emoji tanpa pemisah (mis. 🐚🐚🐚) yang tersimpan sebagai satu entri dan dikirim sebagai satu reaksi. Penghitung Single, Gabung, dan Total berubah realtime tiap tambah atau hapus, dan tombol Lihat semua menampilkan seluruh emoji beserta jumlah tiap kategori. Daftar emoji yang sudah ada menjadi kategori Single, jadi tidak ada emoji yang hilang."
+    },
     {
       "day": "Jumat, 11 Des 2026",
       "time": "13.14 WIB",

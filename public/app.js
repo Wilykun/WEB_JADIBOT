@@ -101,7 +101,20 @@ const modeDescriptions = {
   readonly_readsw: 'Tandai story sebagai dilihat lalu kirim emoji pilihan dengan delay acak.',
   online24: 'Kirim presence available berkala selama host persisten aktif.',
 };
-const DEFAULT_STORY_SETTINGS = { autoReaction: true, delayMinSeconds: 1, delayMaxSeconds: 20, emojiPoolVersion: 2, emojiOptions: ['💚'], emojiPool: ['💚'] };
+const DEFAULT_STORY_SETTINGS = { autoReaction: true, delayMinSeconds: 1, delayMaxSeconds: 20, emojiPoolVersion: 3, emojiMode: 'both', emojiOptions: ['💚'], emojiPool: ['💚'] };
+// Mode aktivasi emoji per akun: 'single' hanya entri Single yang dipakai
+// reaksi, 'gabung' hanya entri Gabung, 'both' keduanya. Akun lama tanpa
+// field ini = Keduanya; akun baru menerima default Single dari server.
+let selectedEmojiMode = 'both';
+const EMOJI_MODE_LABELS = { single: 'Single saja', gabung: 'Gabung saja', both: 'Keduanya' };
+function normalizeEmojiMode(value) {
+  return ['single', 'gabung', 'both'].includes(value) ? value : 'both';
+}
+function emojiModeAllows(emoji, mode = selectedEmojiMode) {
+  if (mode === 'single') return !isGabungEmoji(emoji);
+  if (mode === 'gabung') return isGabungEmoji(emoji);
+  return true;
+}
 
 const motivationQuote = document.querySelector('#motivation-quote');
 const motivationLines = [
@@ -156,51 +169,182 @@ for (const id of ['#story-delay-min', '#story-delay-max']) {
   }
 }
 
-function renderEmojiPool(options, selectedPool) {
-  const grid = document.querySelector('#story-emoji-grid');
-  const selected = new Set(Array.isArray(selectedPool) ? selectedPool : []);
+// Entri emoji reaksi dua kategori seperti ReadSwEsm_V1: Single = satu
+// grapheme, Gabung = beberapa grapheme dalam satu string yang dikirim
+// sebagai satu reaksi. Kategori ditentukan dari jumlah grapheme.
+// Entri gabung boleh teks + emoji ("UANG MELEMAH 🐚") atau teks saja
+// ("Uang melemah"), sama seperti .emojiadd di bot.
+function emojiGraphemeList(value) {
+  const text = String(value || '');
+  return typeof Intl.Segmenter === 'function'
+    ? [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(text)].map((part) => part.segment)
+    : [...text];
+}
+function emojiClusterCount(value) {
+  return emojiGraphemeList(value).filter((part) => part.trim()).length;
+}
+function isGabungEmoji(value) {
+  return emojiClusterCount(value) > 1;
+}
+// Satu entri Single = tepat 1 grapheme dan grapheme itu emoji
+// (huruf/digit polos bukan emoji; bendera dan keycap termasuk).
+// Kolom tambah Single boleh banyak entri begini sekaligus; edit entri
+// Single wajib tepat satu.
+function isSingleEmojiEntry(value) {
+  if (emojiClusterCount(value) !== 1) return false;
+  return /\p{Extended_Pictographic}/u.test(value)
+    || /^[\u{1F1E6}-\u{1F1FF}]{2}$/u.test(value)
+    || /^[0-9#*]\uFE0F?\u20E3$/u.test(value);
+}
+
+function renderEmojiChips(grid, entries, selected, emptyText) {
   grid.replaceChildren();
-  const unique = [...new Set(Array.isArray(options) ? options : [])];
-  const emojiCount = document.querySelector('#story-emoji-count');
-  if (emojiCount) emojiCount.textContent = `Total emoji: ${unique.length}`;
-  if (!unique.length) {
+  if (!entries.length) {
     const empty = document.createElement('small');
     empty.className = 'emoji-empty';
-    empty.textContent = 'Belum ada emoji. Tambahkan satu di bawah.';
+    empty.textContent = emptyText;
     grid.append(empty);
     return;
   }
-  for (const emoji of unique) {
+  for (const emoji of entries) {
+    const gabung = isGabungEmoji(emoji);
     const item = document.createElement('div');
-    item.className = 'emoji-item';
+    item.className = gabung ? 'emoji-item emoji-item-gabung' : 'emoji-item';
     const choice = document.createElement('button');
     choice.type = 'button';
-    choice.className = 'emoji-choice';
+    choice.className = gabung ? 'emoji-choice emoji-choice-gabung' : 'emoji-choice';
     choice.dataset.emoji = emoji;
-    choice.textContent = emoji;
+    choice.textContent = gabung ? `[${emoji}]` : emoji;
     choice.setAttribute('aria-pressed', String(selected.has(emoji)));
     choice.setAttribute('aria-label', `${emoji} ${selected.has(emoji) ? 'aktif' : 'nonaktif'}`);
     choice.classList.toggle('selected', selected.has(emoji));
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'emoji-edit';
+    edit.dataset.editEmoji = emoji;
+    edit.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
+    edit.setAttribute('aria-label', `Edit entri ${emoji}`);
+    edit.title = 'Edit entri';
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'emoji-remove';
     remove.dataset.removeEmoji = emoji;
     remove.textContent = '×';
     remove.setAttribute('aria-label', `Hapus emoji ${emoji} dari akun ini`);
-    item.append(choice, remove);
+    item.append(choice, edit, remove);
     grid.append(item);
   }
 }
 
+function renderEmojiPool(options, selectedPool) {
+  const selected = new Set(Array.isArray(selectedPool) ? selectedPool : []);
+  const unique = [...new Set(Array.isArray(options) ? options : [])];
+  const singles = unique.filter((emoji) => !isGabungEmoji(emoji));
+  const gabung = unique.filter((emoji) => isGabungEmoji(emoji));
+  renderEmojiChips(document.querySelector('#story-emoji-grid'), singles, selected, 'Belum ada emoji. Tambahkan satu di bawah.');
+  renderEmojiChips(document.querySelector('#story-emoji-gabung-grid'), gabung, selected, 'Belum ada entri gabung. Tambahkan emoji, teks, atau gabungan keduanya di bawah.');
+  const emojiCount = document.querySelector('#story-emoji-count');
+  if (emojiCount) {
+    // Penghitung 3 kartu berikon SVG (Single · Gabung · Total emoji);
+    // angka diisi per kartu, aria-label menjaga bacaan lengkapnya.
+    const countSingle = document.querySelector('#story-emoji-count-single');
+    const countGabung = document.querySelector('#story-emoji-count-gabung');
+    const countTotal = document.querySelector('#story-emoji-count-total');
+    if (countSingle) countSingle.textContent = String(singles.length);
+    if (countGabung) countGabung.textContent = String(gabung.length);
+    if (countTotal) countTotal.textContent = String(unique.length);
+    emojiCount.setAttribute('aria-label', `Single: ${singles.length} · Gabung: ${gabung.length} · Total emoji: ${unique.length}`);
+  }
+  const singleCount = document.querySelector('#story-emoji-single-count');
+  if (singleCount) singleCount.textContent = String(singles.length);
+  const gabungCount = document.querySelector('#story-emoji-gabung-count');
+  if (gabungCount) gabungCount.textContent = String(gabung.length);
+  syncEmojiModeUi(unique, selected);
+}
+
+// Pemilih mode + petunjuk akurat: kategori terpilih yang kosong berarti
+// bot tidak mengirim reaksi (tidak fallback ke kategori lain), dan entri
+// kategori lain yang tersimpan diberi tahu belum aktif sampai mode diganti.
+// Tab kategori mengikuti mode aktif secara realtime: mode Single saja
+// menyembunyikan tab + panel Gabung, mode Gabung saja menyembunyikan tab
+// + panel Single, Keduanya menampilkan dua-duanya. Tab Lihat semua dan
+// pemilih mode selalu tampil. Kalau tab yang sedang terbuka ikut hilang,
+// otomatis pindah ke tab yang tampil.
+function activateEmojiTab(target) {
+  document.querySelectorAll('[data-emoji-tab]').forEach((item) => {
+    const active = item.dataset.emojiTab === target;
+    item.classList.toggle('is-active', active);
+    item.setAttribute('aria-selected', String(active));
+  });
+  document.querySelector('#story-emoji-panel-single')?.classList.toggle('hidden', target !== 'single');
+  document.querySelector('#story-emoji-panel-gabung')?.classList.toggle('hidden', target !== 'gabung');
+}
+function syncEmojiTabsVisibility() {
+  const showSingle = selectedEmojiMode !== 'gabung';
+  const showGabung = selectedEmojiMode !== 'single';
+  document.querySelector('#story-emoji-tab-single')?.classList.toggle('hidden', !showSingle);
+  document.querySelector('#story-emoji-tab-gabung')?.classList.toggle('hidden', !showGabung);
+  const activeTab = document.querySelector('[data-emoji-tab].is-active')?.dataset.emojiTab;
+  if ((activeTab === 'single' && !showSingle) || (activeTab === 'gabung' && !showGabung) || !activeTab) {
+    activateEmojiTab(showSingle ? 'single' : 'gabung');
+  } else {
+    // Panel kategori yang disembunyikan mode tidak boleh tetap tampil.
+    document.querySelector('#story-emoji-panel-single')?.classList.toggle('hidden', activeTab !== 'single');
+    document.querySelector('#story-emoji-panel-gabung')?.classList.toggle('hidden', activeTab !== 'gabung');
+  }
+  // Teks bantuan kolom Single tidak menunjuk tab yang sedang hilang:
+  // pada mode Single saja tab Gabung tersembunyi, jadi dijelaskan cara
+  // membukanya lewat pemilih mode.
+  const singleHelp = document.querySelector('#story-emoji-help');
+  if (singleHelp) {
+    singleHelp.textContent = selectedEmojiMode === 'single'
+      ? 'Emoji saja, boleh banyak sekaligus — tempel beberapa emoji (mis. ☀️⭐⚡) atau pisahkan dengan koma/baris baru. Teks masuk kategori Gabung — ganti mode ke Gabung saja atau Keduanya untuk membukanya. Langsung tersimpan.'
+      : 'Emoji saja, boleh banyak sekaligus — tempel beberapa emoji (mis. ☀️⭐⚡) atau pisahkan dengan koma/baris baru. Teks masuk tab Gabung. Langsung tersimpan.';
+  }
+}
+// Akhiran penjelasan saat teks ditolak di kolom Single: pada mode Single
+// saja tab Gabung sedang hilang, jadi sebut cara membukanya.
+function gabungTabHintSuffix() {
+  return selectedEmojiMode === 'single' ? ' — ganti mode ke Gabung saja atau Keduanya untuk membukanya' : '';
+}
+function syncEmojiModeUi(options, selectedPool) {
+  document.querySelectorAll('[data-emoji-mode]').forEach((button) => {
+    const active = button.dataset.emojiMode === selectedEmojiMode;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  syncEmojiTabsVisibility();
+  const warning = document.querySelector('#story-emoji-mode-warning');
+  if (!warning) return;
+  const entries = Array.isArray(options) ? options : [];
+  const pool = selectedPool instanceof Set ? selectedPool : new Set(selectedPool || []);
+  const activeSingles = entries.filter((emoji) => !isGabungEmoji(emoji) && pool.has(emoji)).length;
+  const activeGabung = entries.filter((emoji) => isGabungEmoji(emoji) && pool.has(emoji)).length;
+  const hasSingles = entries.some((emoji) => !isGabungEmoji(emoji));
+  const hasGabung = entries.some((emoji) => isGabungEmoji(emoji));
+  let text = '';
+  if (selectedEmojiMode === 'single' && activeSingles === 0) {
+    text = 'Mode Single saja aktif, tetapi belum ada entri Single yang aktif — bot tidak mengirim reaksi sampai ada Single aktif atau mode diganti. Entri Gabung tidak dipakai pada mode ini.';
+  } else if (selectedEmojiMode === 'gabung' && activeGabung === 0) {
+    text = 'Mode Gabung saja aktif, tetapi belum ada entri Gabung yang aktif — bot tidak mengirim reaksi sampai ada Gabung aktif atau mode diganti. Entri Single tidak dipakai pada mode ini.';
+  } else if (selectedEmojiMode === 'single' && hasGabung) {
+    text = 'Mode Single saja: reaksi hanya dari entri Single aktif. Entri Gabung tersimpan tetapi belum aktif — ganti mode ke Gabung saja atau Keduanya agar Gabung dipakai.';
+  } else if (selectedEmojiMode === 'gabung' && hasSingles) {
+    text = 'Mode Gabung saja: reaksi hanya dari entri Gabung aktif. Entri Single tersimpan tetapi belum aktif — ganti mode ke Single saja atau Keduanya agar Single dipakai.';
+  }
+  warning.textContent = text;
+  warning.classList.toggle('hidden', !text);
+}
+
 function applyStorySettings(settings, mode = selectedMode) {
   const raw = settings || {};
-  const legacyDefault = raw.emojiPoolVersion !== 2 && !Array.isArray(raw.emojiOptions)
+  const legacyDefault = raw.emojiPoolVersion !== 2 && raw.emojiPoolVersion !== 3 && !Array.isArray(raw.emojiOptions)
     && Array.isArray(raw.emojiPool) && raw.emojiPool.length === 1 && raw.emojiPool[0] === '❤️';
   const values = { ...DEFAULT_STORY_SETTINGS, ...raw };
   if (legacyDefault) {
     values.emojiOptions = ['💚'];
     values.emojiPool = ['💚'];
-    values.emojiPoolVersion = 2;
+    values.emojiPoolVersion = 3;
   }
   const min = Math.min(20, Math.max(1, Number(values.delayMinSeconds) || 1));
   const max = Math.min(20, Math.max(min, Number(values.delayMaxSeconds) || 20));
@@ -209,6 +353,7 @@ function applyStorySettings(settings, mode = selectedMode) {
   const reaction = document.querySelector('#story-reaction-enabled');
   reaction.checked = mode === 'readonly_readsw' && (typeof values.autoReaction === 'boolean' ? values.autoReaction : true);
   reaction.disabled = false;
+  selectedEmojiMode = normalizeEmojiMode(values.emojiMode);
   const options = Array.isArray(values.emojiOptions) ? values.emojiOptions : values.emojiPool;
   renderEmojiPool(options, Array.isArray(values.emojiPool) ? values.emojiPool : DEFAULT_STORY_SETTINGS.emojiPool);
   syncStoryEmojiNotice();
@@ -220,7 +365,8 @@ function readStorySettings() {
     delayMinSeconds: Number(document.querySelector('#story-delay-min').value),
     delayMaxSeconds: Number(document.querySelector('#story-delay-max').value),
     randomDelay: true,
-    emojiPoolVersion: 2,
+    emojiPoolVersion: 3,
+    emojiMode: selectedEmojiMode,
     emojiOptions: [...document.querySelectorAll('.emoji-choice')].map((button) => button.dataset.emoji),
     emojiPool: [...document.querySelectorAll('.emoji-choice.selected')].map((button) => button.dataset.emoji),
   };
@@ -381,30 +527,79 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !document.querySelector('#info-update-notice-overlay')?.classList.contains('hidden')) hideInfoUpdateNoticeModal();
 });
 
-function isSingleEmoji(value) {
-  const emoji = String(value || '').trim().normalize('NFC');
-  if (!emoji || emoji.length > 32 || /[\p{Letter}\p{White_Space}]/u.test(emoji)) return false;
-  const graphemes = typeof Intl.Segmenter === 'function'
-    ? [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(emoji)]
-    : [...emoji].map((segment) => ({ segment }));
-  return graphemes.length === 1 && /[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u20e3]/u.test(emoji);
+// Validasi entri reaksi, sama persis dengan validator server: Single =
+// 1 grapheme, Gabung = 2..100 grapheme; teks diterima (bot tidak
+// membatasi, panel mempertahankan batas wajar ini).
+function isValidEmojiEntry(value) {
+  if (typeof value !== 'string' || !value || value.trim() !== value) return false;
+  if (/[\u0000-\u001F\u007F]/.test(value)) return false;
+  const clusters = emojiClusterCount(value);
+  if (clusters === 1) return value.length <= 32;
+  return clusters >= 2 && clusters <= 100 && value.length <= 500;
 }
 
-function parseEmojiBatch(value) {
-  const parts = String(value || '').split(/[\s,，、;；]+/u).filter(Boolean);
-  const emojis = [];
+// Parser kolom tambah emoji, meniru _parseEmojiInput ReadSwEsm_V1:
+// antar-entri dipisahkan koma atau baris baru. Segmen berspasi yang semua
+// tokennya satu grapheme dipecah jadi entri single sendiri-sendiri
+// ("🐚 🐚 🐚" = 3 single); selain itu segmen utuh jadi satu entri
+// ("UANG RUPIAH MELEMAH 🐚" = 1 gabung, "🐚🐚🐚" = 1 gabung).
+// Kategori tiap entri diturunkan dari jumlah grapheme, dari kolom mana pun.
+function parseEmojiInput(value) {
+  const segments = String(value || '').split(/[\n\r,，、]+/u).map((segment) => segment.trim()).filter(Boolean);
+  const entries = [];
   const invalid = [];
-  const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('en', { granularity: 'grapheme' }) : null;
-  for (const part of parts) {
-    if (isSingleEmoji(part)) {
-      emojis.push(part.normalize('NFC'));
+  const duplicateEntries = [];
+  for (const segment of segments) {
+    let parts;
+    if (/\s/.test(segment)) {
+      const tokens = segment.split(/\s+/u).filter(Boolean);
+      const allSingle = tokens.every((token) => emojiClusterCount(token) === 1);
+      parts = allSingle ? tokens : [segment];
+    } else {
+      parts = [segment];
+    }
+    for (const part of parts) {
+      const entry = part.normalize('NFC');
+      if (!isValidEmojiEntry(entry)) invalid.push(part);
+      else if (entries.includes(entry)) duplicateEntries.push(entry);
+      else entries.push(entry);
+    }
+  }
+  return { entries, invalid, duplicateEntries: [...new Set(duplicateEntries)] };
+}
+
+// Parser kolom tambah Single: emoji saja, tapi boleh banyak sekaligus.
+// Tempel ☀️⭐⚡ tanpa pemisah dipecah per grapheme jadi entri Single
+// sendiri-sendiri; koma/baris baru/spasi juga pemisah. Teks (huruf/
+// digit/kata) dikumpulkan sebagai rejected supaya bisa diberitahukan
+// akurat dan tetap di kolom, bukan hilang diam-diam. Aturan "tepat 1
+// emoji" hanya untuk EDIT entri Single, bukan kolom tambah ini.
+function parseSingleEmojiInput(value) {
+  const entries = [];
+  const rejected = [];
+  let textRun = '';
+  const flushText = () => {
+    if (textRun) rejected.push(textRun);
+    textRun = '';
+  };
+  for (const grapheme of emojiGraphemeList(String(value || '').normalize('NFC'))) {
+    if (!grapheme.trim() || /[,，、]/u.test(grapheme)) {
+      flushText();
       continue;
     }
-    const clusters = segmenter ? [...segmenter.segment(part)].map((item) => item.segment) : [...part];
-    if (clusters.length > 1 && clusters.every(isSingleEmoji)) emojis.push(...clusters.map((emoji) => emoji.normalize('NFC')));
-    else invalid.push(part);
+    if (isSingleEmojiEntry(grapheme)) {
+      flushText();
+      entries.push(grapheme);
+    } else if (!/[\u0000-\u001F\u007F]/u.test(grapheme)) {
+      textRun += grapheme;
+    } else {
+      flushText();
+    }
   }
-  return { emojis: [...new Set(emojis)], invalid };
+  flushText();
+  const unique = [...new Set(entries)];
+  const duplicateEntries = [...new Set(entries.filter((entry, index) => entries.indexOf(entry) !== index))];
+  return { entries: unique, rejected, duplicateEntries };
 }
 
 applyStorySettings(DEFAULT_STORY_SETTINGS, null);
@@ -970,11 +1165,13 @@ function renderPlanCardStatuses() {
     status.textContent = active ? '✓ Aktif' : 'Tidak aktif';
   });
 }
-function applyBot(bot) {
+function applyBot(bot, defaultStorySettings = null) {
   selectedMode = bot?.mode === 'online24' ? 'readonly' : bot?.mode || null;
   const online24 = bot?.online24 === true || bot?.mode === 'online24';
   workerAutoStart = bot?.autoStart === true;
-  applyStorySettings(bot?.storySettings || DEFAULT_STORY_SETTINGS, selectedMode);
+  // Akun tanpa profil bot memakai pengaturan standar dari server —
+  // termasuk default mode Single untuk akun yang baru daftar.
+  applyStorySettings(bot?.storySettings || defaultStorySettings || DEFAULT_STORY_SETTINGS, selectedMode);
   document.querySelectorAll('[data-plan-card]').forEach((card) => {
     card.classList.toggle('selected', card.dataset.planCard === selectedMode);
     const button = card.querySelector('.select-plan');
@@ -1061,7 +1258,7 @@ function syncBotLinkNotice() {
     button.classList.toggle('is-locked', locked);
     button.setAttribute('aria-disabled', String(locked));
   });
-  document.querySelectorAll('#story-delay-min, #story-delay-max, #story-reaction-enabled, #story-emoji-input, #story-emoji-add, #save-story-settings, #story-emoji-grid button').forEach((control) => {
+  document.querySelectorAll('#story-delay-min, #story-delay-max, #story-reaction-enabled, #story-emoji-input, #story-emoji-add, #story-emoji-gabung-input, #story-emoji-gabung-add, #save-story-settings, #story-emoji-grid button, #story-emoji-gabung-grid button').forEach((control) => {
     control.disabled = locked;
   });
   if (!locked) {
@@ -3377,15 +3574,15 @@ let botControlUsersTimer = null;
 // Draf pengaturan fitur per akun, supaya editan admin yang belum disimpan tidak hilang saat daftar diperbarui berkala.
 const botControlSettingsDrafts = new Map();
 
-function normalizeBotControlSettings(botSettings) {
+function normalizeBotControlSettings(botSettings, emojiModeDefault = 'both') {
   const raw = botSettings?.storySettings || {};
-  const values = { ...DEFAULT_STORY_SETTINGS, ...raw };
+  const values = { ...DEFAULT_STORY_SETTINGS, emojiMode: normalizeEmojiMode(emojiModeDefault), ...raw };
   const min = Math.min(20, Math.max(1, Number(values.delayMinSeconds) || 1));
   const max = Math.min(20, Math.max(min, Number(values.delayMaxSeconds) || 20));
   const mode = botSettings?.mode === 'readonly_readsw' ? 'readonly_readsw' : botSettings?.mode === 'readonly' ? 'readonly' : null;
   const options = [...new Set(Array.isArray(values.emojiOptions) ? values.emojiOptions : values.emojiPool)];
   const pool = [...new Set(Array.isArray(values.emojiPool) ? values.emojiPool : [])].filter((emoji) => options.includes(emoji));
-  return { label: botSettings?.label || null, mode, online24: botSettings?.online24 === true, delayMinSeconds: min, delayMaxSeconds: max, autoReaction: mode === 'readonly_readsw' && values.autoReaction !== false, emojiOptions: options, emojiPool: pool };
+  return { label: botSettings?.label || null, mode, online24: botSettings?.online24 === true, delayMinSeconds: min, delayMaxSeconds: max, autoReaction: mode === 'readonly_readsw' && values.autoReaction !== false, emojiMode: normalizeEmojiMode(values.emojiMode), emojiOptions: options, emojiPool: pool };
 }
 
 function renderBotControlEmojiGrid(grid, draft) {
@@ -3399,13 +3596,14 @@ function renderBotControlEmojiGrid(grid, draft) {
   }
   const selected = new Set(draft.emojiPool);
   for (const emoji of draft.emojiOptions) {
+    const gabung = isGabungEmoji(emoji);
     const item = document.createElement('div');
-    item.className = 'botcontrol-emoji-item';
+    item.className = gabung ? 'botcontrol-emoji-item botcontrol-emoji-item-gabung' : 'botcontrol-emoji-item';
     const choice = document.createElement('button');
     choice.type = 'button';
-    choice.className = 'botcontrol-emoji-choice';
+    choice.className = gabung ? 'botcontrol-emoji-choice botcontrol-emoji-choice-gabung' : 'botcontrol-emoji-choice';
     choice.dataset.emoji = emoji;
-    choice.textContent = emoji;
+    choice.textContent = gabung ? `[${emoji}]` : emoji;
     choice.classList.toggle('selected', selected.has(emoji));
     choice.setAttribute('aria-pressed', String(selected.has(emoji)));
     choice.setAttribute('aria-label', `${emoji} ${selected.has(emoji) ? 'aktif' : 'nonaktif'}`);
@@ -3437,6 +3635,11 @@ function syncBotControlSettingsCard(article, draft) {
     reaction.checked = draft.mode === 'readonly_readsw' && draft.autoReaction;
     reaction.disabled = draft.mode !== 'readonly_readsw';
   }
+  article.querySelectorAll('[data-botcontrol-emoji-mode]').forEach((button) => {
+    const active = button.dataset.botcontrolEmojiMode === draft.emojiMode;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
   const grid = article.querySelector('.botcontrol-emoji-grid');
   if (grid) renderBotControlEmojiGrid(grid, draft);
   // Notifikasi reaksi di layar yang sama dengan halaman Fitur Bot, dengan nama
@@ -3606,9 +3809,25 @@ function buildBotControlSettings(user, draft) {
   const emojiLabel = document.createElement('span');
   emojiLabel.className = 'botcontrol-field-label';
   emojiLabel.textContent = 'Emoji reaksi — klik emoji untuk mengaktifkan atau menonaktifkan';
+  const emojiModeLabel = document.createElement('span');
+  emojiModeLabel.className = 'botcontrol-field-label';
+  emojiModeLabel.textContent = 'Mode emoji aktif';
+  const emojiModeRow = document.createElement('div');
+  emojiModeRow.className = 'emoji-mode-row botcontrol-emoji-mode-row';
+  emojiModeRow.setAttribute('role', 'group');
+  emojiModeRow.setAttribute('aria-label', 'Mode emoji aktif');
+  for (const [value, label] of [['single', 'Single saja'], ['gabung', 'Gabung saja'], ['both', 'Keduanya']]) {
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'emoji-mode-button';
+    pill.dataset.botcontrolEmojiMode = value;
+    pill.dataset.userId = userId;
+    pill.textContent = label;
+    emojiModeRow.append(pill);
+  }
   const grid = document.createElement('div');
   grid.className = 'botcontrol-emoji-grid';
-  section.append(emojiLabel, grid);
+  section.append(emojiLabel, emojiModeLabel, emojiModeRow, grid);
 
   const addRow = document.createElement('div');
   addRow.className = 'botcontrol-emoji-add-row';
@@ -3792,7 +4011,7 @@ function buildBotControlCard(user) {
     stateNote.textContent = user.banned
       ? `Diblokir${user.bannedAt ? ` sejak ${prettyDateTime(user.bannedAt)}` : ''}${user.banReason ? ` · alasan: ${user.banReason}` : ''}. Bot/Online 24 Jam dimatikan; tautan WhatsApp tidak dihapus.`
       : 'Akun aktif. Admin tidak melihat kata sandi, kode pairing, atau isi percakapan.';
-    const draft = botControlSettingsDrafts.get(userId) || normalizeBotControlSettings(user.botSettings);
+    const draft = botControlSettingsDrafts.get(userId) || normalizeBotControlSettings(user.botSettings, user.emojiModeDefault);
     botControlSettingsDrafts.set(userId, draft);
     const settingsSection = buildBotControlSettings(user, draft);
     adminPanel.append(heading, note, botActions, controlsNote, stateNote, settingsSection);
@@ -4186,6 +4405,12 @@ botControlUsersList?.addEventListener('click', async (event) => {
         syncBotControlSettingsCard(article, draft);
         return;
       }
+      const emojiModeButton = event.target.closest('[data-botcontrol-emoji-mode]');
+      if (emojiModeButton) {
+        draft.emojiMode = normalizeEmojiMode(emojiModeButton.dataset.botcontrolEmojiMode);
+        syncBotControlSettingsCard(article, draft);
+        return;
+      }
       const emojiChoice = event.target.closest('.botcontrol-emoji-choice');
       if (emojiChoice) {
         const emoji = emojiChoice.dataset.emoji;
@@ -4208,18 +4433,25 @@ botControlUsersList?.addEventListener('click', async (event) => {
       if (emojiAdd) {
         const input = article.querySelector('.botcontrol-emoji-new');
         if (!input) return;
-        const { emojis, invalid } = parseEmojiBatch(input.value);
-        if (invalid.length) { setFeedback('error', `Emoji tidak valid: ${invalid.join(' ')}`); return; }
-        if (!emojis.length) { setFeedback('error', 'Tempel minimal satu emoji dulu.'); return; }
-        if (draft.emojiOptions.length + emojis.filter((emoji) => !draft.emojiOptions.includes(emoji)).length > 30) { setFeedback('error', 'Maksimal 30 emoji per akun.'); return; }
-        for (const emoji of emojis) {
-          if (!draft.emojiOptions.includes(emoji)) draft.emojiOptions.push(emoji);
-          if (!draft.emojiPool.includes(emoji)) draft.emojiPool.push(emoji);
+        const { entries, invalid, duplicateEntries } = parseEmojiInput(input.value);
+        if (invalid.length) { setFeedback('error', `Entri tidak valid: ${invalid.join(' ')}`); return; }
+        if (!entries.length) { setFeedback('error', 'Tempel minimal satu emoji atau teks reaksi dulu.'); return; }
+        const newEntries = entries.filter((entry) => !draft.emojiOptions.includes(entry));
+        const duplicateNames = [...new Set([...entries.filter((entry) => draft.emojiOptions.includes(entry)), ...duplicateEntries])];
+        if (!newEntries.length) { setFeedback('error', `“${duplicateNames.join(', ')}” sudah ada, tidak ditambahkan lagi.`); return; }
+        const singleNow = draft.emojiOptions.filter((entry) => !isGabungEmoji(entry)).length;
+        const gabungNow = draft.emojiOptions.length - singleNow;
+        const newSingles = newEntries.filter((entry) => !isGabungEmoji(entry)).length;
+        if (singleNow + newSingles > 30) { setFeedback('error', 'Maksimal 30 emoji single per akun.'); return; }
+        if (gabungNow + (newEntries.length - newSingles) > 30) { setFeedback('error', 'Maksimal 30 emoji gabung per akun.'); return; }
+        for (const entry of entries) {
+          if (!draft.emojiOptions.includes(entry)) draft.emojiOptions.push(entry);
+          if (!draft.emojiPool.includes(entry)) draft.emojiPool.push(entry);
         }
         input.value = '';
         // Tambah emoji bisa mematikan peringatan, jadi sinkronkan seluruh kartu.
         syncBotControlSettingsCard(article, draft);
-        setFeedback('success', `${emojis.length} emoji ditambahkan — tekan Simpan pengaturan.`);
+        setFeedback('success', `${newEntries.length} entri ditambahkan${duplicateNames.length ? `; duplikat “${duplicateNames.join(', ')}” ditolak` : ''} — tekan Simpan pengaturan.`);
         return;
       }
       const saveButton = event.target.closest('[data-botcontrol-settings-save]');
@@ -4238,7 +4470,7 @@ botControlUsersList?.addEventListener('click', async (event) => {
           try {
             await api('/api/admin/users/bot-settings', {
               method: 'PUT',
-              body: JSON.stringify({ userId, label: draft.label || `${displayName} bot`, mode: draft.mode, online24: draft.online24, storySettings: { autoReaction, delayMinSeconds: draft.delayMinSeconds, delayMaxSeconds: draft.delayMaxSeconds, randomDelay: true, emojiPoolVersion: 2, emojiOptions: draft.emojiOptions, emojiPool: draft.emojiPool } }),
+              body: JSON.stringify({ userId, label: draft.label || `${displayName} bot`, mode: draft.mode, online24: draft.online24, storySettings: { autoReaction, delayMinSeconds: draft.delayMinSeconds, delayMaxSeconds: draft.delayMaxSeconds, randomDelay: true, emojiPoolVersion: 3, emojiMode: normalizeEmojiMode(draft.emojiMode), emojiOptions: draft.emojiOptions, emojiPool: draft.emojiPool } }),
             });
             botControlSettingsDrafts.delete(userId);
             showToast(`Pengaturan bot @${username} tersimpan.`);
@@ -4586,7 +4818,7 @@ function renderBotWorkerUi(workerStatus, connectionStatus, workerStartedAt = nul
   if (running) logPollTimer = setInterval(() => { void loadPairingLogs(); }, 4000);
 }
 
-const workspacePageTitles = { dashboard: 'Panel', mode: 'Fitur Bot', activity: 'Log Bot', profile: 'Profil akun', pairing: 'Pairing WhatsApp', developer: 'Developer', infoupdate: 'Pembaruan', server: 'Server', bots: 'List Bot', admin: 'List Pengguna', backup: 'Backup & pemulihan', 'data-akun': 'Data Akun', botcontrol: 'Kontrol Bot', rankbot: 'Rank Bot', accountactivity: 'Aktivitas Akun', chat: 'Obrolan', donasi: 'Donasi' };
+const workspacePageTitles = { dashboard: 'Panel', mode: 'Fitur Bot', activity: 'Log Bot', profile: 'Profil akun', pairing: 'Pairing WhatsApp', developer: 'Developer', infoupdate: 'Pembaruan', server: 'Server', bots: 'List Bot', admin: 'List Pengguna', backup: 'Backup & pemulihan', 'data-akun': 'Data Akun', botcontrol: 'Kontrol Bot', rankbot: 'Rank Bot', accountactivity: 'Aktivitas Akun', chat: 'Obrolan', donasi: 'Donasi', 'penjelasan-fitur': 'Penjelasan Fitur' };
 let activeWorkspacePage = null;
 let privateLogAutoRefreshTimer = null;
 let privateLogScrollOnNextRender = false;
@@ -5262,7 +5494,7 @@ async function refreshPairing() {
     // agar kartu mode langsung menampilkan mode terbaru, bukan state sebelum tertaut.
     if (result.pairing?.status === 'linked') {
       const botResult = await api('/api/bot');
-      applyBot(botResult.bot);
+      applyBot(botResult.bot, botResult.defaultStorySettings);
     }
   } catch (error) {
     if (error.status === 401) showAuth();
@@ -7299,7 +7531,7 @@ async function showDashboard(user) {
   }).format(new Date());
   try {
     const result = await api('/api/bot');
-    applyBot(result.bot);
+    applyBot(result.bot, result.defaultStorySettings);
   } catch (error) {
     if (error.status === 401) return showAuth();
     showToast(error.message);
@@ -7358,7 +7590,7 @@ async function persistStorySettings(snapshot, mode, userId, revision, showSavedT
     applyBot(result.bot);
     if (result.pairing) renderPairingState(result.pairing);
     setControlFeedback('story-settings-feedback', 'success', 'Tersimpan otomatis', 'Emoji dan pengaturan ini tersimpan di data akunmu; akun lain memiliki daftar terpisah.');
-    if (showSavedToast) showToast('Pengaturan story tersimpan pada akun ini.');
+    if (showSavedToast) showToast(typeof showSavedToast === 'string' ? showSavedToast : 'Pengaturan story tersimpan pada akun ini.');
   } catch (error) {
     if (revision !== storySaveRevision || currentUser?.id !== userId) return;
     if (error.status === 401) showAuth();
@@ -8755,7 +8987,19 @@ document.querySelector('#bot-stop').addEventListener('click', async () => {
   if (approved) void callBotAction('stop');
 });
 
-document.querySelector('#story-emoji-grid').addEventListener('click', (event) => {
+// Teks toast bawah sesudah entri dihapus dan tersimpan ke akun; entri
+// gabung yang panjang dipotong supaya toast tetap pas di layar HP.
+function emojiRemovedToast(emoji) {
+  const shown = emoji.length > 40 ? `${emoji.slice(0, 37)}…` : emoji;
+  return `“${shown}” dihapus. Perubahan tersimpan ke akun ini.`;
+}
+
+function handleEmojiGridClick(event) {
+  const edit = event.target.closest('.emoji-edit');
+  if (edit) {
+    showEditEmojiOverlay(edit.dataset.editEmoji);
+    return;
+  }
   const remove = event.target.closest('.emoji-remove');
   if (remove) {
     const emoji = remove.dataset.removeEmoji;
@@ -8765,7 +9009,9 @@ document.querySelector('#story-emoji-grid').addEventListener('click', (event) =>
     if (!settings.emojiPool.length) document.querySelector('#story-reaction-enabled').checked = false;
     renderEmojiPool(settings.emojiOptions, settings.emojiPool);
     syncStoryEmojiNotice();
-    scheduleStorySettingsSave();
+    // Wajib tersimpan ke akun; toast notifikasi di bawah hanya muncul
+    // sesudah PUT benar-benar sukses (lihat persistStorySettings).
+    scheduleStorySettingsSave(emojiRemovedToast(emoji));
     return;
   }
   const button = event.target.closest('.emoji-choice');
@@ -8778,41 +9024,340 @@ document.querySelector('#story-emoji-grid').addEventListener('click', (event) =>
   }
   syncStoryEmojiNotice();
   scheduleStorySettingsSave();
+}
+document.querySelector('#story-emoji-grid').addEventListener('click', handleEmojiGridClick);
+document.querySelector('#story-emoji-gabung-grid').addEventListener('click', handleEmojiGridClick);
+
+document.querySelectorAll('[data-emoji-tab]').forEach((tab) => {
+  tab.addEventListener('click', () => activateEmojiTab(tab.dataset.emojiTab));
 });
 
-async function addStoryEmoji() {
-  const input = document.querySelector('#story-emoji-input');
-  const { emojis, invalid } = parseEmojiBatch(input.value);
-  if (!emojis.length) {
-    setControlFeedback('story-settings-feedback', 'error', 'Emoji tidak ditemukan', 'Tempel emoji dipisahkan baris atau koma; teks biasa tidak ditambahkan.');
+// Edit entri reaksi (Single maupun Gabung): ketuk pensil di chip, ubah
+// isinya, simpan. Edit Single wajib tepat 1 emoji; edit Gabung boleh
+// emoji, teks, atau gabungan keduanya. Posisi
+// entri dan status aktifnya dipertahankan, penghitung ikut realtime,
+// dan sesudah tersimpan ke akun muncul toast notifikasi di bawah.
+function showEditEmojiOverlay(oldEntry) {
+  if (!oldEntry) return;
+  const previousOverflow = document.body.style.overflow;
+  const overlay = document.createElement('div');
+  overlay.className = 'confirm-overlay emoji-edit-overlay';
+  const dialog = document.createElement('div');
+  dialog.className = 'confirm-dialog emoji-edit-dialog';
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
+  dialog.setAttribute('aria-label', 'Edit entri reaksi');
+  const title = document.createElement('h3');
+  title.className = 'confirm-title';
+  const editingSingle = !isGabungEmoji(oldEntry);
+  title.textContent = editingSingle ? 'Edit entri Single' : 'Edit entri Gabung';
+  const label = document.createElement('label');
+  label.className = 'emoji-edit-label';
+  label.htmlFor = 'emoji-edit-input';
+  label.textContent = 'Isi entri';
+  const input = document.createElement('input');
+  input.id = 'emoji-edit-input';
+  input.className = 'emoji-edit-input';
+  input.type = 'text';
+  input.maxLength = 500;
+  input.autocomplete = 'off';
+  input.value = oldEntry;
+  input.placeholder = editingSingle ? '1 emoji saja' : 'Emoji, teks, atau gabungan keduanya';
+  const help = document.createElement('p');
+  help.className = 'emoji-edit-help';
+  help.textContent = editingSingle
+    ? `Edit entri Single hanya boleh 1 emoji. Teks atau lebih dari 1 emoji masuknya ke tab Gabung${gabungTabHintSuffix()}.`
+    : 'Bisa emoji, teks, atau gabungan keduanya (mis. UANG MELEMAH 🐚). Satu karakter masuk Single, lebih dari itu masuk Gabung.';
+  const error = document.createElement('p');
+  error.className = 'emoji-edit-error';
+  error.setAttribute('role', 'alert');
+  const actions = document.createElement('div');
+  actions.className = 'confirm-actions';
+  const cancelButton = document.createElement('button');
+  cancelButton.type = 'button';
+  cancelButton.className = 'button button-secondary';
+  cancelButton.textContent = 'Batal';
+  const saveButton = document.createElement('button');
+  saveButton.type = 'button';
+  saveButton.className = 'button button-primary';
+  saveButton.textContent = 'Simpan perubahan';
+  actions.append(cancelButton, saveButton);
+  dialog.append(title, label, input, help, error, actions);
+  overlay.append(dialog);
+  document.body.append(overlay);
+  document.body.style.overflow = 'hidden';
+  const close = () => {
+    document.removeEventListener('keydown', onKeyDown, true);
+    overlay.remove();
+    document.body.style.overflow = previousOverflow;
+  };
+  const onKeyDown = (event) => { if (event.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKeyDown, true);
+  overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
+  cancelButton.addEventListener('click', close);
+  const save = () => {
+    const value = input.value.trim().normalize('NFC');
+    if (!value) {
+      error.textContent = 'Isi entri tidak boleh kosong.';
+      input.focus();
+      return;
+    }
+    if (value === oldEntry) {
+      close();
+      showToast('Tidak ada perubahan.');
+      return;
+    }
+    if (editingSingle && !isSingleEmojiEntry(value)) {
+      error.textContent = `Edit entri Single hanya boleh 1 emoji. Teks atau lebih dari 1 emoji masuknya ke tab Gabung${gabungTabHintSuffix()}.`;
+      showToast(`Edit entri Single hanya boleh 1 emoji. Teks atau lebih dari 1 emoji masuknya ke tab Gabung${gabungTabHintSuffix()}.`);
+      input.focus();
+      return;
+    }
+    if (!isValidEmojiEntry(value)) {
+      error.textContent = 'Entri tidak valid: maksimal 100 karakter untuk gabung, tanpa karakter kontrol.';
+      input.focus();
+      return;
+    }
+    const settings = readStorySettings();
+    if (settings.emojiOptions.includes(value)) {
+      error.textContent = `“${value}” sudah ada di daftarmu. Edit ditolak supaya tidak duplikat.`;
+      showToast(`“${value}” sudah ada di daftarmu. Edit ditolak supaya tidak duplikat.`);
+      input.focus();
+      return;
+    }
+    const nextOptions = settings.emojiOptions.map((item) => (item === oldEntry ? value : item));
+    const singles = nextOptions.filter((item) => !isGabungEmoji(item)).length;
+    const gabung = nextOptions.length - singles;
+    if (singles > 30 || gabung > 30) {
+      error.textContent = 'Batas tercapai: maksimal 30 Single dan 30 Gabung per akun.';
+      input.focus();
+      return;
+    }
+    settings.emojiOptions = nextOptions;
+    settings.emojiPool = settings.emojiPool.map((item) => (item === oldEntry ? value : item));
+    renderEmojiPool(settings.emojiOptions, settings.emojiPool);
+    syncStoryEmojiNotice();
+    close();
+    // Wajib tersimpan ke akun; toast notifikasi di bawah hanya muncul
+    // sesudah PUT benar-benar sukses (lihat persistStorySettings).
+    scheduleStorySettingsSave(`Perubahan tersimpan: ${value}`);
+  };
+  saveButton.addEventListener('click', save);
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); save(); }
+  });
+  input.focus();
+  input.select();
+}
+
+function showAllEmojiOverlay() {
+  const previousOverflow = document.body.style.overflow;
+  const overlay = document.createElement('div');
+  overlay.className = 'confirm-overlay emoji-all-overlay';
+  const dialog = document.createElement('div');
+  dialog.className = 'confirm-dialog emoji-all-dialog';
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
+  dialog.setAttribute('aria-label', 'Semua emoji reaksi');
+  const title = document.createElement('h3');
+  title.className = 'confirm-title';
+  title.textContent = 'Semua emoji reaksi';
+  const summary = document.createElement('p');
+  summary.className = 'emoji-all-summary';
+  const list = document.createElement('div');
+  list.className = 'emoji-all-list';
+  // Isi overlay digambar ulang dari pengaturan terkini tiap ada yang
+  // dihapus, jadi nomor gabung, penghitung, dan grid tab selalu sinkron.
+  const renderList = () => {
+    const settings = readStorySettings();
+    const selected = new Set(settings.emojiPool);
+    const singles = settings.emojiOptions.filter((emoji) => !isGabungEmoji(emoji));
+    const gabung = settings.emojiOptions.filter((emoji) => isGabungEmoji(emoji));
+    summary.textContent = `Total: ${settings.emojiOptions.length} entri · Single ${singles.length} · Gabung ${gabung.length} · Mode: ${EMOJI_MODE_LABELS[normalizeEmojiMode(settings.emojiMode)]}`;
+    list.replaceChildren();
+    const group = (label, entries, format) => {
+      const heading = document.createElement('p');
+      heading.className = 'emoji-all-heading';
+      heading.textContent = `${label} (${entries.length})`;
+      list.append(heading);
+      const row = document.createElement('p');
+      row.className = 'emoji-all-row';
+      if (!entries.length) {
+        row.textContent = 'Belum ada.';
+      } else {
+        entries.forEach((emoji, index) => {
+          const entry = document.createElement('span');
+          const dipakai = selected.has(emoji) && emojiModeAllows(emoji, settings.emojiMode);
+          entry.className = dipakai ? 'emoji-all-entry' : 'emoji-all-entry is-off';
+          const labelSpan = document.createElement('span');
+          labelSpan.textContent = format(emoji, index);
+          if (!dipakai) labelSpan.title = selected.has(emoji) ? 'Tidak dipakai pada mode emoji ini' : 'Nonaktif';
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'emoji-all-remove';
+          remove.dataset.removeEmoji = emoji;
+          remove.textContent = '×';
+          remove.setAttribute('aria-label', `Hapus ${emoji} dari akun ini`);
+          entry.append(labelSpan, remove);
+          row.append(entry);
+        });
+      }
+      list.append(row);
+    };
+    group('Single', singles, (emoji) => emoji);
+    group('Gabung', gabung, (emoji, index) => `${index + 1}:[${emoji}]`);
+  };
+  renderList();
+  list.addEventListener('click', (event) => {
+    const remove = event.target.closest('.emoji-all-remove');
+    if (!remove) return;
+    const emoji = remove.dataset.removeEmoji;
+    const settings = readStorySettings();
+    settings.emojiOptions = settings.emojiOptions.filter((item) => item !== emoji);
+    settings.emojiPool = settings.emojiPool.filter((item) => item !== emoji);
+    if (!settings.emojiPool.length) document.querySelector('#story-reaction-enabled').checked = false;
+    renderEmojiPool(settings.emojiOptions, settings.emojiPool);
+    syncStoryEmojiNotice();
+    // Sama seperti hapus dari grid: tersimpan ke akun dan toast bawah
+    // muncul sesudah PUT sukses; overlay tetap terbuka.
+    scheduleStorySettingsSave(emojiRemovedToast(emoji));
+    renderList();
+  });
+  const note = document.createElement('p');
+  note.className = 'emoji-all-note';
+  note.textContent = 'Emoji yang redup tidak dipakai reaksi — entri nonaktif atau kategori yang tidak aktif pada mode emoji ini. Ketuk × untuk menghapus entri.';
+  const actions = document.createElement('div');
+  actions.className = 'confirm-actions';
+  const closeButton = document.createElement('button');
+  closeButton.type = 'button';
+  closeButton.className = 'button-primary';
+  closeButton.textContent = 'Tutup';
+  actions.append(closeButton);
+  dialog.append(title, summary, list, note, actions);
+  overlay.append(dialog);
+  document.body.append(overlay);
+  document.body.style.overflow = 'hidden';
+  const close = () => {
+    document.removeEventListener('keydown', onKeyDown, true);
+    overlay.remove();
+    document.body.style.overflow = previousOverflow;
+  };
+  const onKeyDown = (event) => { if (event.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKeyDown, true);
+  overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
+  closeButton.addEventListener('click', close);
+  closeButton.focus();
+}
+document.querySelector('#story-emoji-view-all').addEventListener('click', showAllEmojiOverlay);
+
+// Ganti mode emoji berlaku realtime: tampilan + peringatan langsung
+// berubah, tersimpan ke akun, dan worker membaca mode dari store tiap
+// event story — story berikutnya langsung memakai pool mode baru.
+document.querySelectorAll('[data-emoji-mode]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const nextMode = normalizeEmojiMode(button.dataset.emojiMode);
+    if (nextMode === selectedEmojiMode) return;
+    selectedEmojiMode = nextMode;
+    const settings = readStorySettings();
+    syncEmojiModeUi(settings.emojiOptions, new Set(settings.emojiPool));
+    scheduleStorySettingsSave(`Mode emoji ${EMOJI_MODE_LABELS[nextMode]} tersimpan ke akun ini.`);
+  });
+});
+
+async function addStoryEmojiEntries(input, sourceTab) {
+  // Kolom tambah Single: emoji saja tapi boleh banyak sekaligus
+  // (☀️⭐⚡ = 3 Single). Teks ditolak dengan notifikasi akurat.
+  // Kolom Gabung: parser bot (teks/emoji/gabungan, koma multi-entri).
+  const single = sourceTab === 'single' ? parseSingleEmojiInput(input.value) : null;
+  const parsed = single ? { entries: single.entries, invalid: [], duplicateEntries: single.duplicateEntries } : parseEmojiInput(input.value);
+  const { entries, invalid } = parsed;
+  const rejectedText = single ? single.rejected : [];
+  const rejectedLabel = rejectedText.join(' ');
+  const rejectedShown = rejectedLabel.length > 60 ? `${rejectedLabel.slice(0, 57)}…` : rejectedLabel;
+  if (sourceTab === 'single' && !entries.length) {
+    if (rejectedText.length) {
+      setControlFeedback('story-settings-feedback', 'error', 'Emoji Single hanya emoji', `Teks “${rejectedShown}” tidak ditambahkan. Kolom Single hanya untuk emoji — teks atau gabungan masuknya ke tab Gabung${gabungTabHintSuffix()}.`);
+      showToast(`Teks “${rejectedShown}” ditolak. Kolom Single hanya untuk emoji; teks masuknya ke tab Gabung${gabungTabHintSuffix()}.`);
+    } else {
+      setControlFeedback('story-settings-feedback', 'error', 'Belum ada emoji', 'Tempel emoji di kolom Single — boleh banyak sekaligus, mis. ☀️⭐⚡ atau pisahkan dengan koma/baris baru.');
+      showToast('Tempel emoji dulu di kolom Single — boleh banyak sekaligus.');
+    }
+    input.focus();
+    return;
+  }
+  if (!entries.length) {
+    setControlFeedback('story-settings-feedback', 'error', 'Tidak ada entri yang valid', 'Isi bisa emoji, teks, atau gabungan keduanya (mis. UANG MELEMAH 🐚). Pisahkan antar-entri dengan koma atau baris baru.');
     input.focus();
     return;
   }
   const settings = readStorySettings();
-  const newEmojis = emojis.filter((emoji) => !settings.emojiOptions.includes(emoji));
-  const duplicates = emojis.length - newEmojis.length;
-  if (!newEmojis.length) {
-    setControlFeedback('story-settings-feedback', 'info', 'Emoji sudah ada', 'Semua emoji tersebut sudah tersimpan di daftar akunmu.');
+  const newEntries = entries.filter((entry) => !settings.emojiOptions.includes(entry));
+  // Tidak boleh duplikat: entri yang sudah ada di daftar maupun yang
+  // berulang di dalam satu tempelan ditolak dan disebut namanya di
+  // notifikasi (perbandingan string persis sesudah trim, seperti bot).
+  const duplicateNames = [...new Set([
+    ...entries.filter((entry) => settings.emojiOptions.includes(entry)),
+    ...parsed.duplicateEntries,
+  ])];
+  const duplicateLabel = duplicateNames.join(', ');
+  const duplicateShown = duplicateLabel.length > 60 ? `${duplicateLabel.slice(0, 57)}…` : duplicateLabel;
+  if (!newEntries.length) {
+    if (rejectedText.length) {
+      setControlFeedback('story-settings-feedback', 'error', 'Tidak ada yang ditambahkan', `“${duplicateShown}” sudah ada di daftarmu, tidak ditambahkan lagi. Teks “${rejectedShown}” ditolak — kolom Single hanya untuk emoji, teks masuknya ke tab Gabung${gabungTabHintSuffix()}.`);
+      showToast(`“${duplicateShown}” sudah ada, tidak ditambahkan lagi. Teks “${rejectedShown}” ditolak — teks masuknya ke tab Gabung${gabungTabHintSuffix()}.`);
+    } else {
+      setControlFeedback('story-settings-feedback', 'error', 'Sudah ada, tidak ditambahkan lagi', `“${duplicateShown}” sudah ada di daftarmu. Entri duplikat tidak boleh ditambah lagi.`);
+      showToast(`“${duplicateShown}” sudah ada di daftarmu, tidak ditambahkan lagi.`);
+    }
     input.select();
     return;
   }
-  if (settings.emojiOptions.length + newEmojis.length > 30) {
-    setControlFeedback('story-settings-feedback', 'error', 'Batas emoji tercapai', 'Satu akun dapat menyimpan maksimal 30 emoji.');
+  const singleNow = settings.emojiOptions.filter((entry) => !isGabungEmoji(entry)).length;
+  const gabungNow = settings.emojiOptions.length - singleNow;
+  const newSingles = newEntries.filter((entry) => !isGabungEmoji(entry)).length;
+  const newGabung = newEntries.length - newSingles;
+  if (singleNow + newSingles > 30) {
+    setControlFeedback('story-settings-feedback', 'error', 'Batas emoji single tercapai', 'Satu akun dapat menyimpan maksimal 30 emoji single.');
     return;
   }
-  settings.emojiOptions.push(...newEmojis);
-  settings.emojiPool.push(...newEmojis);
+  if (gabungNow + newGabung > 30) {
+    setControlFeedback('story-settings-feedback', 'error', 'Batas emoji gabung tercapai', 'Satu akun dapat menyimpan maksimal 30 emoji gabung.');
+    return;
+  }
+  settings.emojiOptions.push(...newEntries);
+  settings.emojiPool.push(...newEntries);
   renderEmojiPool(settings.emojiOptions, settings.emojiPool);
   syncStoryEmojiNotice();
-  input.value = '';
+  // Teks yang ditolak tetap di kolom Single supaya tidak hilang dan bisa
+  // dipindah ke tab Gabung; emoji yang sah sudah ditambahkan.
+  input.value = rejectedText.length ? rejectedLabel : '';
   scheduleStorySettingsSave();
-  const skipped = duplicates + invalid.length;
-  if (skipped) showToast(`${newEmojis.length} emoji ditambahkan; duplikat/teks non-emoji dilewati.`);
+  const notes = [];
+  if (sourceTab === 'gabung' && newSingles) notes.push(`${newSingles} entri satu grapheme masuk kategori Single`);
+  if (duplicateNames.length) notes.push(`duplikat “${duplicateShown}” ditolak, tidak ditambahkan lagi`);
+  if (invalid.length) notes.push(`${invalid.length} entri tidak valid dilewati`);
+  if (rejectedText.length) {
+    showToast(`${newEntries.length} emoji ditambahkan. Teks “${rejectedShown}” ditolak — teks masuknya ke tab Gabung${gabungTabHintSuffix()} dan tetap di kolom.${notes.length ? ` ${notes.join('; ')}.` : ''}`);
+  } else if (notes.length) {
+    showToast(`${newEntries.length} entri ditambahkan; ${notes.join('; ')}.`);
+  }
+}
+
+async function addStoryEmoji() {
+  await addStoryEmojiEntries(document.querySelector('#story-emoji-input'), 'single');
+}
+
+async function addStoryGabungEmoji() {
+  await addStoryEmojiEntries(document.querySelector('#story-emoji-gabung-input'), 'gabung');
 }
 
 document.querySelector('#story-emoji-add').addEventListener('click', () => { void addStoryEmoji(); });
 document.querySelector('#story-emoji-input').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void addStoryEmoji(); }
+});
+document.querySelector('#story-emoji-gabung-add').addEventListener('click', () => { void addStoryGabungEmoji(); });
+document.querySelector('#story-emoji-gabung-input').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void addStoryGabungEmoji(); }
 });
 document.querySelector('#story-delay-min').addEventListener('change', scheduleStorySettingsSave);
 document.querySelector('#story-delay-max').addEventListener('change', scheduleStorySettingsSave);

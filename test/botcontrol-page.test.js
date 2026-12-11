@@ -95,7 +95,7 @@ test('lencana Terkunci muncul di semua menu terkunci, bukan hanya Backup', () =>
 
 test('editor pengaturan fitur ada di dalam spoiler kartu yang bisa dikelola', () => {
   assert.match(appJs, /function buildBotControlSettings\(user, draft\)/, 'editor pengaturan fitur harus dibangun per kartu');
-  assert.match(appJs, /const draft = botControlSettingsDrafts\.get\(userId\) \|\| normalizeBotControlSettings\(user\.botSettings\)/, 'editor harus memakai draf per akun supaya editan tidak hilang saat daftar diperbarui');
+  assert.match(appJs, /const draft = botControlSettingsDrafts\.get\(userId\) \|\| normalizeBotControlSettings\(user\.botSettings, user\.emojiModeDefault\)/, 'editor harus memakai draf per akun supaya editan tidak hilang saat daftar diperbarui');
   assert.match(appJs, /adminPanel\.append\(heading, note, botActions, controlsNote, stateNote, settingsSection\)/, 'editor harus menempel di panel admin kartu yang bisa dikelola');
   assert.match(appJs, /\['readonly', 'Read Only'\]/, 'editor harus punya pilihan mode Read Only');
   assert.match(appJs, /\['readonly_readsw', 'ReadSW \+ ReactionSW'\]/, 'editor harus punya pilihan mode ReadSW + ReactionSW');
@@ -152,6 +152,6 @@ test('entri Info Update terbaru menjelaskan halaman Kontrol Bot', () => {
   assert.match(newest.description, /Nyalakan bot|Restart bot|Matikan bot|Hapus sesi/);
   assert.match(newest.description, /Read Only, ReadSW \+ ReactionSW, Online 24 Jam/);
   assert.match(newest.description, /delay 1–20 detik serta emoji reaksi/);
-  assert.equal(infoUpdates.updatedAt, '2026-12-11T13.14:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
+  assert.equal(infoUpdates.updatedAt, '2026-12-11T18.57:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
   assert.ok(html.includes('data-tag="fitur-baru"') && html.includes('Halaman Kontrol Bot untuk admin'), 'fallback HTML Info Update harus memuat entri Kontrol Bot');
 });
