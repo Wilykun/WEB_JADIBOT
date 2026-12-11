@@ -25,6 +25,7 @@ test('halaman utama memakai tag Open Graph dan Twitter Card untuk pratinjau taut
   // Gambar pratinjau harus satu origin dengan alamat panel, kalau tidak
   // WhatsApp tidak bisa memuatnya saat tautan dibagikan.
   assert.equal(new URL(ogImage).origin, new URL(ogUrl).origin, 'og:image harus satu origin dengan og:url');
+  assert.ok(ogImage.endsWith('/og-image.png?v=3'), 'og:image memakai ?v=3 supaya WhatsApp mengambil thumbnail baru, bukan cache lama');
   assert.equal(ogProperty('og:image:width'), '1200');
   assert.equal(ogProperty('og:image:height'), '630');
   assert.ok(ogProperty('og:image:alt'), 'og:image:alt harus ada');
