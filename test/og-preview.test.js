@@ -25,7 +25,8 @@ test('halaman utama memakai tag Open Graph dan Twitter Card untuk pratinjau taut
   // Gambar pratinjau harus satu origin dengan alamat panel, kalau tidak
   // WhatsApp tidak bisa memuatnya saat tautan dibagikan.
   assert.equal(new URL(ogImage).origin, new URL(ogUrl).origin, 'og:image harus satu origin dengan og:url');
-  assert.ok(ogImage.endsWith('/og-image.png?v=4'), 'og:image memakai ?v=4 supaya WhatsApp mengambil thumbnail baru, bukan cache lama');
+  assert.ok(ogImage.endsWith('/og-image.png?v=5'), 'og:image memakai ?v=5 supaya WhatsApp mengambil thumbnail baru, bukan cache lama');
+  assert.equal(ogProperty('og:image:type'), 'image/png');
   assert.equal(ogProperty('og:image:width'), '1200');
   assert.equal(ogProperty('og:image:height'), '630');
   assert.ok(ogProperty('og:image:alt'), 'og:image:alt harus ada');
@@ -42,6 +43,10 @@ test('gambar pratinjau og-image.png ada dan berukuran 1200x630', () => {
   assert.equal(buffer.readUInt32BE(16), 1200, 'lebar gambar harus 1200');
   assert.equal(buffer.readUInt32BE(20), 630, 'tinggi gambar harus 630');
   assert.ok(buffer.length > 50_000, 'gambar tidak boleh kosong atau terlalu kecil');
+  // WhatsApp menghilangkan thumbnail pratinjau bila gambar OG terlalu besar
+  // (umumnya di atas ±300 KB hanya judul/deskripsi yang tampil), jadi ukuran
+  // file wajib jauh di bawah batas itu.
+  assert.ok(buffer.length < 250_000, 'gambar pratinjau harus di bawah 250 KB supaya thumbnail WhatsApp tampil');
 });
 
 test('server menyajikan /og-image.png sebagai image/png (bukan 404)', { timeout: 30_000 }, async () => {
@@ -89,6 +94,7 @@ test('server menyajikan /og-image.png sebagai image/png (bukan 404)', { timeout:
     assert.match(image.headers.get('content-type') || '', /image\/png/, 'og-image.png harus disajikan sebagai image/png');
     const bytes = Buffer.from(await image.arrayBuffer());
     assert.ok(bytes.length > 50_000, 'isi gambar harus utuh');
+    assert.ok(bytes.length < 250_000, 'gambar yang disajikan harus di bawah 250 KB supaya thumbnail WhatsApp tampil');
     assert.equal(bytes.readUInt32BE(16), 1200, 'lebar gambar yang disajikan harus 1200');
     assert.equal(bytes.readUInt32BE(20), 630, 'tinggi gambar yang disajikan harus 630');
   } finally {
