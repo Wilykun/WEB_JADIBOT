@@ -28,8 +28,8 @@ test('mode cards stack downward on mobile and on/off controls are iOS-style togg
   assert.ok(css.includes('grid-template-columns: minmax(0, 1fr);'), 'the mobile grid must be a single column');
   assert.ok(css.includes('overflow-x: visible;'), 'the mobile grid must not scroll sideways');
 
-  // Mod menu: satu kolom di semua ukuran, terpusat maks 720px, nama fitur lebih kecil.
-  assert.ok(css.includes('.plan-grid[data-page-view="mode"]{grid-template-columns:minmax(0,1fr);max-width:720px;margin-left:auto;margin-right:auto}'), 'the mode grid must be a single centered column at every width');
+  // Mod menu: satu kolom di bawah breakpoint desktop, terpusat maks 720px, nama fitur lebih kecil.
+  assert.ok(css.includes('.plan-grid[data-page-view="mode"]{grid-template-columns:minmax(0,1fr);max-width:720px;margin-left:auto;margin-right:auto}'), 'the mode grid base must stay a single centered column below the desktop breakpoint');
   assert.ok(css.includes('.plan-grid[data-page-view="mode"] .plan-card .plan-card-title{font-size:15px}'), 'the feature names must be readable');
   assert.ok(css.includes('.plan-grid[data-page-view="mode"] .plan-card{min-height:unset;padding:14px 15px}'), 'the mode cards must be compact rows');
   assert.ok(css.includes('.plan-grid[data-page-view="mode"] .plan-icon{width:46px;height:46px}'), 'the mode icons must be large tiles');

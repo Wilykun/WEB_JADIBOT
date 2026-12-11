@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-10T21.29:00+07:00",
+  "updatedAt": "2026-12-11T12.58:00+07:00",
   "updates": [
+    {
+      "day": "Jumat, 11 Des 2026",
+      "time": "12.58 WIB",
+      "title": "Kartu mode Fitur Bot kini 3 kolom berdampingan di desktop",
+      "tag": "Perubahan",
+      "description": "Tiga kartu mode di halaman Fitur Bot (Read Only, Read Only + ReadSW, Online 24 Jam) kini berdampingan dalam 3 kolom di layar desktop dan memakai lebar konten dengan rapi — sebelumnya menumpuk dalam satu kolom sempit 720px di tengah dengan ruang kosong besar di kiri dan kanan. Di HP tetap satu kolom seperti sebelumnya, dan bagian Delay serta emoji dicek tetap rapi di desktop."
+    },
     {
       "day": "Kamis, 10 Des 2026",
       "time": "21.29 WIB",

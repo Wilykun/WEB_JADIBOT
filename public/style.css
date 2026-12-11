@@ -2587,6 +2587,25 @@ html[data-theme="light"] .plan-card[data-online-addon] .plan-icon { color: #5b3e
 .plan-status.is-active::before { background: var(--green); box-shadow: 0 0 8px rgba(49,213,139,.6); }
 html[data-theme="light"] .plan-status.is-active { color: #176b3c; }
 
+/* Kartu mode Fitur Bot di desktop: 3 kolom berdampingan memakai lebar konten,
+   bukan satu kolom sempit 720px di tengah dengan ruang kosong di kiri-kanan.
+   Berlaku di atas breakpoint 1120px panel (di bawah itu satu kolom tetap
+   memenuhi lebar konten, dan di HP tetap satu kolom seperti sebelumnya).
+   Footer kartu boleh membungkus supaya saklar tidak meluber di kolom sempit,
+   dan kartu diratakan tingginya dengan footer menempel di bawah. */
+@media (min-width: 1121px) {
+  .plan-grid[data-page-view="mode"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: none;
+    align-items: stretch;
+    gap: 13px;
+  }
+  .plan-grid[data-page-view="mode"] .plan-mode-foot {
+    flex-wrap: wrap;
+    margin-top: auto;
+  }
+}
+
 /* Kartu mode Fitur Bot di HP tersusun ke bawah (grid satu kolom), bukan lagi
    carousel geser ke samping: semua kartu terlihat dengan scroll vertikal biasa. */
 @media (max-width: 560px) {
