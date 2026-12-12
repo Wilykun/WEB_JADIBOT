@@ -84,6 +84,8 @@ test('UI Fitur Bot: tab Emoji Single | Emoji Gabung, kolom tambah terpisah, peng
   // CSS tab + chip gabung + overlay.
   assert.ok(css.includes('.emoji-tabs{'), 'gaya tab harus ada');
   assert.ok(css.includes('.emoji-choice-gabung{'), 'gaya chip gabung harus ada');
+  assert.ok(css.includes('#story-emoji-gabung-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))'), 'grid gabung harus 3 kolom ke samping lalu turun');
+  assert.ok(css.includes('#story-emoji-gabung-grid .emoji-choice-gabung{width:100%;min-width:0'), 'chip gabung harus ukuran biasa selebar kolomnya, bukan full-width besar');
   assert.ok(css.includes('.emoji-all-dialog{'), 'gaya overlay lihat semua harus ada');
   // Edit entri: pensil di chip, dialog edit, toast bawah sesudah tersimpan.
   assert.ok(js.includes('function showEditEmojiOverlay('), 'dialog edit entri harus ada');

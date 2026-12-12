@@ -21,11 +21,11 @@ test('info update filter pills match the JSON taxonomy and count the real entrie
   const counts = { all: updates.length };
   for (const update of updates) counts[slug(update.tag)] = (counts[slug(update.tag)] || 0) + 1;
   // Hitungan pil harus akurat: Semua = total entri, tiap kategori = jumlah entri dengan tag itu.
-  assert.equal(counts.all, 207, 'Semua must equal the total number of entries');
+  assert.equal(counts.all, 208, 'Semua must equal the total number of entries');
   assert.equal(counts['fitur-baru'], 49, 'Fitur baru count must match the JSON data');
   assert.equal(counts.perubahan, 40, 'Perubahan count must match the JSON data');
   assert.equal(counts.perbaikan, 55, 'Perbaikan count must match the JSON data');
-  assert.equal(counts['fitur-bot'], 11, 'Fitur Bot count must match the JSON data');
+  assert.equal(counts['fitur-bot'], 12, 'Fitur Bot count must match the JSON data');
   assert.equal(counts.bug, 22, 'Bug count must match the JSON data');
   assert.equal(counts['fitur-error'] || 0, 0, 'Fitur Error count must match the JSON data');
   assert.equal(counts['fitur-dihapus'] || 0, 0, 'Fitur dihapus count must match the JSON data');

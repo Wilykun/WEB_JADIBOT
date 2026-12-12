@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-11T18.57:00+07:00",
+  "updatedAt": "2026-12-12T10.42:00+07:00",
   "updates": [
+    {
+      "day": "Sabtu, 12 Des 2026",
+      "time": "10.42 WIB",
+      "title": "Emoji Gabung kini tampil tiga kolom rapi",
+      "tag": "Fitur Bot",
+      "description": "Daftar Emoji Gabung di Fitur Bot kini tampil dengan ukuran biasa dalam tiga kolom ke samping lalu turun ke bawah, urutan entrinya tetap sama seperti data akun, di HP maupun desktop. Teks gabung yang panjang membungkus rapi di dalam chip-nya tanpa keluar layar, dan ikon pensil serta tombol × tetap jelas bisa diketuk untuk edit dan hapus. Pilihan Mode emoji aktif (Single saja, Gabung saja, atau Keduanya) tetap tersimpan terpisah di file tiap akun dan berlaku realtime untuk story berikutnya tanpa restart, jadi tidak bentrok dengan akun lain."
+    },
     {
       "day": "Jumat, 11 Des 2026",
       "time": "18.57 WIB",
