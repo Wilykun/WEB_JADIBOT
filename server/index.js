@@ -28,6 +28,15 @@ import {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+// Versi panel: satu sumber kebenaran di package.json, ditampilkan di footer
+// drawer lewat /api/health supaya tidak basi lagi.
+const PANEL_VERSION = (() => {
+  try {
+    const pkg = JSON.parse(fsSync.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    return typeof pkg.version === 'string' && pkg.version ? pkg.version : null;
+  } catch { return null; }
+})();
+
 function loadConfigJson() {
   let config;
   try {
@@ -2110,7 +2119,7 @@ async function handleApi(req, res, url) {
     return sendError(res, 409, 'Pemulihan backup lain sedang berjalan.');
   }
 
-  if (route === 'GET /api/health') return sendJson(res, 200, { ok: true, name: 'ReactionSw', pairing: 'enabled', botRunner: 'per_account' });
+  if (route === 'GET /api/health') return sendJson(res, 200, { ok: true, name: 'ReactionSw', version: PANEL_VERSION, pairing: 'enabled', botRunner: 'per_account' });
 
   if (route === 'GET /api/public/account-stats') {
     const users = Array.isArray(store.users) ? store.users : [];

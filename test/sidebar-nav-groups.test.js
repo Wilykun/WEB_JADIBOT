@@ -82,3 +82,16 @@ test('gaya label dan garis pemisah ada untuk desktop, rel tertutup, dan tema ter
   assert.match(css, /html\[data-theme="light"\] \.side-nav-label\{/, 'label kategori harus punya gaya tema terang');
   assert.match(css, /html\[data-theme="light"\] \.side-nav-divider\{/, 'garis pemisah harus punya gaya tema terang');
 });
+
+test('tombol Keluar kontras tegas dan versi footer mengikuti package.json', () => {
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const appJs = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const serverJs = fs.readFileSync(new URL('../server/index.js', import.meta.url), 'utf8');
+  assert.match(css, /\.sidebar \.sidebar-bottom \.logout-button\{[^}]*color:#04170d/, 'teks Keluar gelap tegas di atas hijau solid');
+  assert.match(css, /\.sidebar \.sidebar-bottom \.logout-button\{[^}]*font-weight:800/, 'teks Keluar tebal');
+  assert.match(css, /html\[data-theme="light"\] \.sidebar \.sidebar-bottom \.logout-button\{color:#04170d\}/, 'tema terang tidak boleh memudarkan teks Keluar');
+  assert.ok(html.includes(`<span class="js-panel-version">v${pkg.version}</span>`), 'footer drawer menampilkan versi package.json');
+  assert.ok(!html.includes('<span>v0.1</span>'), 'versi basi v0.1 tidak boleh tampil lagi');
+  assert.ok(serverJs.includes("version: PANEL_VERSION"), 'health harus membawa versi panel dari package.json');
+  assert.ok(appJs.includes("querySelectorAll('.js-panel-version')"), 'klien menyinkronkan versi footer dari health');
+});

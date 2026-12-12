@@ -33,5 +33,5 @@ test('tombol Keluar selalu terlihat di blok bawah drawer', () => {
   const rule = mobileSidebarBottomRule();
   assert.ok(rule.includes('flex:none'), 'sidebar-bottom tidak boleh ikut menyusut');
   assert.ok(rule.includes('background:inherit'), 'sidebar-bottom harus punya latar supaya menu yang bergeser tidak tembus');
-  assert.ok(css.includes('.sidebar .logout-button{width:100%;min-height:44px'), 'Keluar tombol CTA besar penuh 44px');
+  assert.ok(css.includes('.sidebar .sidebar-bottom .logout-button{width:100%;min-height:44px'), 'Keluar tombol CTA besar penuh 44px');
 });

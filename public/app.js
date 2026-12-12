@@ -10592,3 +10592,16 @@ async function refreshPublicAccountStats() {
 }
 
 void refreshPublicAccountStats();
+
+// Versi panel di footer drawer + halaman Developer mengikuti package.json
+// lewat /api/health; teks statis di HTML hanya cadangan akurat saat ini.
+async function syncPanelVersion() {
+  try {
+    const res = await fetch('/api/health', { headers: { accept: 'application/json' } });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (typeof data?.version !== 'string' || !/^[0-9]+(\.[0-9]+){1,2}([-.+][0-9A-Za-z.-]+)?$/.test(data.version)) return;
+    document.querySelectorAll('.js-panel-version').forEach((el) => { el.textContent = `v${data.version}`; });
+  } catch { /* cadangan statis tetap tampil */ }
+}
+void syncPanelVersion();

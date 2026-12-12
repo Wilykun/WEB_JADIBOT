@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-12T17.20:00+07:00",
+  "updatedAt": "2026-12-12T17.26:00+07:00",
   "updates": [
+    {
+      "day": "Sabtu, 12 Des 2026",
+      "time": "17.26 WIB",
+      "title": "Tombol Keluar kini kontras jelas, versi footer akurat",
+      "tag": "Perbaikan",
+      "description": "Teks dan ikon tombol Keluar di kaki drawer menu kini gelap tegas dan tebal di atas hijau solid, terbaca jelas di HP maupun desktop pada tema gelap dan terang; label kelompok menu, nama menu, dan tulisan kecil di kaki drawer juga dibuat lebih jelas. Tulisan versi di kaki drawer yang sebelumnya v0.1 kini menampilkan versi panel yang sebenarnya, v0.2.0, dan mengikuti sumber versi panel secara otomatis supaya tidak basi lagi. Fungsi Keluar, badge, dan navigasi tidak berubah."
+    },
     {
       "day": "Sabtu, 12 Des 2026",
       "time": "17.20 WIB",
