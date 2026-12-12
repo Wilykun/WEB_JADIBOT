@@ -28,7 +28,7 @@ test('menu Penjelasan Fitur ada di grup Bot dan terbuka untuk semua akun login',
 
 test('halaman berisi spoiler Read Only, ReadSW, Online, Single, Gabung, dan mode aktif', () => {
   const start = html.indexOf('<section id="penjelasan-fitur"');
-  const end = html.indexOf('<section class="connection-callout', start);
+  const end = html.indexOf('<section id="dmca"', start);
   assert.ok(start > -1 && end > start, 'section Penjelasan Fitur harus ada');
   const page = html.slice(start, end);
   assert.ok(page.includes('data-page-view="penjelasan-fitur"'), 'halaman harus ikut router workspace');

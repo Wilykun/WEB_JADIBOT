@@ -15,7 +15,7 @@ function navChildren() {
     const tag = m[0];
     if (tag.includes('side-nav-label')) items.push({ kind: 'label', text: nav[1].slice(re.lastIndex, nav[1].indexOf('</span>', re.lastIndex)).trim() });
     else if (tag.includes('side-nav-divider')) items.push({ kind: 'divider' });
-    else if (tag.startsWith('<a ')) items.push({ kind: 'link', href: tag.match(/href="#([^"]+)"/)?.[1] || '' });
+    else if (tag.startsWith('<a ') && tag.includes('nav-item')) items.push({ kind: 'link', href: tag.match(/href="#([^"]+)"/)?.[1] || '' });
   }
   return items;
 }

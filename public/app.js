@@ -4823,7 +4823,7 @@ function renderBotWorkerUi(workerStatus, connectionStatus, workerStartedAt = nul
   if (running) logPollTimer = setInterval(() => { void loadPairingLogs(); }, 4000);
 }
 
-const workspacePageTitles = { dashboard: 'Panel', mode: 'Fitur Bot', activity: 'Log Bot', profile: 'Profil akun', pairing: 'Pairing WhatsApp', developer: 'Developer', infoupdate: 'Pembaruan', server: 'Server', bots: 'List Bot', admin: 'List Pengguna', backup: 'Backup & pemulihan', 'data-akun': 'Data Akun', botcontrol: 'Kontrol Bot', rankbot: 'Rank Bot', accountactivity: 'Aktivitas Akun', chat: 'Obrolan', donasi: 'Donasi', 'penjelasan-fitur': 'Penjelasan Fitur' };
+const workspacePageTitles = { dashboard: 'Panel', mode: 'Fitur Bot', activity: 'Log Bot', profile: 'Profil akun', pairing: 'Pairing WhatsApp', developer: 'Developer', infoupdate: 'Pembaruan', server: 'Server', bots: 'List Bot', admin: 'List Pengguna', backup: 'Backup & pemulihan', 'data-akun': 'Data Akun', botcontrol: 'Kontrol Bot', rankbot: 'Rank Bot', accountactivity: 'Aktivitas Akun', chat: 'Obrolan', donasi: 'Donasi', 'penjelasan-fitur': 'Penjelasan Fitur', dmca: 'DMCA', ketentuan: 'Ketentuan' };
 let activeWorkspacePage = null;
 let privateLogAutoRefreshTimer = null;
 let privateLogScrollOnNextRender = false;
@@ -9705,6 +9705,15 @@ document.querySelectorAll('.nav-item[href^="#"]').forEach((item) => {
     if (!target) return;
     event.preventDefault();
     setWorkspacePage(target.id);
+  });
+});
+
+// Tautan drawer di luar daftar menu (kartu dukungan + footer DMCA/Ketentuan):
+// membuka halaman workspace yang sama seperti menu, tanpa jadi item menu.
+document.querySelectorAll('[data-workspace-link]').forEach((link) => {
+  link.addEventListener('click', (event) => {
+    event.preventDefault();
+    setWorkspacePage(link.dataset.workspaceLink);
   });
 });
 

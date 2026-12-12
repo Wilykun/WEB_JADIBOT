@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-12T17.26:00+07:00",
+  "updatedAt": "2026-12-12T18.13:00+07:00",
   "updates": [
+    {
+      "day": "Sabtu, 12 Des 2026",
+      "time": "18.13 WIB",
+      "title": "Drawer kini ada kartu dukungan dan halaman DMCA & Ketentuan",
+      "tag": "Fitur baru",
+      "description": "Drawer menu kini dilengkapi dua kartu dukungan di bawah kelompok menu, ikut menggulir seperti menu lainnya: Dukung ReactionSw membuka halaman Donasi, dan Hubungi Admin membuka WhatsApp admin. Di kaki drawer, di bawah tombol Keluar, kini ada tautan kecil DMCA dan Ketentuan tertata rapi dua baris di bawah tulisan versi panel yang tetap akurat, dengan jarak lega dan nyaman diketuk di HP maupun desktop. Keduanya membuka halaman baru di dalam panel: DMCA menjelaskan kebijakan hak cipta dan cara melaporkan pelanggaran lewat WhatsApp admin, sedangkan Ketentuan menjelaskan syarat memakai panel dan bot, termasuk tanggung jawab atas nomor WhatsApp sendiri dan larangan spam atau penyalahgunaan. Badge, menu terkunci, dan navigasi lain tidak berubah."
+    },
     {
       "day": "Sabtu, 12 Des 2026",
       "time": "17.26 WIB",
