@@ -9175,21 +9175,23 @@ function showAllEmojiOverlay() {
     const gabung = settings.emojiOptions.filter((emoji) => isGabungEmoji(emoji));
     summary.textContent = `Total: ${settings.emojiOptions.length} entri · Single ${singles.length} · Gabung ${gabung.length} · Mode: ${EMOJI_MODE_LABELS[normalizeEmojiMode(settings.emojiMode)]}`;
     list.replaceChildren();
-    const group = (label, entries, format) => {
+    const group = (label, entries, format, kind) => {
       const heading = document.createElement('p');
       heading.className = 'emoji-all-heading';
       heading.textContent = `${label} (${entries.length})`;
       list.append(heading);
       const row = document.createElement('p');
-      row.className = 'emoji-all-row';
+      row.className = kind === 'gabung' ? 'emoji-all-row emoji-all-row-gabung' : 'emoji-all-row';
       if (!entries.length) {
         row.textContent = 'Belum ada.';
       } else {
         entries.forEach((emoji, index) => {
           const entry = document.createElement('span');
           const dipakai = selected.has(emoji) && emojiModeAllows(emoji, settings.emojiMode);
-          entry.className = dipakai ? 'emoji-all-entry' : 'emoji-all-entry is-off';
+          const entryKind = kind === 'gabung' ? ' emoji-all-entry-gabung' : '';
+          entry.className = dipakai ? `emoji-all-entry${entryKind}` : `emoji-all-entry${entryKind} is-off`;
           const labelSpan = document.createElement('span');
+          labelSpan.className = 'emoji-all-entry-label';
           labelSpan.textContent = format(emoji, index);
           if (!dipakai) labelSpan.title = selected.has(emoji) ? 'Tidak dipakai pada mode emoji ini' : 'Nonaktif';
           const remove = document.createElement('button');
@@ -9204,8 +9206,8 @@ function showAllEmojiOverlay() {
       }
       list.append(row);
     };
-    group('Single', singles, (emoji) => emoji);
-    group('Gabung', gabung, (emoji, index) => `${index + 1}:[${emoji}]`);
+    group('Single', singles, (emoji) => emoji, 'single');
+    group('Gabung', gabung, (emoji, index) => `${index + 1}:[${emoji}]`, 'gabung');
   };
   renderList();
   list.addEventListener('click', (event) => {

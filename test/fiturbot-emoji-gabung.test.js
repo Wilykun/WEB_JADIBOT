@@ -86,6 +86,11 @@ test('UI Fitur Bot: tab Emoji Single | Emoji Gabung, kolom tambah terpisah, peng
   assert.ok(css.includes('.emoji-choice-gabung{'), 'gaya chip gabung harus ada');
   assert.ok(css.includes('#story-emoji-gabung-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))'), 'grid gabung harus 3 kolom ke samping lalu turun');
   assert.ok(css.includes('#story-emoji-gabung-grid .emoji-choice-gabung{width:100%;min-width:0'), 'chip gabung harus ukuran biasa selebar kolomnya, bukan full-width besar');
+  assert.ok(js.includes("row.className = kind === 'gabung' ? 'emoji-all-row emoji-all-row-gabung' : 'emoji-all-row'"), 'baris Gabung overlay harus punya kelas grid sendiri, Single tidak berubah');
+  assert.ok(js.includes("group('Gabung', gabung, (emoji, index) => `${index + 1}:[${emoji}]`, 'gabung')"), 'penomoran Gabung overlay harus tetap');
+  assert.ok(css.includes('.emoji-all-row-gabung{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))'), 'Gabung di overlay Lihat semua harus 3 kolom ke samping lalu turun');
+  assert.ok(css.includes('.emoji-all-row-gabung .emoji-all-entry-gabung{display:flex;width:100%;min-width:0'), 'chip Gabung overlay harus ukuran biasa selebar kolomnya');
+  assert.ok(css.includes('.emoji-all-row-gabung .emoji-all-entry-label{flex:1;min-width:0;overflow-wrap:anywhere'), 'teks panjang Gabung overlay harus membungkus di dalam chip');
   assert.ok(css.includes('.emoji-all-dialog{'), 'gaya overlay lihat semua harus ada');
   // Edit entri: pensil di chip, dialog edit, toast bawah sesudah tersimpan.
   assert.ok(js.includes('function showEditEmojiOverlay('), 'dialog edit entri harus ada');

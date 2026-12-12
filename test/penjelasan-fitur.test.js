@@ -67,15 +67,19 @@ test('gambar contoh Single dan Gabung ada di folder baru dan disajikan server', 
     assert.ok(html.includes(altPart), `alt/keterangan ${file} harus akurat`);
     assert.ok(server.includes(`['/penjelasan-fitur/${file}', ['penjelasan-fitur/${file}', 'image/jpeg']]`), `${file} harus masuk allowlist assets`);
   }
-  assert.ok(html.includes('Contoh Single'), 'keterangan contoh Single harus ada');
-  assert.equal((html.match(/Contoh Gabung/g) || []).length, 2, 'dua contoh Gabung harus berketerangan');
+  assert.ok(html.includes('>Contoh Single<'), 'keterangan contoh Single harus ada');
+  assert.equal((html.match(/>Contoh Gabung</g) || []).length, 2, 'dua contoh Gabung harus berketerangan');
 });
 
 test('gaya spoiler berwarna konteks, rapi mobile, dan terbaca tema terang', () => {
-  for (const cls of ['penjelasan-readonly', 'penjelasan-readsw', 'penjelasan-online', 'penjelasan-single', 'penjelasan-gabung']) {
+  for (const cls of ['penjelasan-readonly', 'penjelasan-readsw', 'penjelasan-online', 'penjelasan-single', 'penjelasan-gabung', 'penjelasan-mode']) {
     assert.ok(css.includes(`.${cls}{--penjelasan-accent:`), `${cls} harus punya warna aksen sendiri`);
   }
   assert.ok(css.includes('.penjelasan-figure img{display:block;width:100%;max-width:100%;height:auto'), 'gambar tidak boleh overflow');
+  assert.ok(css.includes('.penjelasan-figure{width:min(520px,100%);max-width:520px'), 'gambar contoh desktop harus ukuran normal, bukan besar full-width');
+  assert.ok(css.includes('.penjelasan-spoiler summary:hover{background:var(--penjelasan-accent-soft)}'), 'header spoiler harus terasa interaktif ala accordion dokumentasi');
+  assert.ok(css.includes('box-shadow:inset 3px 0 0 color-mix(in srgb,var(--penjelasan-accent) 72%,transparent)'), 'spoiler harus punya aksen kiri berwarna konteks');
+  assert.ok(css.includes('.penjelasan-figure{width:100%;max-width:100%;margin-top:14px'), 'gambar contoh HP harus penuh-pas tanpa overflow');
   assert.ok(css.includes('@media(max-width:560px)'), 'harus ada aturan mobile');
   assert.ok(css.includes('.penjelasan-body{padding:0 14px 15px'), 'isi spoiler harus pas di HP');
   assert.ok(css.includes('html[data-theme="light"] .penjelasan-spoiler'), 'tema terang harus diatur');

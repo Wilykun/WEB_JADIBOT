@@ -1,6 +1,20 @@
 {
-  "updatedAt": "2026-12-12T10.42:00+07:00",
+  "updatedAt": "2026-12-12T11.03:00+07:00",
   "updates": [
+    {
+      "day": "Sabtu, 12 Des 2026",
+      "time": "11.03 WIB",
+      "title": "Penjelasan Fitur kini lebih rapi, gambar contoh ukuran normal",
+      "tag": "Tampilan",
+      "description": "Halaman Penjelasan Fitur kini tampil lebih rapi ala dokumentasi modern: enam spoiler Read Only, ReadSW + ReactionSW, Online 24 Jam, Emoji Single, Emoji Gabung, dan Mode emoji aktif punya aksen warna serta simbol SVG sesuai konteks, header-nya jelas bisa diketuk, dan isinya tetap akurat. Gambar contoh di spoiler Emoji Single dan Emoji Gabung sekarang ukuran normal di desktop, tidak lagi besar memenuhi lebar halaman, dengan keterangan Contoh Single dan Contoh Gabung tetap ada; di HP gambarnya tetap penuh-pas tanpa keluar layar."
+    },
+    {
+      "day": "Sabtu, 12 Des 2026",
+      "time": "11.03 WIB",
+      "title": "Emoji Gabung di Lihat semua kini tiga kolom rapi",
+      "tag": "Fitur Bot",
+      "description": "Bagian Emoji Gabung di overlay Lihat semua kini tampil horizontal dengan ukuran biasa dalam tiga kolom ke samping lalu turun ke bawah berurutan, sama seperti tab Emoji Gabung, rapi di HP maupun desktop. Penomoran entri tetap ada, teks panjang membungkus di dalam chip-nya tanpa keluar layar, tombol × merah tetap jelas untuk menghapus langsung dari overlay secara realtime dengan notifikasi di bawah, dan entri yang redup tetap terlihat redup. Bagian Single di overlay tidak berubah."
+    },
     {
       "day": "Sabtu, 12 Des 2026",
       "time": "10.42 WIB",
