@@ -67,13 +67,18 @@ document.addEventListener('change', (event) => {
 // Menu hamburger: sidebar jadi panel dropdown (port dari preview v11).
 const menuToggle = document.querySelector('#menu-toggle');
 const sidebar = document.querySelector('#app-sidebar');
+const sidebarBackdrop = document.querySelector('#sidebar-backdrop');
+const sidebarClose = document.querySelector('#sidebar-close');
 
 function setMenu(open) {
   if (!menuToggle || !sidebar) return;
   sidebar.classList.toggle('is-open', open);
+  sidebarBackdrop?.classList.toggle('is-open', open);
   menuToggle.setAttribute('aria-expanded', String(open));
   menuToggle.setAttribute('aria-label', open ? 'Tutup menu' : 'Buka menu');
 }
+
+sidebarClose?.addEventListener('click', () => setMenu(false));
 
 menuToggle?.addEventListener('click', () => {
   setMenu(!sidebar.classList.contains('is-open'));

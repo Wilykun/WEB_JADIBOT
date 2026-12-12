@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-12T11.03:00+07:00",
+  "updatedAt": "2026-12-12T17.20:00+07:00",
   "updates": [
+    {
+      "day": "Sabtu, 12 Des 2026",
+      "time": "17.20 WIB",
+      "title": "Taskbar menu kini drawer rapi berkelompok",
+      "tag": "Tampilan",
+      "description": "Taskbar menu panel kini tampil sebagai drawer gelap bersih dari kiri: logo REACTIONSW dengan titik hijau dan tombol × di atas, menu berkelompok Utama, Bot, Info, dan Admin dengan label kapital, baris ikon SVG dan nama menu yang lega, serta menu aktif yang jelas sebagai pil highlight hijau. Di desktop sidebar-nya tetap terlihat di kiri dan diam saat konten digulir; di HP drawer dibuka dari tombol garis tiga dengan latar gelap di belakangnya dan bisa ditutup lewat × atau ketukan di luar. Tombol Keluar kini besar dan jelas di bawah. Semua fungsi tetap sama: badge hitungan, menu terkunci, dan navigasi tidak berubah."
+    },
     {
       "day": "Sabtu, 12 Des 2026",
       "time": "11.03 WIB",

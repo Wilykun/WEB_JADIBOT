@@ -31,19 +31,19 @@ test('workspace topbar stays pinned to the top while the page scrolls', async ()
 
 test('menu garis tiga muncul di viewport saat diketuk setelah scroll (bukan di atas halaman)', async () => {
   const css = await fs.readFile(path.join(ROOT, 'public', 'style.css'), 'utf8');
-  const dropdown = css.match(/\.sidebar\{[^}]*top:\s*76px[^}]*\}/);
-  assert.ok(dropdown, 'style.css must have the dropdown sidebar rule (top: 76px)');
+  const dropdown = css.match(/\.sidebar\{position:fixed;top:0;left:0;bottom:0;[^}]*\}/);
+  assert.ok(dropdown, 'style.css must have the drawer sidebar rule (fixed kiri setinggi viewport)');
   const rule = dropdown[0];
-  assert.match(rule, /position:\s*fixed/, 'menu dropdown harus position: fixed supaya nempel di viewport saat halaman di-scroll, bukan absolute yang ikut halaman ke atas');
-  assert.doesNotMatch(rule, /position:\s*absolute/, 'menu dropdown tidak boleh absolute — itu yang bikin menu muncul di atas halaman dan tidak kelihatan setelah scroll');
-  assert.match(rule, /top:\s*76px/, 'menu dropdown tetap 76px dari atas viewport, tepat di bawah topbar yang nempel');
-  assert.match(rule, /max-height:\s*calc\(100vh - 92px\)/, 'menu dropdown tetap dibatasi tingginya supaya muat di layar');
+  assert.match(rule, /position:\s*fixed/, 'drawer harus position: fixed supaya nempel di viewport saat halaman di-scroll, bukan absolute yang ikut halaman ke atas');
+  assert.doesNotMatch(rule, /position:\s*absolute/, 'drawer tidak boleh absolute — itu yang bikin menu muncul di atas halaman dan tidak kelihatan setelah scroll');
+  assert.match(rule, /width:\s*min\(290px,88vw\)/, 'drawer selebar 290px seperti referensi, tidak melebihi layar HP');
+  assert.match(rule, /height:\s*100dvh/, 'drawer setinggi layar yang terlihat');
   assert.doesNotMatch(rule, /overflow:\s*auto/, 'panel menu sendiri tidak boleh scroll — yang scroll hanya daftar menunya supaya Keluar tetap di bawah');
   const nav = css.match(/\.side-nav\{[^}]*\}/);
   assert.ok(nav, 'style.css must have a base .side-nav rule');
   assert.match(nav[0], /overflow-y:\s*auto/, 'daftar menu tetap bisa di-scroll sendiri bila isinya lebih tinggi dari layar');
   const zIndex = Number(rule.match(/z-index:\s*(\d+)/)?.[1]);
-  assert.ok(Number.isFinite(zIndex) && zIndex > 25, `menu dropdown z-index (${zIndex}) must stay above the sticky topbar (25)`);
+  assert.ok(Number.isFinite(zIndex) && zIndex > 25, `drawer z-index (${zIndex}) must stay above the sticky topbar (25)`);
 });
 
 test('tanda seru garis tiga nyala bila ada notifikasi di kategori mana pun, mati bila semua dibaca', async () => {

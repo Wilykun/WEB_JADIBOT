@@ -73,12 +73,12 @@ test('item Member kini berada di grup Info, bukan lagi di grup Admin', () => {
 });
 
 test('gaya label dan garis pemisah ada untuk desktop, rel tertutup, dan tema terang', () => {
-  assert.match(css, /\.side-nav-label\{[^}]*font-size:\s*9px/, 'label kategori harus kecil (9px) seperti label WORKSPACE');
-  assert.match(css, /\.side-nav-label\{[^}]*text-transform:\s*uppercase/, 'label kategori harus huruf kapital');
-  assert.match(css, /\.side-nav-divider\{[^}]*height:\s*1px/, 'garis pemisah harus setipis 1px');
-  assert.match(css, /\.side-nav-divider\{[^}]*background:\s*rgba\(191,230,208/, 'garis pemisah harus garis hijau redup');
-  assert.match(css, /\.sidebar:not\(\.is-open\) \.side-nav-label\{display:\s*none\}/, 'di rel ikon tertutup (mobile), label kategori harus disembunyikan');
-  assert.match(css, /\.sidebar:not\(\.is-open\) \.side-nav-divider\{[^}]*width:\s*24px/, 'di rel ikon tertutup, garis pemisah harus jadi garis pendek di tengah');
+  assert.match(css, /\.sidebar \.side-nav-label\{[^}]*font-size:\s*11px/, 'label kategori 11px seperti referensi');
+  assert.match(css, /\.sidebar \.side-nav-label\{[^}]*letter-spacing:\s*2\.4px/, 'label kategori letter-spacing lebar');
+  assert.match(css, /\.sidebar \.side-nav-label\{[^}]*text-transform:\s*uppercase/, 'label kategori harus huruf kapital');
+  assert.match(css, /\.sidebar \.side-nav-divider\{display:\s*none\}/, 'tanpa divider antargrup, hanya jarak + label seperti referensi');
+  assert.match(css, /\.sidebar \.nav-item\{[^}]*min-height:\s*44px/, 'baris menu setinggi 44px seperti referensi');
+  assert.match(css, /\.sidebar \.nav-item\.active\{[^}]*linear-gradient/, 'item aktif pil highlight hijau');
   assert.match(css, /html\[data-theme="light"\] \.side-nav-label\{/, 'label kategori harus punya gaya tema terang');
   assert.match(css, /html\[data-theme="light"\] \.side-nav-divider\{/, 'garis pemisah harus punya gaya tema terang');
 });

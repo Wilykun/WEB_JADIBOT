@@ -37,7 +37,7 @@ function extractFunction(source, name) {
 test('Log privat berganti nama jadi Log Bot', async () => {
   const html = await read('public/index.html');
   const js = await read('public/app.js');
-  assert.ok(html.includes('<span class="nav-icon">▣</span>Log Bot</a>'), 'menu sidebar harus Log Bot');
+  assert.match(html, /id="private-log-nav" class="nav-item hidden" href="#activity"><span class="nav-icon"><svg [^>]*>[\s\S]*?<\/svg><\/span>Log Bot<\/a>/, 'menu sidebar harus Log Bot dengan ikon SVG');
   assert.ok(!html.includes('>Log privat</a>'), 'menu sidebar tidak boleh lagi Log privat');
   assert.ok(html.includes('<div class="eyebrow">LOG BOT</div>'), 'kartu pratinjau log harus LOG BOT');
   assert.ok(html.includes('<div class="eyebrow">LOG BOT · AKTIVITAS AKUN</div>'), 'halaman log harus LOG BOT · AKTIVITAS AKUN');

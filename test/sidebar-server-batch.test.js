@@ -16,7 +16,7 @@ test('menu samping: daftar menu yang scroll, Keluar tetap di bawah panel', () =>
   assert.ok(nav[0].includes('min-height:0'), '.side-nav harus boleh mengecil supaya panel tidak meluber');
   assert.ok(nav[0].includes('overflow-y:auto'), 'daftar menu harus jadi area scroll sendiri');
   assert.ok(nav[0].includes('overscroll-behavior:contain'), 'scroll menu tidak boleh diteruskan ke halaman');
-  const panel = css.match(/\.sidebar\{[^}]*top:76px[^}]*\}/);
+  const panel = css.match(/\.sidebar\{position:fixed;top:0;left:0;bottom:0;[^}]*\}/);
   assert.ok(panel, 'harus ada aturan panel .sidebar');
   assert.ok(!panel[0].includes('overflow:auto'), 'panel sidebar sendiri tidak boleh scroll supaya Keluar tidak ikut bergeser');
   assert.ok(panel[0].includes('overflow:hidden'), 'panel sidebar harus overflow:hidden, yang scroll hanya daftar menunya');
@@ -36,8 +36,8 @@ test('menu samping: teks nama menu dan tombol Keluar kembali memakai font bawaan
 });
 
 test('menu samping: Member jadi List Pengguna, Info Update jadi Pembaruan', () => {
-  assert.ok(html.includes('id="admin-nav" class="nav-item hidden" href="#admin"><span class="nav-icon">⋮</span>List Pengguna</a>'), 'menu Member harus berganti jadi List Pengguna');
-  assert.ok(html.includes('href="#infoupdate"><span class="nav-icon">✦</span>Pembaruan</a>'), 'menu Info Update harus berganti jadi Pembaruan');
+  assert.match(html, /id="admin-nav" class="nav-item hidden" href="#admin"><span class="nav-icon"><svg [^>]*>[\s\S]*?<\/svg><\/span>List Pengguna<\/a>/, 'menu Member harus berganti jadi List Pengguna dengan ikon SVG');
+  assert.match(html, /href="#infoupdate"><span class="nav-icon"><svg [^>]*>[\s\S]*?<\/svg><\/span>Pembaruan<\/a>/, 'menu Info Update harus berganti jadi Pembaruan dengan ikon SVG');
   assert.ok(js.includes("admin: 'List Pengguna'"), 'workspacePageTitles harus memuat admin: List Pengguna');
   assert.ok(js.includes("infoupdate: 'Pembaruan'"), 'workspacePageTitles harus memuat infoupdate: Pembaruan');
   assert.ok(html.includes('<h2 id="infoupdate-title">Pembaruan</h2>'), 'judul halaman Pembaruan harus ikut berganti');
