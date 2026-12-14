@@ -2835,6 +2835,46 @@ document.querySelector('[data-rankbot-filters]')?.addEventListener('click', (eve
 const accountActivityList = document.querySelector('#accountactivity-users');
 let accountActivityUsers = [];
 let accountActivityTimer = null;
+let accountActivityFilter = 'all';
+let accountActivityQuery = '';
+
+// BOT AKTIF hanya bila worker bot akun itu benar-benar berjalan di server
+// (workerStatus 'running' dari pairing manager lewat /api/members).
+// Menunggu WhatsApp, berhenti, atau belum tertaut semuanya BOT NONAKTIF —
+// tidak ada status karangan.
+function accountActivityBotActive(user) {
+  return user?.workerStatus === 'running';
+}
+
+function accountActivityIsAdmin(user) {
+  return Boolean(user?.isMainAdmin) || user?.role === 'admin';
+}
+
+function accountActivityMatches(user) {
+  if (accountActivityFilter === 'bot-active' && !accountActivityBotActive(user)) return false;
+  if (accountActivityFilter === 'bot-inactive' && accountActivityBotActive(user)) return false;
+  if (accountActivityFilter === 'admin' && !accountActivityIsAdmin(user)) return false;
+  if (accountActivityFilter === 'member' && accountActivityIsAdmin(user)) return false;
+  if (!accountActivityQuery) return true;
+  const haystack = `${user?.displayName || ''} ${user?.username || ''} @${user?.username || ''}`.toLowerCase();
+  return haystack.includes(accountActivityQuery);
+}
+
+// Hitungan chip kategori dihitung ulang dari data akun terakhir yang
+// dimuat server setiap render (refresh realtime 15 detik), bukan angka mati.
+function updateAccountActivityFilterCounts() {
+  const counts = { all: accountActivityUsers.length, 'bot-active': 0, 'bot-inactive': 0, admin: 0, member: 0 };
+  for (const user of accountActivityUsers) {
+    if (accountActivityBotActive(user)) counts['bot-active'] += 1;
+    else counts['bot-inactive'] += 1;
+    if (accountActivityIsAdmin(user)) counts.admin += 1;
+    else counts.member += 1;
+  }
+  document.querySelectorAll('[data-accountactivity-filters] [data-filter-count]').forEach((countEl) => {
+    const key = countEl.dataset.filterCount;
+    if (Object.hasOwn(counts, key)) countEl.textContent = String(counts[key]);
+  });
+}
 
 // Jam yang tampil adalah aktivitas web terbaru akun itu: login terakhir,
 // atau terakhir terlihat di panel selagi halamannya terbuka (heartbeat
@@ -2882,7 +2922,10 @@ function renderAccountActivity() {
     const bMs = Date.parse(accountActivityLoginValue(b) || '') || 0;
     return bMs - aMs;
   });
+  updateAccountActivityFilterCounts();
+  const visible = sorted.filter(accountActivityMatches);
   accountActivityList.replaceChildren();
+  document.querySelector('#accountactivity-filter-empty')?.toggleAttribute('hidden', !(sorted.length > 0 && visible.length === 0));
   if (!sorted.length) {
     const empty = document.createElement('p');
     empty.className = 'member-list-empty';
@@ -2890,7 +2933,7 @@ function renderAccountActivity() {
     accountActivityList.append(empty);
     return;
   }
-  for (const user of sorted) {
+  for (const user of visible) {
     const username = String(user.username || 'akun');
     const displayName = String(user.displayName || username);
     const timeLabel = accountActivityTimeLabel(accountActivityLoginValue(user));
@@ -2936,7 +2979,13 @@ function renderAccountActivity() {
     const roleChip = document.createElement('span');
     roleChip.className = `accountactivity-role${user.isMainAdmin ? ' is-main-admin' : user.role === 'admin' ? ' is-admin' : ''}`;
     roleChip.textContent = roleLabel;
-    nameRow.append(name, roleChip);
+    const botActive = accountActivityBotActive(user);
+    const botBadge = document.createElement('span');
+    botBadge.className = `accountactivity-bot-badge ${botActive ? 'is-active' : 'is-inactive'}`;
+    botBadge.title = botActive ? 'Worker bot akun ini sedang berjalan' : 'Worker bot akun ini tidak berjalan';
+    botBadge.append(createMemberIcon('bot'));
+    botBadge.append(document.createTextNode(botActive ? 'Bot Aktif' : 'Bot Nonaktif'));
+    nameRow.append(name, roleChip, botBadge);
     if (isSelf) {
       const selfBadge = document.createElement('span');
       selfBadge.className = 'rankbot-self-badge';
@@ -3031,6 +3080,25 @@ function startAccountActivityPolling() {
     if (activeWorkspacePage === 'accountactivity' && document.visibilityState === 'visible') void loadAccountActivity();
   }, 15000);
 }
+
+// Pencarian + chip kategori Aktivitas Akun ala Pembaruan: filter dan kata
+// pencarian bekerja gabungan, dan keduanya dipertahankan saat daftar
+// me-refresh realtime tiap 15 detik.
+document.querySelector('#accountactivity-search')?.addEventListener('input', (event) => {
+  accountActivityQuery = String(event.target.value || '').trim().toLowerCase();
+  renderAccountActivity();
+});
+document.querySelector('[data-accountactivity-filters]')?.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-accountactivity-filter]');
+  if (!button) return;
+  accountActivityFilter = button.dataset.accountactivityFilter;
+  document.querySelectorAll('[data-accountactivity-filters] .filter-pill').forEach((pill) => {
+    const active = pill === button;
+    pill.classList.toggle('is-active', active);
+    pill.setAttribute('aria-pressed', String(active));
+  });
+  renderAccountActivity();
+});
 
 // --- Donasi: QRIS DANA Wily Kun + riwayat + peringkat donatur ---
 // Payload QRIS statis (DANA, merchant "Wily Kun", NMID ID1025463009916);
@@ -4823,7 +4891,7 @@ function renderBotWorkerUi(workerStatus, connectionStatus, workerStartedAt = nul
   if (running) logPollTimer = setInterval(() => { void loadPairingLogs(); }, 4000);
 }
 
-const workspacePageTitles = { dashboard: 'Panel', mode: 'Fitur Bot', activity: 'Log Bot', profile: 'Profil akun', pairing: 'Pairing WhatsApp', developer: 'Developer', infoupdate: 'Pembaruan', server: 'Server', bots: 'List Bot', admin: 'List Pengguna', backup: 'Backup & pemulihan', 'data-akun': 'Data Akun', botcontrol: 'Kontrol Bot', rankbot: 'Rank Bot', accountactivity: 'Aktivitas Akun', chat: 'Obrolan', donasi: 'Donasi', 'penjelasan-fitur': 'Penjelasan Fitur', dmca: 'DMCA', ketentuan: 'Ketentuan' };
+const workspacePageTitles = { dashboard: 'Panel', mode: 'Fitur Bot', activity: 'Panel Bot', profile: 'Profil akun', pairing: 'Pairing WhatsApp', developer: 'Developer', infoupdate: 'Pembaruan', server: 'Server', bots: 'List Bot', admin: 'List Pengguna', backup: 'Backup & pemulihan', 'data-akun': 'Data Akun', botcontrol: 'Kontrol Bot', rankbot: 'Rank Bot', accountactivity: 'Aktivitas Akun', chat: 'Obrolan', donasi: 'Donasi', 'penjelasan-fitur': 'Penjelasan Fitur', dmca: 'DMCA', ketentuan: 'Ketentuan' };
 let activeWorkspacePage = null;
 let privateLogAutoRefreshTimer = null;
 let privateLogScrollOnNextRender = false;
@@ -5105,7 +5173,6 @@ function renderLinkGate(pairing) {
   document.querySelector('#accountactivity')?.classList.remove('hidden');
   document.querySelector('#donasi')?.classList.remove('hidden');
   document.querySelector('#admin-nav')?.classList.toggle('hidden', !adminVisible);
-  document.querySelector('.side-nav .nav-item[href="#dashboard"]')?.classList.toggle('hidden', !hasLinkedSession);
   document.querySelector('.side-nav .nav-item[href="#activity"]')?.classList.toggle('hidden', !hasLinkedSession);
   document.querySelector('#pairing-nav')?.classList.toggle('hidden', hasLinkedSession);
   // Lencana koneksi punya dua label: label panjang untuk layar lebar dan label
@@ -5327,7 +5394,7 @@ function renderPairingState(pairing) {
       : 'WhatsApp Online · terhubung real-time';
     linkedCard.querySelector('p').textContent = workerRunning
       ? 'Koneksi aktif; bot mencatat event story/status yang diterima tanpa read receipt otomatis.'
-      : 'Koneksi aktif. Bot bisa dinyalakan dari panel Kontrol Bot.';
+      : 'Koneksi aktif. Bot bisa dinyalakan dari halaman Panel Bot.';
     document.querySelector('#pairing-phone').value = '';
     document.querySelector('#pairing-confirm').checked = false;
     setPairingNotice('');

@@ -34,18 +34,43 @@ function extractFunction(source, name) {
   throw new Error(`kurung fungsi tidak seimbang: ${name}`);
 }
 
-test('Log privat berganti nama jadi Log Bot', async () => {
+test('Log Bot berganti nama jadi Panel Bot', async () => {
   const html = await read('public/index.html');
   const js = await read('public/app.js');
-  assert.match(html, /id="private-log-nav" class="nav-item hidden" href="#activity"><span class="nav-icon"><svg [^>]*>[\s\S]*?<\/svg><\/span>Log Bot<\/a>/, 'menu sidebar harus Log Bot dengan ikon SVG');
-  assert.ok(!html.includes('>Log privat</a>'), 'menu sidebar tidak boleh lagi Log privat');
-  assert.ok(html.includes('<div class="eyebrow">LOG BOT</div>'), 'kartu pratinjau log harus LOG BOT');
-  assert.ok(html.includes('<div class="eyebrow">LOG BOT · AKTIVITAS AKUN</div>'), 'halaman log harus LOG BOT · AKTIVITAS AKUN');
-  assert.ok(js.includes("activity: 'Log Bot'"), 'judul halaman activity harus Log Bot');
-  assert.ok(!js.includes("activity: 'Log privat'"), 'judul halaman tidak boleh lagi Log privat');
-  // Entri Info Update lama adalah riwayat: boleh tetap menyebut Log privat.
+  assert.match(html, /id="private-log-nav" class="nav-item hidden" href="#activity"><span class="nav-icon"><svg [^>]*>[\s\S]*?<\/svg><\/span>Panel Bot<\/a>/, 'menu sidebar harus Panel Bot dengan ikon SVG');
+  assert.ok(!html.includes('>Log Bot</a>'), 'menu sidebar tidak boleh lagi Log Bot');
+  assert.ok(html.includes('<div class="eyebrow">PANEL BOT</div>'), 'kartu pratinjau log harus PANEL BOT');
+  assert.ok(html.includes('<div class="eyebrow">PANEL BOT · KONTROL &amp; AKTIVITAS AKUN</div>'), 'halaman Panel Bot harus ber-eyebrow PANEL BOT · KONTROL & AKTIVITAS AKUN');
+  assert.ok(html.includes('<h2 id="private-log-page-title">Panel Bot</h2>'), 'judul halaman harus Panel Bot');
+  assert.ok(js.includes("activity: 'Panel Bot'"), 'judul breadcrumb activity harus Panel Bot');
+  assert.ok(!js.includes("activity: 'Log Bot'"), 'judul halaman tidak boleh lagi Log Bot');
+  // Entri Info Update lama adalah riwayat: boleh tetap menyebut Log Bot/Log privat.
   const liveHtml = html.replace(/<li class="info-update-item"[\s\S]*?<\/li>/g, '');
   assert.ok(!/Log privat/i.test(liveHtml), 'di luar riwayat Info Update tidak boleh ada lagi Log privat');
+  assert.ok(!liveHtml.includes('>Log Bot<'), 'di luar riwayat Info Update tidak boleh ada lagi label Log Bot');
+});
+
+test('blok Kontrol Bot pindah dari halaman Panel ke atas halaman Panel Bot', async () => {
+  const html = await read('public/index.html');
+  const cardStart = html.indexOf('<section class="bot-worker-card');
+  const card = html.slice(cardStart, html.indexOf('</section>', cardStart));
+  assert.ok(card.includes('data-page-view="activity"'), 'blok Kontrol Bot harus milik halaman Panel Bot (activity)');
+  assert.ok(!card.includes('data-page-view="dashboard"'), 'blok Kontrol Bot tidak boleh lagi milik halaman Panel');
+  const activityStart = html.indexOf('<section id="activity"');
+  assert.ok(cardStart > activityStart, 'blok Kontrol Bot harus berada di dalam halaman Panel Bot');
+  assert.ok(cardStart < html.indexOf('private-log-toolbar'), 'blok Kontrol Bot harus di atas log');
+  for (const id of ['bot-start', 'bot-restart', 'bot-stop', 'session-resume', 'session-stop', 'session-delete', 'bot-worker-status', 'bot-worker-runtime']) {
+    assert.ok(card.includes(`id="${id}"`), `blok Kontrol Bot harus tetap memuat ${id}`);
+  }
+  // Halaman Panel tidak lagi memuat blok kontrol: tidak ada kartu bot-worker
+  // ber-data-page-view dashboard.
+  assert.ok(!html.includes('bot-worker-card hidden" data-linked-only="" data-page-view="dashboard"'), 'halaman Panel tidak boleh lagi memuat blok Kontrol Bot');
+  // Item menu Panel di taskbar dihapus: grup Utama tanpa Panel, rute
+  // #dashboard lama diarahkan rapi ke Profil (tidak ada nav-nya lagi).
+  assert.ok(!html.includes('href="#dashboard"'), 'menu Panel harus dihapus dari taskbar');
+  const utama = html.slice(html.indexOf('>Utama</span>'), html.indexOf('>Bot</span>'));
+  assert.ok(!utama.includes('>Panel</a>'), 'grup Utama tidak boleh lagi memuat Panel');
+  assert.ok(utama.includes('Aktivitas Akun</a>') && utama.includes('Profil akun</a>'), 'menu Utama lain tetap ada');
 });
 
 test('badge Log Bot: hanya story baru yang dihitung, per akun', async () => {

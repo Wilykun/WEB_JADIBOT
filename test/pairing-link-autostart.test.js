@@ -53,7 +53,7 @@ test('kata worker di layar diganti bot / start bot', async () => {
   assert.ok(!js.includes('Bot worker aktif'), 'deskripsi runner tidak boleh lagi Bot worker aktif');
   assert.ok(js.includes('Bot aktif dan mencatat event status'), 'deskripsi runner harus Bot aktif');
   assert.ok(!js.includes('Worker bot bisa dinyalakan'), 'kartu tertaut tidak boleh lagi Worker bot');
-  assert.ok(js.includes('Bot bisa dinyalakan dari panel Kontrol Bot'), 'kartu tertaut harus Bot bisa dinyalakan');
+  assert.ok(js.includes('Bot bisa dinyalakan dari halaman Panel Bot'), 'kartu tertaut harus Bot bisa dinyalakan');
   assert.ok(!js.includes('Bot worker dimulai'), 'toast aksi bot tidak boleh lagi Bot worker');
   assert.ok(js.includes("'Bot dimulai.'"), 'toast start bot harus Bot dimulai');
   assert.ok(!js.includes('Matikan worker'), 'dialog tidak boleh lagi Matikan worker');

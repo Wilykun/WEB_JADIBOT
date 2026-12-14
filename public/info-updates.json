@@ -1,6 +1,27 @@
 {
-  "updatedAt": "2026-12-12T18.13:00+07:00",
+  "updatedAt": "2026-12-14T14.20:00+07:00",
   "updates": [
+    {
+      "day": "Senin, 14 Des 2026",
+      "time": "14.20 WIB",
+      "title": "Menu Panel dihapus dari taskbar",
+      "tag": "Fitur dihapus",
+      "description": "Item menu Panel di taskbar/drawer kini dihapus, jadi grup Utama tidak lagi memuat Panel. Isi halaman Panel sendiri tidak dibongkar selain blok Kontrol Bot yang sudah pindah ke Panel Bot, dan navigasi halaman lain, landing sesudah login yang tetap di Profil, badge, serta breadcrumb tetap akurat seperti sebelumnya. Tautan lama #dashboard tidak error — diarahkan rapi ke halaman Profil."
+    },
+    {
+      "day": "Senin, 14 Des 2026",
+      "time": "14.17 WIB",
+      "title": "Kontrol Bot pindah ke halaman Panel Bot",
+      "tag": "Perubahan",
+      "description": "Blok Kontrol Bot tidak lagi tampil di halaman Panel — sekarang pindah ke halaman yang dulu bernama Log Bot, yang kini berganti nama jadi Panel Bot di menu, breadcrumb, dan judul halaman, dengan simbol panel baru. Blok kontrolnya diletakkan di atas, sebelum log aktivitas: status BOT BERJALAN/BERHENTI, runtime bot realtime, tombol Start bot, Restart bot, Matikan bot, Sambungkan ulang, Hentikan WhatsApp, dan Hapus sesi semuanya tetap berfungsi persis seperti sebelumnya, termasuk konfirmasi dan auto-start saat sesi pulih. Halaman Panel kini lebih ringkas berisi kartu status WhatsApp, mode pilihan, dan pratinjau aktivitas; badge notifikasi story di menu Panel Bot juga tetap akurat seperti sebelumnya."
+    },
+    {
+      "day": "Senin, 14 Des 2026",
+      "time": "14.15 WIB",
+      "title": "Aktivitas Akun kini ada badge Bot Aktif/Nonaktif, pencarian, dan kategori",
+      "tag": "Fitur baru",
+      "description": "Di halaman Aktivitas Akun, tiap baris akun kini menampilkan badge Bot Aktif atau Bot Nonaktif di sebelah badge peran — hijau dengan simbol bot bila worker bot akun itu benar-benar sedang berjalan di server, merah lembut bila tidak berjalan, menunggu WhatsApp, atau belum tertaut. Statusnya dibaca realtime dari data server dan ikut ter-refresh bersama pembaruan halaman. Di atas daftar kini juga ada kolom pencarian nama atau @akun dan chip kategori berhitung akurat seperti di halaman Pembaruan: Semua, Bot Aktif, Bot Nonaktif, Admin, dan Member, masing-masing berwarna sesuai konteks dengan simbol SVG. Pencarian dan kategori bekerja gabungan, urutan tetap yang paling baru login di atas, dan hasil kosong menampilkan pesan yang rapi."
+    },
     {
       "day": "Sabtu, 12 Des 2026",
       "time": "18.13 WIB",

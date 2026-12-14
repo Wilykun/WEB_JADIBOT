@@ -243,20 +243,20 @@ test('server: /api/members mengembalikan waktu login terakhir tiap akun', () => 
 });
 
 test('versi aset baru terpasang supaya kedua halaman benar-benar sampai ke HP', () => {
-  assert.ok(html.includes('/app.js?v=drawer-dukungan-dmca2-20261212'), 'app.js harus memakai ?v=emoji-edit-20261211');
-  assert.ok(html.includes('/style.css?v=drawer-dukungan-dmca2-20261212'), 'style.css harus memakai ?v=emoji-edit-20261211');
+  assert.ok(html.includes('/app.js?v=menu-panel-dihapus-20261214'), 'app.js harus memakai ?v=emoji-edit-20261211');
+  assert.ok(html.includes('/style.css?v=menu-panel-dihapus-20261214'), 'style.css harus memakai ?v=emoji-edit-20261211');
 });
 
 test('entri Info Update status Rank Bot dan halaman Aktivitas Akun kini di posisi kedua puluh', () => {
   const data = JSON.parse(read('public/info-updates.json'));
-  assert.equal(data.updatedAt, '2026-12-12T18.13:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
-  assert.equal(data.updates.length, 213, 'daftar harus bertambah lima entri');
+  assert.equal(data.updatedAt, '2026-12-14T14.20:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
+  assert.equal(data.updates.length, 216, 'daftar harus bertambah lima entri');
   const newest = data.updates[0];
-  assert.equal(newest.title, 'Drawer kini ada kartu dukungan dan halaman DMCA & Ketentuan', 'entri terbaru harus soal batas 10 detik indikator mengetik');
-  assert.equal(newest.tag, 'Fitur baru', 'entri terbaru harus bertag Fitur baru');
-  assert.equal(newest.day, 'Sabtu, 12 Des 2026', 'hari entri terbaru harus cocok');
-  assert.equal(newest.time, '18.13 WIB', 'waktu entri terbaru harus cocok');
-  const status = data.updates[146];
+  assert.equal(newest.title, 'Menu Panel dihapus dari taskbar', 'entri terbaru harus soal batas 10 detik indikator mengetik');
+  assert.equal(newest.tag, 'Fitur dihapus', 'entri terbaru harus bertag Fitur baru');
+  assert.equal(newest.day, 'Senin, 14 Des 2026', 'hari entri terbaru harus cocok');
+  assert.equal(newest.time, '14.20 WIB', 'waktu entri terbaru harus cocok');
+  const status = data.updates[149];
   assert.equal(status.title, 'Status pemilik & bot di Rank Bot, plus halaman Aktivitas Akun', 'entri status Rank Bot kini di posisi kedua puluh');
   assert.equal(status.tag, 'Fitur baru', 'entri status Rank Bot harus bertag Bug');
   assert.equal(status.time, '19.46 WIB', 'waktu entri status Rank Bot harus cocok');
@@ -272,6 +272,41 @@ test('entri Info Update status Rank Bot dan halaman Aktivitas Akun kini di posis
   assert.ok(status.description.includes('selalu menunjukkan jam saat ini, bukan jam login autentikasinya yang sudah lama'), 'entri harus menjelaskan jam yang tampil adalah aktivitas web terbaru');
   assert.ok(html.includes('<h4>Status pemilik &amp; bot di Rank Bot, plus halaman Aktivitas Akun</h4>'), 'fallback harus memuat judul entri status Rank Bot');
   assert.ok(html.includes('Pemilik Login Ke Web'), 'fallback harus memuat baris waktu login');
+});
+
+test('tiap baris Aktivitas Akun menampilkan badge Bot Aktif atau Bot Nonaktif dari workerStatus server', () => {
+  assert.ok(appJs.includes('function accountActivityBotActive(user)'), 'harus ada penentu status bot tiap akun');
+  assert.ok(appJs.includes("return user?.workerStatus === 'running';"), 'Bot Aktif hanya bila worker benar-benar berjalan di server');
+  const activityFn = appJs.slice(appJs.indexOf('function renderAccountActivity()'), appJs.indexOf('async function loadAccountActivity()'));
+  assert.ok(activityFn.includes("botBadge.className = `accountactivity-bot-badge ${botActive ? 'is-active' : 'is-inactive'}`;"), 'badge bot harus memakai kelas aktif/nonaktif');
+  assert.ok(activityFn.includes("botBadge.append(createMemberIcon('bot'));"), 'badge bot harus memakai simbol SVG bot sesuai konteks');
+  assert.ok(activityFn.includes("botActive ? 'Bot Aktif' : 'Bot Nonaktif'"), 'badge harus berbunyi Bot Aktif atau Bot Nonaktif');
+  assert.ok(activityFn.includes('nameRow.append(name, roleChip, botBadge);'), 'badge bot harus di sebelah badge peran');
+  assert.ok(css.includes('.accountactivity-bot-badge.is-active{color:#3ee69a;'), 'Bot Aktif harus hijau');
+  assert.ok(css.includes('.accountactivity-bot-badge.is-inactive{color:#ff9a9a;'), 'Bot Nonaktif harus merah lembut');
+  assert.ok(css.includes('.accountactivity-bot-badge{font-size:8px;padding:2px 6px}'), 'badge bot harus mengecil di HP supaya tidak berdempetan');
+});
+
+test('Aktivitas Akun punya pencarian nama dan chip kategori berhitung akurat ala Pembaruan', () => {
+  assert.ok(html.includes('id="accountactivity-search"'), 'harus ada kolom pencarian Aktivitas Akun');
+  assert.ok(html.includes('placeholder="Cari nama atau @akun…"'), 'pencarian harus mencari nama atau @akun');
+  assert.ok(html.includes('data-accountactivity-filters'), 'harus ada wadah chip kategori Aktivitas Akun');
+  for (const [key, label] of [['all', 'Semua'], ['bot-active', 'Bot Aktif'], ['bot-inactive', 'Bot Nonaktif'], ['admin', 'Admin'], ['member', 'Member']]) {
+    assert.ok(html.includes(`data-accountactivity-filter="${key}"`), `chip kategori ${label} harus ada`);
+    assert.ok(html.includes(`<span>${label}</span><small data-filter-count="${key}">0</small>`), `chip ${label} harus berhitung`);
+  }
+  assert.ok(html.includes('id="accountactivity-filter-empty"'), 'harus ada pesan hasil kosong');
+  assert.ok(appJs.includes('function accountActivityMatches(user)'), 'harus ada pencocok filter + pencarian');
+  assert.ok(appJs.includes("if (accountActivityFilter === 'bot-active' && !accountActivityBotActive(user)) return false;"), 'kategori Bot Aktif harus menyaring dari workerStatus');
+  assert.ok(appJs.includes("if (accountActivityFilter === 'bot-inactive' && accountActivityBotActive(user)) return false;"), 'kategori Bot Nonaktif harus menyaring dari workerStatus');
+  assert.ok(appJs.includes('function updateAccountActivityFilterCounts()'), 'hitungan chip harus dihitung ulang dari data');
+  assert.ok(appJs.includes('const visible = sorted.filter(accountActivityMatches);'), 'filter dan pencarian harus bekerja gabungan di atas urutan login terbaru');
+  assert.ok(appJs.includes("document.querySelector('#accountactivity-search')?.addEventListener('input'"), 'pencarian harus langsung menyaring saat diketik');
+  assert.ok(appJs.includes("document.querySelector('[data-accountactivity-filters]')?.addEventListener('click'"), 'chip kategori harus bisa diketuk');
+  assert.ok(css.includes('[data-accountactivity-filters] .filter-pill[data-accountactivity-filter="bot-active"].is-active{'), 'chip Bot Aktif aktif harus hijau jelas');
+  assert.ok(css.includes('[data-accountactivity-filters] .filter-pill[data-accountactivity-filter="bot-inactive"].is-active{'), 'chip Bot Nonaktif aktif harus merah lembut jelas');
+  assert.ok(css.includes('[data-accountactivity-filters] .filter-pill[data-accountactivity-filter="admin"].is-active{'), 'chip Admin aktif harus emas jelas');
+  assert.ok(css.includes('[data-accountactivity-filters] .filter-pill[data-accountactivity-filter="member"].is-active{'), 'chip Member aktif harus biru jelas');
 });
 
 function fixtureUser(username, email, role, password) {
