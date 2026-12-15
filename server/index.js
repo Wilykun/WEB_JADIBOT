@@ -4304,15 +4304,6 @@ async function handle(req, res) {
 await initializeStore();
 await loadUptimeState();
 startUptimeSaver();
-for (const account of store.users) {
-  try {
-    await pairingManager.resume(account.id);
-  } catch (error) {
-    if (!(error instanceof PairingError && [404, 409].includes(error.status))) {
-      await appendPairingLog(account.id, 'Sesi WhatsApp tersimpan belum dapat dipulihkan otomatis.');
-    }
-  }
-}
 const server = http.createServer((req, res) => {
   handle(req, res).catch((error) => {
     if (!res.headersSent) {
@@ -4329,6 +4320,26 @@ server.headersTimeout = 35_000;
 server.listen(PORT, HOST, () => {
   console.log(`[panel] ReadSW Console berjalan pada http://${HOST}:${PORT}`);
   console.log('[panel] Sesi WhatsApp dipulihkan per akun; bot worker dikendalikan dari panel akun.');
+});
+// Resume sesi WhatsApp jalan di latar SESUDAH port dibuka. Dulu loop ini
+// ditunggu sebelum listen: resume 40+ akun berurutan (parse session.json
+// besar + socket WA per akun) bisa >14 menit saat CPU VM jenuh, selama itu
+// panel tidak menjawab health dan domain 520 padahal prosesnya sehat —
+// watchlog lalu mengira panel mati dan restart loop. Sekarang panel
+// langsung menjawab, sesi menyusul pulih satu per satu di latar.
+void (async () => {
+  for (const account of store.users) {
+    try {
+      await pairingManager.resume(account.id);
+    } catch (error) {
+      if (!(error instanceof PairingError && [404, 409].includes(error.status))) {
+        await appendPairingLog(account.id, 'Sesi WhatsApp tersimpan belum dapat dipulihkan otomatis.');
+      }
+    }
+  }
+  console.log('[panel] Resume sesi WhatsApp awal selesai.');
+})().catch((error) => {
+  console.error('[panel] Resume sesi WhatsApp awal gagal:', error?.message || error);
 });
 
 let shutdownStarted = false;

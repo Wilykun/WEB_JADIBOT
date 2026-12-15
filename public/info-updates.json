@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-14T14.20:00+07:00",
+  "updatedAt": "2026-12-15T16.28:00+07:00",
   "updates": [
+    {
+      "day": "Selasa, 15 Des 2026",
+      "time": "16.28 WIB",
+      "title": "Panel kini terbuka lebih dulu, sesi WhatsApp menyusul di latar",
+      "tag": "Perubahan",
+      "description": "Saat panel dinyalakan ulang, halaman panel kini langsung bisa dibuka lebih dulu — pemulihan sesi WhatsApp tiap akun berjalan menyusul di latar sesudah panel siap menerima koneksi, tidak lagi menahan panel sampai semua sesi selesai dipulihkan. Jadi sesudah restart, panel cepat menjawab dan tidak lama tampil kosong, sementara bot tiap akun tetap pulih seperti sebelumnya di belakang layar."
+    },
     {
       "day": "Senin, 14 Des 2026",
       "time": "14.20 WIB",
