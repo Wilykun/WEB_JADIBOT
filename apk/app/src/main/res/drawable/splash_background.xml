@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PENTING: src bitmap HARUS PNG biasa. Jangan pakai @mipmap/ic_launcher:
+     di Android 8+ (API 26+) ikon itu adaptive-icon XML, bukan bitmap,
+     dan inflate <bitmap> dari adaptive icon bisa crash saat aplikasi
+     dibuka (kejadian v1.0 di HP Android 10). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/panel_bg" />
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/splash_logo" />
+    </item>
+</layer-list>

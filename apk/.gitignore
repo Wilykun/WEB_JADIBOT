@@ -1,0 +1,17 @@
+# Rahasia tanda tangan — JANGAN PERNAH masuk repo.
+keystore/
+*.keystore
+*.jks
+*.env
+
+# Hasil build — APK rilis ada di GitHub Releases, bukan di repo kode.
+output/
+build-manual/
+*.apk
+*.idsig
+
+# Ikon PNG di-render saat build dari assets/icon.svg.
+app/src/main/res/mipmap-*/ic_launcher.png
+app/src/main/res/mipmap-*/ic_launcher_round.png
+app/src/main/res/drawable/ic_launcher_foreground.png
+app/src/main/res/drawable-nodpi/splash_logo.png
