@@ -1,0 +1,156 @@
+# Build APK ReactionSw di GitHub Actions.
+#
+# Cara rilis versi baru:
+#   1. Push tag, mis. apk-v1.2  ->  APK ter-build dan jadi aset Release apk-v1.2.
+# Push panel biasa TIDAK memicu workflow ini (hanya tag apk-v* / manual).
+#   2. Atau jalankan manual lewat tab Actions (workflow_dispatch) dan isi
+#      version_name/version_code -> APK jadi artifact + Release bila diminta.
+#
+# Tanda tangan: keystore ada di repo dalam bentuk TERENKRIPSI
+# (apk/keystore.enc.b64, AES-256-CBC + PBKDF2). Workflow mendekripsinya
+# memakai GitHub Secrets yang pendek saja:
+#   KEYSTORE_PASSWORD password keystore (sekaligus passphrase dekripsi)
+#   KEY_PASSWORD      password kunci alias "readsw"
+# Tanpa secret itu build GAGAL JELAS (tidak diam-diam memakai kunci lain),
+# supaya APK hasil Actions selalu bisa install menimpa versi sebelumnya.
+name: Build APK ReactionSw
+
+on:
+  push:
+    tags:
+      - "apk-v*"
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Versi APK, mis. 1.2"
+        required: true
+        default: "1.1"
+      version_code:
+        description: "versionCode (harus lebih besar dari versi terpasang)"
+        required: true
+        default: "10100"
+      buat_release:
+        description: "Buat GitHub Release dan lampirkan APK"
+        type: boolean
+        required: true
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v4
+
+      - name: Tentukan versi
+        id: versi
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            NAME="${GITHUB_REF_NAME#apk-v}"
+            # versionCode dari semver: 1.2.3 -> 10203, selalu naik ikut versi.
+            IFS=. read -r MA MI PA <<< "$NAME"
+            CODE=$(( ${MA:-0} * 10000 + ${MI:-0} * 100 + ${PA:-0} ))
+            TAG="$GITHUB_REF_NAME"
+          else
+            NAME="${{ inputs.version_name }}"
+            CODE="${{ inputs.version_code }}"
+            TAG="apk-v$NAME"
+          fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Membangun ReactionSw v$NAME (versionCode $CODE)"
+
+      - name: Pasang JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Pasang Android SDK build-tools 34 + platform 34
+        shell: bash
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "build-tools;34.0.0" "platforms;android-34"
+
+      - name: Pasang perender ikon SVG
+        shell: bash
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin
+
+      - name: Dekripsi keystore dari apk/keystore.enc.b64
+        shell: bash
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Secret KEYSTORE_PASSWORD dan/atau KEY_PASSWORD belum terpasang. Pasang kedua secret itu di Settings > Secrets and variables > Actions, lalu jalankan lagi. Build dihentikan supaya APK tidak tertandatangani kunci yang berbeda."
+            exit 1
+          fi
+          if [ ! -f apk/keystore.enc.b64 ]; then
+            echo "::error::File apk/keystore.enc.b64 tidak ada di repo. Build dihentikan."
+            exit 1
+          fi
+          if ! base64 -d apk/keystore.enc.b64 | openssl enc -d -aes-256-cbc -pbkdf2 -pass env:KEYSTORE_PASSWORD -out "$RUNNER_TEMP/readsw-release.keystore"; then
+            echo "::error::Dekripsi apk/keystore.enc.b64 gagal — periksa secret KEYSTORE_PASSWORD. Build dihentikan."
+            exit 1
+          fi
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/readsw-release.keystore" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        shell: bash
+        env:
+          VERSION_NAME: ${{ steps.versi.outputs.name }}
+          VERSION_CODE: ${{ steps.versi.outputs.code }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+        run: bash apk/build-manual.sh
+
+      - name: Simpan APK sebagai artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ReactionSw-v${{ steps.versi.outputs.name }}
+          path: apk/output/ReactionSw-v${{ steps.versi.outputs.name }}.apk
+          if-no-files-found: error
+
+      - name: Buat Release dan lampirkan APK
+        if: github.event_name == 'push' || inputs.buat_release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.versi.outputs.tag }}
+          NAME: ${{ steps.versi.outputs.name }}
+        run: |
+          APK="apk/output/ReactionSw-v$NAME.apk"
+          CATATAN="$(cat <<EOF
+          ## ReactionSw v$NAME
+
+          APK Android panel ReactionSw (https://readsw.my.id/), di-build otomatis oleh GitHub Actions dari kode folder apk/ di repo WEB_JADIBOT ini dan ditandatangani kunci rilis yang sama, jadi bisa install menimpa versi sebelumnya tanpa uninstall.
+
+          ### Fitur
+          - Panel readsw.my.id full-screen dari ikon HP, login tersimpan (cookie persisten)
+          - Upload file dari web jalan (mis. ganti avatar)
+          - Unduhan panel (backup ZIP, QRIS PNG, file akun) masuk folder Download
+          - Tombol Back menavigasi riwayat halaman dulu, baru keluar
+          - Tautan luar (mis. Hubungi Admin ke WhatsApp) dibuka di aplikasi luar
+
+          ### Cara install
+          1. Unduh file \`ReactionSw-v$NAME.apk\` di bawah ini.
+          2. Buka file-nya di HP Android, izinkan install dari sumber ini bila diminta.
+          3. Bila Play Protect menampilkan peringatan aplikasi tidak dikenal, itu wajar untuk APK di luar Play Store — ketuk detail lainnya lalu install tetap.
+
+          APK ini hanya membuka web panel ReactionSw milik Wilykun dan tidak meminta izin aneh-aneh.
+          EOF
+          )"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --title "ReactionSw v$NAME" \
+              --notes "$CATATAN"
+          fi
