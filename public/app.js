@@ -4891,7 +4891,7 @@ function renderBotWorkerUi(workerStatus, connectionStatus, workerStartedAt = nul
   if (running) logPollTimer = setInterval(() => { void loadPairingLogs(); }, 4000);
 }
 
-const workspacePageTitles = { dashboard: 'Panel', mode: 'Fitur Bot', activity: 'Panel Bot', profile: 'Profil akun', pairing: 'Pairing WhatsApp', developer: 'Developer', infoupdate: 'Pembaruan', server: 'Server', bots: 'List Bot', admin: 'List Pengguna', backup: 'Backup & pemulihan', 'data-akun': 'Data Akun', botcontrol: 'Kontrol Bot', rankbot: 'Rank Bot', accountactivity: 'Aktivitas Akun', chat: 'Obrolan', donasi: 'Donasi', 'penjelasan-fitur': 'Penjelasan Fitur', dmca: 'DMCA', ketentuan: 'Ketentuan' };
+const workspacePageTitles = { dashboard: 'Panel', mode: 'Fitur Bot', activity: 'Panel Bot', profile: 'Profil akun', pairing: 'Pairing WhatsApp', developer: 'Developer', infoupdate: 'Pembaruan', server: 'Server', bots: 'List Bot', admin: 'List Pengguna', backup: 'Backup & pemulihan', 'data-akun': 'Data Akun', botcontrol: 'Kontrol Bot', rankbot: 'Rank Bot', accountactivity: 'Aktivitas Akun', chat: 'Obrolan', donasi: 'Donasi', 'penjelasan-fitur': 'Penjelasan Fitur', dmca: 'DMCA', ketentuan: 'Ketentuan', 'download-apk': 'Download Versi APK' };
 let activeWorkspacePage = null;
 let privateLogAutoRefreshTimer = null;
 let privateLogScrollOnNextRender = false;
@@ -4972,6 +4972,64 @@ function scrollPrivateLogToNewest(list, behavior = 'smooth') {
     if (fallback && !fallback.hidden) fallback.scrollIntoView({ behavior: motion, block: 'start' });
     else document.querySelector('.private-log-stream-heading')?.scrollIntoView({ behavior: motion, block: 'start' });
   });
+}
+
+
+// --- Download Versi APK: versi terbaru realtime dari rilis GitHub ---
+// Kartu versi diisi dari GitHub API repo panel (rilis bertag apk-v*).
+// HTML awal sudah memuat versi terakhir diketahui sebagai fallback jujur,
+// jadi halaman tetap berguna walau API lambat/gagal — tidak pernah error.
+const APK_RELEASES_API = '/api/apk/latest';
+const APK_RELEASES_PAGE = 'https://github.com/Wilykun/WEB_JADIBOT/releases';
+let apkReleaseLoading = false;
+
+function formatApkSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
+
+async function loadApkLatestRelease() {
+  if (apkReleaseLoading) return;
+  const nameEl = document.querySelector('#apk-version-name');
+  const metaEl = document.querySelector('#apk-version-meta');
+  const badgeEl = document.querySelector('#apk-version-badge');
+  const buttonEl = document.querySelector('#apk-download-button');
+  const labelEl = document.querySelector('#apk-download-label');
+  const noteEl = document.querySelector('#apk-version-note');
+  if (!nameEl || !metaEl || !buttonEl || !labelEl) return;
+  apkReleaseLoading = true;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timeout = controller ? window.setTimeout(() => controller.abort(), 8000) : null;
+  try {
+    const response = await fetch(APK_RELEASES_API, { signal: controller?.signal });
+    if (!response.ok) throw new Error(`API panel ${response.status}`);
+    const release = await response.json();
+    if (!release?.downloadUrl || !release?.version) throw new Error('Rilis APK tidak ditemukan');
+    const version = release.version;
+    nameEl.textContent = release.name || `ReactionSw ${version}`;
+    if (badgeEl) badgeEl.textContent = version;
+    const published = release.publishedAt ? new Date(release.publishedAt) : null;
+    const dateLabel = published && !Number.isNaN(published.getTime())
+      ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(published).replace(' pukul ', ' · ') + ' WIB'
+      : '';
+    const sizeLabel = formatApkSize(release.size);
+    metaEl.textContent = [dateLabel && `Rilis ${dateLabel}`, sizeLabel && `Ukuran ${sizeLabel}`].filter(Boolean).join(' · ') || 'Versi terbaru dari GitHub';
+    buttonEl.href = release.downloadUrl;
+    labelEl.textContent = `Download APK ${version}`;
+    if (noteEl) noteEl.textContent = release.source === 'github'
+      ? 'Versi terbaru terverifikasi realtime dari rilis GitHub ReactionSw. Tombol mengunduh file APK-nya langsung.'
+      : 'Menampilkan versi terakhir diketahui. Tombol membuka halaman rilis GitHub ReactionSw.';
+  } catch {
+    // Fallback jujur: tetap tampilkan versi terakhir diketahui dari HTML
+    // awal dan arahkan tombol ke halaman rilis, tanpa mengarang data baru.
+    buttonEl.href = APK_RELEASES_PAGE;
+    metaEl.textContent = 'Versi terakhir diketahui — cek halaman rilis GitHub untuk yang paling baru.';
+    if (noteEl) noteEl.textContent = 'Pemeriksaan versi terbaru sedang tidak terjangkau. Tombol membuka halaman rilis GitHub ReactionSw.';
+  } finally {
+    if (timeout) window.clearTimeout(timeout);
+    apkReleaseLoading = false;
+  }
 }
 
 function setWorkspacePage(page, smoothScroll = true, options = {}) {
@@ -5116,6 +5174,11 @@ function setWorkspacePage(page, smoothScroll = true, options = {}) {
   // halaman login tidak ikut mengunduh file 252 KB itu di awal.
   if (page === 'pairing') {
     void ensureLibphonenumber();
+  }
+  // Halaman Download Versi APK: cek versi rilis terbaru dari GitHub tiap
+  // dibuka, supaya kartu versi dan tombol unduh selalu realtime.
+  if (page === 'download-apk') {
+    void loadApkLatestRelease();
   }
   // Halaman Fitur Bot dibuka: segarkan penanda kunci sesi (bila ada).
   if (page === 'mode') {

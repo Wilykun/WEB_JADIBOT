@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-15T16.28:00+07:00",
+  "updatedAt": "2026-12-19T22.54:00+07:00",
   "updates": [
+    {
+      "day": "Sabtu, 19 Des 2026",
+      "time": "22.54 WIB",
+      "title": "Halaman Download Versi APK kini ada di taskbar",
+      "tag": "Fitur baru",
+      "description": "Taskbar kini punya menu Download Versi APK di grup Info, tepat sesudah Pembaruan. Halamannya menampilkan kartu versi APK ReactionSw terbaru secara realtime dari rilis GitHub — versi, tanggal rilis, dan ukuran file — dengan tombol Download besar yang mengunduh file APK-nya langsung, plus cara install dan catatan Play Protect. APK membuka panel readsw.my.id dari ikon HP dengan login tersimpan, dan perubahan panel otomatis tampil realtime di APK tanpa perlu update APK. Kalau pemeriksaan versi sedang tidak terjangkau, halaman tetap menampilkan versi terakhir diketahui dan mengarahkan ke halaman rilis GitHub."
+    },
     {
       "day": "Selasa, 15 Des 2026",
       "time": "16.28 WIB",

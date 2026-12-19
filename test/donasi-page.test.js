@@ -155,8 +155,8 @@ test('gaya Donasi ada: area QR putih, medali peringkat, kotak secret monospace, 
 });
 
 test('slug cache baru dipakai di halaman dan pustaka QR', () => {
-  assert.ok(html.includes('/style.css?v=panel-cepat-buka-20261215'), 'style.css harus memakai slug donasi-fix-20261205');
-  assert.ok(html.includes('/app.js?v=panel-cepat-buka-20261215'), 'app.js harus memakai slug donasi-fix-20261205');
+  assert.ok(html.includes('/style.css?v=download-apk-20261219'), 'style.css harus memakai slug donasi-fix-20261205');
+  assert.ok(html.includes('/app.js?v=download-apk-20261219'), 'app.js harus memakai slug donasi-fix-20261205');
   assert.ok(!html.includes('notif-tertaut-fiturbot-20261205'), 'slug lama tidak boleh tersisa di halaman');
 });
 

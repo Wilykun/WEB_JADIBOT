@@ -4288,3 +4288,37 @@ html[data-theme="light"] .sidebar .sidebar-support-arrow{color:#6d8577}
 html[data-theme="light"] .sidebar .sidebar-legal-links a{color:#3d5044}
 html[data-theme="light"] .sidebar .sidebar-legal-links a:hover{color:#14532d}
 html[data-theme="light"] .legal-section .penjelasan-body a{color:#14713f}
+
+/* Halaman Download Versi APK (19 Des 2026): kartu versi terbaru realtime
+   dari rilis GitHub + tombol unduh besar, identitas hijau ReactionSw,
+   rapi mobile + desktop, terbaca tema gelap + terang. */
+.apk-latest-card{margin-top:14px;padding:20px;border:1px solid rgba(82,226,146,.28);border-radius:20px;background:radial-gradient(ellipse at 90% 0%,rgba(49,213,139,.16),transparent 50%),linear-gradient(150deg,rgba(24,64,43,.66),rgba(13,25,21,.92));box-shadow:0 16px 38px rgba(0,0,0,.18)}
+.apk-latest-head{display:flex;align-items:center;gap:14px;min-width:0}
+.apk-latest-tile{flex:none;width:52px;height:52px;display:grid;place-items:center;border-radius:16px;background:linear-gradient(135deg,#3ee69a,#22bd78);color:#04170d;box-shadow:0 10px 24px rgba(34,189,120,.32)}
+.apk-latest-tile svg{width:26px;height:26px;display:block}
+.apk-latest-copy{display:grid;gap:2px;min-width:0;flex:1}
+.apk-latest-copy small{color:#7df0ae;font-size:10.5px;font-weight:900;letter-spacing:.12em}
+.apk-latest-copy strong{color:#f4fff7;font-size:20px;line-height:1.2;letter-spacing:-.3px;overflow-wrap:anywhere}
+.apk-latest-copy span{color:#a9c2b2;font-size:12.5px;line-height:1.5;overflow-wrap:anywhere}
+.apk-latest-badge{flex:none;padding:6px 11px;border:1px solid rgba(130,240,183,.4);border-radius:99px;background:rgba(49,213,139,.14);color:#82f0b7;font-size:12px;font-weight:900;letter-spacing:.04em}
+.apk-download-button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;margin-top:18px;padding:14px 20px;border-radius:16px;background:linear-gradient(135deg,#3ee69a,#22bd78);color:#04170d;font-size:16.5px;font-weight:900;letter-spacing:-.2px;text-decoration:none;box-shadow:0 14px 30px rgba(34,189,120,.34);transition:transform .15s ease,box-shadow .15s ease}
+.apk-download-button:hover{transform:translateY(-1px);box-shadow:0 18px 36px rgba(34,189,120,.42)}
+.apk-download-button:focus-visible{outline:3px solid #82f0b7;outline-offset:3px}
+.apk-download-button svg{flex:none;width:23px;height:23px;display:block}
+.apk-latest-note{margin:12px 2px 0;color:#a9c2b2;font-size:12.5px;line-height:1.6;text-align:center}
+.apk-all-releases{display:block;margin-top:8px;padding:8px;color:#7df0ae;font-size:13px;font-weight:750;text-align:center;text-decoration:underline;text-underline-offset:3px}
+.apk-section .apk-install{--penjelasan-accent:#82f0b7;--penjelasan-accent-soft:rgba(49,213,139,.12)}
+.apk-section .apk-safe{--penjelasan-accent:#ffd166;--penjelasan-accent-soft:rgba(255,209,102,.12)}
+html[data-theme="light"] .apk-latest-card{border-color:#a9dcbc;background:radial-gradient(ellipse at 90% 0%,rgba(49,213,139,.2),transparent 50%),linear-gradient(150deg,#eef9f1,#ffffff)}
+html[data-theme="light"] .apk-latest-copy small{color:#147a43}
+html[data-theme="light"] .apk-latest-copy strong{color:#14251a}
+html[data-theme="light"] .apk-latest-copy span{color:#476354}
+html[data-theme="light"] .apk-latest-badge{border-color:#8fd3ab;background:#dff5e6;color:#0f6b3a}
+html[data-theme="light"] .apk-latest-note{color:#476354}
+html[data-theme="light"] .apk-all-releases{color:#14713f}
+@media (max-width:640px){
+  .apk-latest-card{padding:16px;border-radius:18px}
+  .apk-latest-tile{width:46px;height:46px;border-radius:14px}
+  .apk-latest-copy strong{font-size:18px}
+  .apk-download-button{min-height:58px;font-size:16px}
+}

@@ -37,7 +37,7 @@ test('menu sidebar dikelompokkan jadi 4 kategori dengan label dan garis pemisah'
   assert.deepEqual(groups, [
     ['donasi', 'rankbot', 'accountactivity', 'profile', 'chat'],
     ['mode', 'penjelasan-fitur', 'pairing', 'activity'],
-    ['developer', 'infoupdate', 'server', 'bots', 'admin'],
+    ['developer', 'infoupdate', 'download-apk', 'server', 'bots', 'admin'],
     ['backup', 'data-akun', 'botcontrol'],
   ], `isi tiap kategori harus sesuai — dapat: ${JSON.stringify(groups)}`);
 });

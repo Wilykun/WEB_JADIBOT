@@ -36,6 +36,7 @@ const PANEL_VERSION = (() => {
     return typeof pkg.version === 'string' && pkg.version ? pkg.version : null;
   } catch { return null; }
 })();
+let apkLatestCache = null; // cache rilis APK GitHub (5 menit) untuk /api/apk/latest
 
 function loadConfigJson() {
   let config;
@@ -2120,6 +2121,48 @@ async function handleApi(req, res, url) {
   }
 
   if (route === 'GET /api/health') return sendJson(res, 200, { ok: true, name: 'ReactionSw', version: PANEL_VERSION, pairing: 'enabled', botRunner: 'per_account' });
+
+  // Versi APK terbaru realtime: server mengambil rilis GitHub repo panel
+  // (tag apk-v*) supaya browser tidak perlu connect-src keluar (CSP ketat)
+  // dan semua pengguna berbagi satu cache 5 menit. Gagal jaringan/API ->
+  // fallback jujur versi terakhir diketahui, halaman tidak pernah error.
+  if (route === 'GET /api/apk/latest') {
+    const fallback = {
+      ok: true, source: 'fallback', version: 'v1.1', name: 'ReactionSw v1.1',
+      publishedAt: '2026-12-19T14:58:08Z', size: 231037,
+      downloadUrl: 'https://github.com/Wilykun/WEB_JADIBOT/releases',
+      releasesUrl: 'https://github.com/Wilykun/WEB_JADIBOT/releases',
+    };
+    if (apkLatestCache && Date.now() - apkLatestCache.at < 5 * 60 * 1000) {
+      return sendJson(res, 200, apkLatestCache.data);
+    }
+    try {
+      const response = await fetch('https://api.github.com/repos/Wilykun/WEB_JADIBOT/releases?per_page=10', {
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ReactionSw-Panel' },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) throw new Error(`GitHub API ${response.status}`);
+      const releases = await response.json();
+      const release = Array.isArray(releases)
+        ? releases.find((item) => !item.draft && /^apk-v/.test(item.tag_name || ''))
+        : null;
+      const asset = release?.assets?.find((item) => /\.apk$/i.test(item.name || ''));
+      if (!release || !asset?.browser_download_url) throw new Error('Rilis APK tidak ditemukan');
+      const data = {
+        ok: true, source: 'github',
+        version: String(release.tag_name).replace(/^apk-/, ''),
+        name: release.name || `ReactionSw ${String(release.tag_name).replace(/^apk-/, '')}`,
+        publishedAt: release.published_at || null,
+        size: Number(asset.size) || null,
+        downloadUrl: asset.browser_download_url,
+        releasesUrl: 'https://github.com/Wilykun/WEB_JADIBOT/releases',
+      };
+      apkLatestCache = { at: Date.now(), data };
+      return sendJson(res, 200, data);
+    } catch {
+      return sendJson(res, 200, apkLatestCache?.data || fallback);
+    }
+  }
 
   if (route === 'GET /api/public/account-stats') {
     const users = Array.isArray(store.users) ? store.users : [];
