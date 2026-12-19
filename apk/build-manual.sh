@@ -7,8 +7,9 @@
 # - Lokal (VM): toolchain dari ~/workspace/muse-multi/tools, keystore lokal
 #   keystore/readsw-release.keystore + password keystore/keystore-pass.env.
 # - GitHub Actions: JDK + Android SDK dari runner (ANDROID_HOME/ANDROID_SDK_ROOT),
-#   keystore dari secret yang di-decode workflow ke file sementara, password
-#   dari environment KS_PASS/KEY_PASS. Keystore TIDAK PERNAH masuk repo.
+#   keystore hasil dekripsi apk/keystore.enc.b64 oleh workflow ke file
+#   sementara, password dari environment KS_PASS/KEY_PASS. Keystore asli
+#   TIDAK PERNAH masuk repo — hanya bentuk terenkripsinya.
 set -e
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/workspace/muse-multi/tools/android-sdk}}"
@@ -94,7 +95,7 @@ if [ ! -f "$KS" ] && [ -f "$HOME/workspace/readsw-apk/keystore/readsw-release.ke
 fi
 if [ ! -f "$KS" ]; then
   echo "ERROR: keystore belum ada: $KS"
-  echo "Di GitHub Actions, keystore datang dari secret KEYSTORE_BASE64."
+  echo "Di GitHub Actions, workflow mendekripsi apk/keystore.enc.b64 memakai secret KEYSTORE_PASSWORD."
   echo "Tanpa keystore yang sama, APK tidak bisa install menimpa versi lama."
   exit 1
 fi

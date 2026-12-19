@@ -57,16 +57,18 @@ mem-build APK dari folder `apk/` ini tanpa Gradle
   version_name/version_code → APK jadi artifact, dan Release bila dipilih.
 
 Tanda tangan memakai kunci rilis yang sama supaya update bisa menimpa
-versi lama. Keystore **tidak ada di repo**; workflow membacanya dari
-GitHub Secrets:
+versi lama. Keystore ada di repo hanya dalam bentuk **terenkripsi**
+(`apk/keystore.enc.b64`, AES-256-CBC + PBKDF2); workflow mendekripsinya
+memakai GitHub Secrets yang pendek saja:
 
 | Secret | Isi |
 | --- | --- |
-| `KEYSTORE_BASE64` | file `readsw-release.keystore` dalam base64 |
-| `KEYSTORE_PASSWORD` | password keystore |
+| `KEYSTORE_PASSWORD` | password keystore (sekaligus passphrase dekripsi) |
 | `KEY_PASSWORD` | password kunci alias `readsw` |
 
 Tanpa secret itu build gagal jelas — tidak diam-diam memakai kunci lain.
+File terenkripsi itu aman di repo publik selama password-nya hanya ada di
+Secrets.
 
 ## Build lokal
 

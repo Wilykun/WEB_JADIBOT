@@ -9,7 +9,8 @@
 </p>
 
 <p align="center">
-  <a href="https://readsw.24h.sh/"><img src="https://img.shields.io/badge/Panel_Live-readsw.24h.sh-00C853?style=for-the-badge&logo=google-chrome&logoColor=white" alt="Panel Live"></a>
+  <a href="https://readsw.my.id/"><img src="https://img.shields.io/badge/Panel_Live-readsw.my.id-00C853?style=for-the-badge&logo=google-chrome&logoColor=white" alt="Panel Live"></a>
+  <a href="https://github.com/Wilykun/WEB_JADIBOT/releases"><img src="https://img.shields.io/badge/Unduh_APK-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Unduh APK Android"></a>
   <a href="https://app.buddy.works/ukosamasomoni9140/-/create-project"><img src="https://img.shields.io/badge/Run_on_Buddy-FF6B35?style=for-the-badge&logo=rocket&logoColor=white" alt="Run on Buddy"></a>
 </p>
 
@@ -21,10 +22,17 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Node.js-20%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 20+">
-  <img src="https://img.shields.io/badge/Baileys-7.0.0--rc14-25D366?style=flat-square&logo=whatsapp&logoColor=white" alt="Baileys 7.0.0-rc14">
+  <img src="https://img.shields.io/badge/Baileys-7.0.0-25D366?style=flat-square&logo=whatsapp&logoColor=white" alt="Baileys 7.0.0">
   <img src="https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="JavaScript">
   <a href="https://github.com/Wilykun/WEB_JADIBOT/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="License MIT"></a>
 </p>
+
+**ReactionSw** adalah panel bot WhatsApp untuk membaca story/status dan
+mengirim reaksi emoji otomatis sesuai preferensi tiap akun. Panel live di
+**[readsw.my.id](https://readsw.my.id/)** — daftar, tautkan WhatsApp lewat
+pairing code, atur mode + delay + emoji Single & Gabung, lalu bot bekerja
+otomatis. Tersedia juga sebagai **APK Android** (lihat bagian
+[APK Android](#-apk-android) di bawah).
 
 ---
 
@@ -54,6 +62,31 @@ Pembaruan lengkap + jam live ada di halaman **Info Update** di panel (bisa dibuk
 | **Online 24 Jam** | Preferensi presence; bukan jaminan uptime 24/7. |
 
 Akun baru tanpa preferensi tersimpan langsung jalan mode **ReadSW + ReactionSW** setelah pairing sukses (emoji 💚, reaksi aktif, jeda acak 1–20 dtk). Preferensi tersimpan tidak ditimpa.
+
+---
+
+## 📱 APK Android
+
+Panel ReactionSw juga tersedia sebagai aplikasi Android — panel
+[readsw.my.id](https://readsw.my.id/) full-screen dari ikon HP, login
+tersimpan, upload avatar dan unduhan panel jalan, tautan luar dibuka di
+aplikasi luar.
+
+**[⬇️ Unduh APK terbaru di halaman Releases](https://github.com/Wilykun/WEB_JADIBOT/releases)**
+
+Cara install singkat:
+
+1. Buka halaman Releases di atas, unduh file `ReactionSw-v<versi>.apk`
+   dari rilis terbaru.
+2. Buka file-nya di HP Android, izinkan install dari sumber ini bila diminta.
+3. Bila Play Protect menampilkan peringatan aplikasi tidak dikenal, itu
+   wajar untuk APK di luar Play Store — ketuk detail lainnya lalu install
+   tetap. APK ini hanya membuka web panel ReactionSw dan tidak meminta
+   izin aneh-aneh.
+4. Update berikutnya tinggal install menimpa versi lama, tanpa uninstall.
+
+Kode APK ada di folder [`apk/`](apk/) dan APK-nya di-build otomatis oleh
+GitHub Actions dari repo ini.
 
 ---
 
@@ -106,6 +139,19 @@ Buka `http://localhost:3000`. `npm start` menjalankan `start-ptero.sh` — cek N
 - Repo sumber pernah mencatat token/secret di Git — perlakukan yang pernah bocor sebagai sudah bocor dan rotasi sebelum deployment.
 - Baileys `7.0.0-rc14` adalah library komunitas, bukan dari WhatsApp. Pairing code = WhatsApp Web, bukan Mobile API. Tanda dilihat + reaksi terlihat oleh pemilik story. Pakai akun sendiri dan patuhi syarat layanan WhatsApp.
 
+## 🗂️ Struktur Folder
+
+```text
+WEB_JADIBOT/
+├── server/       # Server panel + worker bot WhatsApp (Baileys)
+├── public/       # Tampilan panel (HTML/CSS/JS, Info Update, aset)
+├── apk/          # Kode APK Android ReactionSw (build via GitHub Actions)
+├── data/         # Store akun, donasi, obrolan (jangan dibagikan)
+├── DATA_AKUN/    # Sesi WhatsApp per akun ADMIN/MEMBER (rahasia)
+├── test/         # Pengujian panel
+└── docs/         # Dokumentasi struktur proyek
+```
+
 ## 📚 Dokumentasi
 
 - Struktur proyek: [docs/PROJECT-STRUCTURE.md](docs/PROJECT-STRUCTURE.md)
@@ -128,5 +174,5 @@ Buka `http://localhost:3000`. `npm start` menjalankan `start-ptero.sh` — cek N
 
 <p align="center">
   © 2026 Bang Wily · <a href="https://github.com/Wilykun/WEB_JADIBOT/blob/main/LICENSE">MIT License</a><br>
-  <a href="https://readsw.24h.sh/privacy">Privacy Policy</a> · <a href="https://readsw.24h.sh/terms">Terms of Service</a> · <a href="https://readsw.24h.sh/dmca">DMCA</a>
+  <a href="https://readsw.my.id/privacy">Privacy Policy</a> · <a href="https://readsw.my.id/terms">Terms of Service</a> · <a href="https://readsw.my.id/dmca">DMCA</a>
 </p>
