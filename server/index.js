@@ -36,7 +36,49 @@ const PANEL_VERSION = (() => {
     return typeof pkg.version === 'string' && pkg.version ? pkg.version : null;
   } catch { return null; }
 })();
-let apkLatestCache = null; // cache rilis APK GitHub (5 menit) untuk /api/apk/latest
+let apkLatestCache = null; // cache rilis APK terbaru (5 menit), URL asal hanya di server
+
+// Versi APK terbaru realtime: server mengambil data rilis APK (tag apk-v*)
+// supaya browser tidak perlu connect-src keluar (CSP ketat) dan URL asal
+// unduhan tidak pernah terekspos ke member — unduhan di-stream panel
+// sendiri lewat /api/apk/download. Gagal jaringan/API -> fallback jujur
+// versi terakhir diketahui, halaman tidak pernah error.
+const APK_FALLBACK = {
+  ok: true, source: 'fallback', version: 'v1.1', name: 'ReactionSw v1.1',
+  publishedAt: '2026-12-19T14:58:08Z', size: 231037,
+  assetUrl: 'https://github.com/Wilykun/WEB_JADIBOT/releases/download/apk-v1.1/ReactionSw-v1.1.apk',
+};
+
+async function resolveApkLatest() {
+  if (apkLatestCache && Date.now() - apkLatestCache.at < 5 * 60 * 1000) {
+    return apkLatestCache.data;
+  }
+  try {
+    const response = await fetch('https://api.github.com/repos/Wilykun/WEB_JADIBOT/releases?per_page=10', {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ReactionSw-Panel' },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error(`API rilis ${response.status}`);
+    const releases = await response.json();
+    const release = Array.isArray(releases)
+      ? releases.find((item) => !item.draft && /^apk-v/.test(item.tag_name || ''))
+      : null;
+    const asset = release?.assets?.find((item) => /\.apk$/i.test(item.name || ''));
+    if (!release || !asset?.browser_download_url) throw new Error('Rilis APK tidak ditemukan');
+    const version = String(release.tag_name).replace(/^apk-/, '');
+    const data = {
+      ok: true, source: 'realtime', version,
+      name: release.name || `ReactionSw ${version}`,
+      publishedAt: release.published_at || null,
+      size: Number(asset.size) || null,
+      assetUrl: asset.browser_download_url,
+    };
+    apkLatestCache = { at: Date.now(), data };
+    return data;
+  } catch {
+    return apkLatestCache?.data || APK_FALLBACK;
+  }
+}
 
 function loadConfigJson() {
   let config;
@@ -2122,45 +2164,37 @@ async function handleApi(req, res, url) {
 
   if (route === 'GET /api/health') return sendJson(res, 200, { ok: true, name: 'ReactionSw', version: PANEL_VERSION, pairing: 'enabled', botRunner: 'per_account' });
 
-  // Versi APK terbaru realtime: server mengambil rilis GitHub repo panel
-  // (tag apk-v*) supaya browser tidak perlu connect-src keluar (CSP ketat)
-  // dan semua pengguna berbagi satu cache 5 menit. Gagal jaringan/API ->
-  // fallback jujur versi terakhir diketahui, halaman tidak pernah error.
+  // Kartu versi APK: respons ke klien tanpa URL asal unduhan.
   if (route === 'GET /api/apk/latest') {
-    const fallback = {
-      ok: true, source: 'fallback', version: 'v1.1', name: 'ReactionSw v1.1',
-      publishedAt: '2026-12-19T14:58:08Z', size: 231037,
-      downloadUrl: 'https://github.com/Wilykun/WEB_JADIBOT/releases',
-      releasesUrl: 'https://github.com/Wilykun/WEB_JADIBOT/releases',
-    };
-    if (apkLatestCache && Date.now() - apkLatestCache.at < 5 * 60 * 1000) {
-      return sendJson(res, 200, apkLatestCache.data);
-    }
+    const { assetUrl, ...publicData } = await resolveApkLatest();
+    return sendJson(res, 200, { ...publicData, downloadUrl: '/api/apk/download' });
+  }
+
+  // Unduhan APK lewat panel sendiri: server men-stream file rilis terbaru
+  // supaya URL asal tidak tampil di halaman/hover member. Nama file rapi
+  // ReactionSw-v<versi>.apk; gagal asal -> pesan jujur, bukan tautan luar.
+  if (route === 'GET /api/apk/download') {
+    const latest = await resolveApkLatest();
     try {
-      const response = await fetch('https://api.github.com/repos/Wilykun/WEB_JADIBOT/releases?per_page=10', {
-        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ReactionSw-Panel' },
-        signal: AbortSignal.timeout(8000),
+      const upstream = await fetch(latest.assetUrl, {
+        headers: { 'User-Agent': 'ReactionSw-Panel' },
+        signal: AbortSignal.timeout(60000),
       });
-      if (!response.ok) throw new Error(`GitHub API ${response.status}`);
-      const releases = await response.json();
-      const release = Array.isArray(releases)
-        ? releases.find((item) => !item.draft && /^apk-v/.test(item.tag_name || ''))
-        : null;
-      const asset = release?.assets?.find((item) => /\.apk$/i.test(item.name || ''));
-      if (!release || !asset?.browser_download_url) throw new Error('Rilis APK tidak ditemukan');
-      const data = {
-        ok: true, source: 'github',
-        version: String(release.tag_name).replace(/^apk-/, ''),
-        name: release.name || `ReactionSw ${String(release.tag_name).replace(/^apk-/, '')}`,
-        publishedAt: release.published_at || null,
-        size: Number(asset.size) || null,
-        downloadUrl: asset.browser_download_url,
-        releasesUrl: 'https://github.com/Wilykun/WEB_JADIBOT/releases',
+      if (!upstream.ok || !upstream.body) throw new Error(`Unduhan asal ${upstream.status}`);
+      const filename = `ReactionSw-${latest.version}.apk`;
+      const headers = {
+        'Content-Type': 'application/vnd.android.package-archive',
+        'Content-Disposition': `attachment; filename="${filename}"`,
+        'Cache-Control': 'no-store',
       };
-      apkLatestCache = { at: Date.now(), data };
-      return sendJson(res, 200, data);
+      const length = upstream.headers.get('content-length');
+      if (length) headers['Content-Length'] = length;
+      res.writeHead(200, headers);
+      for await (const chunk of upstream.body) res.write(chunk);
+      return res.end();
     } catch {
-      return sendJson(res, 200, apkLatestCache?.data || fallback);
+      if (res.headersSent) return res.end();
+      return sendError(res, 502, 'File APK sedang tidak terjangkau. Coba lagi sebentar lagi.');
     }
   }
 

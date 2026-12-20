@@ -4975,12 +4975,13 @@ function scrollPrivateLogToNewest(list, behavior = 'smooth') {
 }
 
 
-// --- Download Versi APK: versi terbaru realtime dari rilis GitHub ---
-// Kartu versi diisi dari GitHub API repo panel (rilis bertag apk-v*).
+// --- Download Versi APK: versi terbaru realtime lewat panel sendiri ---
+// Kartu versi diisi dari endpoint panel; unduhan juga lewat panel
+// (/api/apk/download) supaya URL asal tidak terekspos ke member.
 // HTML awal sudah memuat versi terakhir diketahui sebagai fallback jujur,
-// jadi halaman tetap berguna walau API lambat/gagal — tidak pernah error.
+// jadi halaman tetap berguna walau pemeriksaan lambat/gagal.
 const APK_RELEASES_API = '/api/apk/latest';
-const APK_RELEASES_PAGE = 'https://github.com/Wilykun/WEB_JADIBOT/releases';
+const APK_DOWNLOAD_URL = '/api/apk/download';
 let apkReleaseLoading = false;
 
 function formatApkSize(bytes) {
@@ -5014,18 +5015,18 @@ async function loadApkLatestRelease() {
       ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(published).replace(' pukul ', ' · ') + ' WIB'
       : '';
     const sizeLabel = formatApkSize(release.size);
-    metaEl.textContent = [dateLabel && `Rilis ${dateLabel}`, sizeLabel && `Ukuran ${sizeLabel}`].filter(Boolean).join(' · ') || 'Versi terbaru dari GitHub';
-    buttonEl.href = release.downloadUrl;
+    metaEl.textContent = [dateLabel && `Rilis ${dateLabel}`, sizeLabel && `Ukuran ${sizeLabel}`].filter(Boolean).join(' · ') || 'Versi terbaru';
+    buttonEl.href = APK_DOWNLOAD_URL;
     labelEl.textContent = `Download APK ${version}`;
-    if (noteEl) noteEl.textContent = release.source === 'github'
-      ? 'Versi terbaru terverifikasi realtime dari rilis GitHub ReactionSw. Tombol mengunduh file APK-nya langsung.'
-      : 'Menampilkan versi terakhir diketahui. Tombol membuka halaman rilis GitHub ReactionSw.';
+    if (noteEl) noteEl.textContent = release.source === 'realtime'
+      ? 'Versi terbaru terverifikasi realtime. Tombol mengunduh file APK-nya langsung.'
+      : 'Menampilkan versi terakhir diketahui. Tombol mengunduh file APK-nya langsung.';
   } catch {
     // Fallback jujur: tetap tampilkan versi terakhir diketahui dari HTML
-    // awal dan arahkan tombol ke halaman rilis, tanpa mengarang data baru.
-    buttonEl.href = APK_RELEASES_PAGE;
-    metaEl.textContent = 'Versi terakhir diketahui — cek halaman rilis GitHub untuk yang paling baru.';
-    if (noteEl) noteEl.textContent = 'Pemeriksaan versi terbaru sedang tidak terjangkau. Tombol membuka halaman rilis GitHub ReactionSw.';
+    // awal; tombol tetap mengunduh lewat panel, tanpa mengarang data baru.
+    buttonEl.href = APK_DOWNLOAD_URL;
+    metaEl.textContent = 'Versi terakhir diketahui.';
+    if (noteEl) noteEl.textContent = 'Pemeriksaan versi terbaru sedang tidak terjangkau. Tombol tetap mengunduh file APK-nya langsung.';
   } finally {
     if (timeout) window.clearTimeout(timeout);
     apkReleaseLoading = false;
@@ -5175,7 +5176,7 @@ function setWorkspacePage(page, smoothScroll = true, options = {}) {
   if (page === 'pairing') {
     void ensureLibphonenumber();
   }
-  // Halaman Download Versi APK: cek versi rilis terbaru dari GitHub tiap
+  // Halaman Download Versi APK: cek versi rilis terbaru tiap
   // dibuka, supaya kartu versi dan tombol unduh selalu realtime.
   if (page === 'download-apk') {
     void loadApkLatestRelease();

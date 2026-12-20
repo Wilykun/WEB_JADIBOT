@@ -1,4 +1,4 @@
-// Halaman Download Versi APK: versi terbaru realtime dari rilis GitHub.
+// Halaman Download Versi APK: versi terbaru realtime, unduhan lewat panel sendiri.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -34,21 +34,25 @@ test('halaman berisi kartu versi, tombol unduh, cara install, dan catatan Play P
   assert.ok(!page.includes('data-linked-only'), 'halaman tidak boleh linked-only');
   assert.ok(page.includes('id="apk-version-name"') && page.includes('ReactionSw v1.1'), 'fallback versi terakhir diketahui harus tampil');
   assert.ok(page.includes('id="apk-download-button"'), 'tombol unduh harus ada');
-  assert.ok(page.includes('https://github.com/Wilykun/WEB_JADIBOT/releases'), 'fallback tombol ke halaman rilis GitHub');
+  assert.ok(page.includes('href="/api/apk/download"'), 'tombol harus mengunduh lewat panel sendiri');
+  assert.ok(!/github/i.test(page), 'halaman tidak boleh menyebut/menaut GitHub');
   assert.ok(page.includes('Cara install') && page.includes('install menimpa'), 'cara install + menimpa harus dijelaskan');
   assert.ok(page.includes('Play Protect') && page.includes('install tetap'), 'catatan Play Protect harus ada');
   assert.ok(page.includes('realtime'), 'penjelasan realtime mengikuti panel harus ada');
   assert.ok((page.match(/<svg/g) || []).length >= 4, 'simbol harus SVG konteks');
 });
 
-test('versi terbaru diambil realtime dari GitHub API lewat server dengan fallback jujur', () => {
+test('versi terbaru realtime lewat server, unduhan di-stream panel, URL asal tidak terekspos', () => {
   const server = read('server/index.js');
   assert.ok(js.includes("page === 'download-apk'"), 'halaman harus memuat versi saat dibuka');
   assert.ok(js.includes("'/api/apk/latest'"), 'browser mengambil versi dari endpoint panel sendiri (CSP ketat)');
   assert.ok(server.includes("route === 'GET /api/apk/latest'"), 'endpoint versi APK harus ada');
-  assert.ok(server.includes('api.github.com/repos/Wilykun/WEB_JADIBOT/releases'), 'sumber versi harus GitHub API repo panel');
+  assert.ok(server.includes('api.github.com/repos/Wilykun/WEB_JADIBOT/releases'), 'sumber versi harus API rilis repo panel (server saja)');
   assert.ok(server.includes('/^apk-v/'), 'hanya rilis bertag apk-v* yang dipakai');
-  assert.ok(server.includes('browser_download_url'), 'tombol harus mengunduh aset APK langsung');
+  assert.ok(server.includes("route === 'GET /api/apk/download'"), 'endpoint unduhan panel harus ada');
+  assert.ok(server.includes("downloadUrl: '/api/apk/download'"), 'respons klien hanya memuat URL unduhan panel');
+  assert.ok(server.includes('application/vnd.android.package-archive'), 'unduhan harus bertipe APK');
+  assert.ok(!js.includes('github.com'), 'app.js tidak boleh memuat URL GitHub');
   assert.ok(server.includes("source: 'fallback'"), 'kegagalan API harus fallback jujur di server');
   assert.ok(js.includes('AbortController'), 'pemeriksaan versi harus berbatas waktu');
   assert.ok(js.includes('Versi terakhir diketahui'), 'kegagalan API harus fallback jujur');

@@ -4306,7 +4306,6 @@ html[data-theme="light"] .legal-section .penjelasan-body a{color:#14713f}
 .apk-download-button:focus-visible{outline:3px solid #82f0b7;outline-offset:3px}
 .apk-download-button svg{flex:none;width:23px;height:23px;display:block}
 .apk-latest-note{margin:12px 2px 0;color:#a9c2b2;font-size:12.5px;line-height:1.6;text-align:center}
-.apk-all-releases{display:block;margin-top:8px;padding:8px;color:#7df0ae;font-size:13px;font-weight:750;text-align:center;text-decoration:underline;text-underline-offset:3px}
 .apk-section .apk-install{--penjelasan-accent:#82f0b7;--penjelasan-accent-soft:rgba(49,213,139,.12)}
 .apk-section .apk-safe{--penjelasan-accent:#ffd166;--penjelasan-accent-soft:rgba(255,209,102,.12)}
 html[data-theme="light"] .apk-latest-card{border-color:#a9dcbc;background:radial-gradient(ellipse at 90% 0%,rgba(49,213,139,.2),transparent 50%),linear-gradient(150deg,#eef9f1,#ffffff)}
@@ -4315,7 +4314,6 @@ html[data-theme="light"] .apk-latest-copy strong{color:#14251a}
 html[data-theme="light"] .apk-latest-copy span{color:#476354}
 html[data-theme="light"] .apk-latest-badge{border-color:#8fd3ab;background:#dff5e6;color:#0f6b3a}
 html[data-theme="light"] .apk-latest-note{color:#476354}
-html[data-theme="light"] .apk-all-releases{color:#14713f}
 @media (max-width:640px){
   .apk-latest-card{padding:16px;border-radius:18px}
   .apk-latest-tile{width:46px;height:46px;border-radius:14px}
