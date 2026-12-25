@@ -144,5 +144,5 @@ test('entri Info Update panel lebih cepat ada di posisi keenam belas', () => {
   assert.equal(data.updates.length, 221, 'daftar harus 74 entri');
   assert.equal(data.updatedAt, '2026-12-25T17.04:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
   assert.ok(html.includes('<h4>Panel kini memuat jauh lebih cepat</h4>'), 'fallback HTML harus memuat entri panel lebih cepat');
-  assert.ok(html.includes('Selasa, 17 Nov 2026 · 21.50 WIB'), 'fallback meta harus cocok dengan entri terbaru');
+  assert.ok(html.includes('Selasa, 17 Nov 2026</span><span class=\"info-update-meta-time\">21.50 WIB'), 'fallback meta harus cocok dengan entri terbaru');
 });

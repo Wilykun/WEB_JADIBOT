@@ -39,7 +39,7 @@ test('entri Info Update titik online di avatar Member kini di posisi kelima bela
   assert.match(avatar.description, /Kontrol Bot tidak ikut berubah/, 'deskripsi harus menjelaskan Kontrol Bot tidak ikut berubah');
   assert.ok(html.includes('<li class="info-update-item" data-tag="fitur-baru">'), 'fallback harus memakai slug fitur-baru untuk entri avatar');
   assert.ok(html.includes('<h4>Avatar Member kini menunjukkan titik online</h4>'), 'fallback harus memuat judul entri avatar');
-  assert.ok(html.includes('Rabu, 18 Nov 2026 · 21.07 WIB'), 'fallback meta harus cocok dengan hari dan waktu entri avatar');
+  assert.ok(html.includes('Rabu, 18 Nov 2026</span><span class=\"info-update-meta-time\">21.07 WIB'), 'fallback meta harus cocok dengan hari dan waktu entri avatar');
 
   // Entri status Rank Bot + Aktivitas Akun sebelumnya kini di posisi kedelapan belas.
   const status = data.updates[154];

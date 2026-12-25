@@ -10322,7 +10322,13 @@ function createInfoUpdateItem(update) {
   title.textContent = update.title || '';
   const meta = document.createElement('p');
   meta.className = 'info-update-meta';
-  meta.textContent = [update.day, update.time].filter(Boolean).join(' · ');
+  const metaDay = document.createElement('span');
+  metaDay.className = 'info-update-meta-day';
+  metaDay.textContent = update.day || '';
+  const metaTime = document.createElement('span');
+  metaTime.className = 'info-update-meta-time';
+  metaTime.textContent = update.time || '';
+  meta.append(metaDay, metaTime);
   const tagEl = document.createElement('span');
   tagEl.className = 'info-update-tag';
   tagEl.textContent = tag;
@@ -10331,7 +10337,16 @@ function createInfoUpdateItem(update) {
   const description = document.createElement('p');
   description.textContent = update.description || '';
   desc.append(description);
-  body.append(title, meta, tagEl, desc);
+  const footer = document.createElement('div');
+  footer.className = 'info-update-footer';
+  const footerTag = document.createElement('span');
+  footerTag.className = 'info-update-footer-tag';
+  footerTag.textContent = tag;
+  const footerTime = document.createElement('span');
+  footerTime.className = 'info-update-footer-time';
+  footerTime.textContent = update.time || '';
+  footer.append(footerTag, footerTime);
+  body.append(title, meta, tagEl, desc, footer);
   item.append(poster, body);
   return item;
 }

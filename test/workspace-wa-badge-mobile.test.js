@@ -80,7 +80,7 @@ test('info update newest entry and positions match the JSON and fallback', async
   // Fallback statis di index.html harus sama persis dengan entri JSON terbaru.
   assert.ok(html.includes('<li class="info-update-item" data-tag="fitur-bot">'), 'the fallback must carry the fitur-bot slug for the newest entry');
   assert.ok(html.includes("<h4>Bar atas ciut jadi ramping, typing ada avatar + nama, jam pesan AM/PM</h4>"), 'the fallback title must match the JSON title');
-  assert.ok(html.includes('Sabtu, 21 Nov 2026 · 17.56 WIB'), 'the fallback meta must match the JSON day and time');
+  assert.ok(html.includes('Sabtu, 21 Nov 2026</span><span class=\"info-update-meta-time\">17.56 WIB'), 'the fallback meta must match the JSON day and time');
 
   // Entri notifikasi menu terkunci sebelumnya kini di posisi kedelapan belas beserta fallback-nya.
   const locked = data.updates[159];
@@ -88,7 +88,7 @@ test('info update newest entry and positions match the JSON and fallback', async
   assert.equal(locked.tag, 'Tampilan', 'the locked-menu notice entry must use the Tampilan display tag');
   assert.equal(locked.time, '07.25 WIB', 'the locked-menu notice entry time must match');
   assert.ok(html.includes('<h4>Member yang mengetuk menu terkunci kini melihat notifikasi di layar</h4>'), 'the fallback title must match the JSON title');
-  assert.ok(html.includes('Rabu, 18 Nov 2026 · 07.25 WIB'), 'the fallback meta must match the JSON day and time');
+  assert.ok(html.includes('Rabu, 18 Nov 2026</span><span class=\"info-update-meta-time\">07.25 WIB'), 'the fallback meta must match the JSON day and time');
 
   // Entri kartu Member ringkas sebelumnya kini di posisi kesembilan belas beserta fallback-nya.
   const compact = data.updates[160];
@@ -96,7 +96,7 @@ test('info update newest entry and positions match the JSON and fallback', async
   assert.equal(compact.tag, 'Tampilan', 'the compact Member entry must use the Tampilan display tag');
   assert.equal(compact.time, '05.50 WIB', 'the compact Member entry time must match');
   assert.ok(html.includes('<h4>Tampilan Member kini lebih ringkas di HP</h4>'), 'the fallback title must match the JSON title');
-  assert.ok(html.includes('Rabu, 18 Nov 2026 · 05.50 WIB'), 'the fallback meta must match the JSON day and time');
+  assert.ok(html.includes('Rabu, 18 Nov 2026</span><span class=\"info-update-meta-time\">05.50 WIB'), 'the fallback meta must match the JSON day and time');
 
   // Entri panel lebih cepat sebelumnya kini di posisi kedua puluh beserta fallback-nya.
   const perf = data.updates[161];
@@ -104,7 +104,7 @@ test('info update newest entry and positions match the JSON and fallback', async
   assert.equal(perf.tag, 'Perbaikan', 'the faster panel entry must use the Perubahan display tag');
   assert.equal(perf.time, '21.50 WIB', 'the faster panel entry time must match');
   assert.ok(html.includes('<h4>Panel kini memuat jauh lebih cepat</h4>'), 'the fallback title must match the JSON title');
-  assert.ok(html.includes('Selasa, 17 Nov 2026 · 21.50 WIB'), 'the fallback meta must match the JSON day and time');
+  assert.ok(html.includes('Selasa, 17 Nov 2026</span><span class=\"info-update-meta-time\">21.50 WIB'), 'the fallback meta must match the JSON day and time');
 
   // Entri Rank Bot sebelumnya kini di posisi kedua puluh satu beserta fallback-nya.
   const rankbot = data.updates[162];
@@ -112,7 +112,7 @@ test('info update newest entry and positions match the JSON and fallback', async
   assert.equal(rankbot.tag, 'Fitur baru', 'the Rank Bot entry must use the Bug display tag');
   assert.equal(rankbot.time, '17.00 WIB', 'the Rank Bot entry time must match');
   assert.ok(html.includes('<h4>Halaman Rank Bot untuk melihat bot teraktif</h4>'), 'the fallback title must match the JSON title');
-  assert.ok(html.includes('Selasa, 17 Nov 2026 · 17.00 WIB'), 'the fallback meta must match the JSON day and time');
+  assert.ok(html.includes('Selasa, 17 Nov 2026</span><span class=\"info-update-meta-time\">17.00 WIB'), 'the fallback meta must match the JSON day and time');
 
   // Entri gerbang Fitur Bot sebelumnya kini di posisi kedua puluh beserta fallback-nya.
   const gate = data.updates[163];
@@ -120,7 +120,7 @@ test('info update newest entry and positions match the JSON and fallback', async
   assert.equal(gate.tag, 'Perubahan', 'the gate entry must use the Perubahan display tag');
   assert.equal(gate.time, '16.45 WIB', 'the gate entry time must match');
   assert.ok(html.includes('<h4>Member belum tertaut tidak bisa masuk Fitur Bot</h4>'), 'the fallback title must match the JSON title');
-  assert.ok(html.includes('Selasa, 17 Nov 2026 · 16.45 WIB'), 'the fallback meta must match the JSON day and time');
+  assert.ok(html.includes('Selasa, 17 Nov 2026</span><span class=\"info-update-meta-time\">16.45 WIB'), 'the fallback meta must match the JSON day and time');
 
   // Entri notifikasi tautan di layar sebelumnya kini di posisi kedua puluh satu beserta fallback-nya.
   const linkNotice = data.updates[164];
@@ -128,7 +128,7 @@ test('info update newest entry and positions match the JSON and fallback', async
   assert.equal(linkNotice.tag, 'Tampilan', 'the link notice entry must use the Tampilan display tag');
   assert.equal(linkNotice.time, '15.50 WIB', 'the link notice entry time must match');
   assert.ok(html.includes('<h4>Pemberitahuan tautan WhatsApp kini muncul di layar</h4>'), 'the fallback title must match the JSON title');
-  assert.ok(html.includes('Selasa, 17 Nov 2026 · 15.50 WIB'), 'the fallback meta must match the JSON day and time');
+  assert.ok(html.includes('Selasa, 17 Nov 2026</span><span class=\"info-update-meta-time\">15.50 WIB'), 'the fallback meta must match the JSON day and time');
 
   // Entri notifikasi reaksi di layar sebelumnya kini di posisi kedua puluh satu dua beserta fallback-nya.
   const emojiNotice = data.updates[165];
@@ -136,7 +136,7 @@ test('info update newest entry and positions match the JSON and fallback', async
   assert.equal(emojiNotice.tag, 'Tampilan', 'the emoji notice entry must use the Tampilan display tag');
   assert.equal(emojiNotice.time, '15.15 WIB', 'the emoji notice entry time must match');
   assert.ok(html.includes('<h4>Peringatan reaksi kini muncul sebagai notifikasi di layar</h4>'), 'the fallback title must match the JSON title');
-  assert.ok(html.includes('Selasa, 17 Nov 2026 · 15.15 WIB'), 'the fallback meta must match the JSON day and time');
+  assert.ok(html.includes('Selasa, 17 Nov 2026</span><span class=\"info-update-meta-time\">15.15 WIB'), 'the fallback meta must match the JSON day and time');
 
   // Entri peringatan reaksi sebelumnya kini di posisi kedua puluh satu tiga beserta fallback-nya.
   const emojiWarning = data.updates[166];
@@ -144,7 +144,7 @@ test('info update newest entry and positions match the JSON and fallback', async
   assert.equal(emojiWarning.tag, 'Fitur baru', 'the emoji warning entry must use the Bug display tag');
   assert.equal(emojiWarning.time, '14.55 WIB', 'the emoji warning entry time must match');
   assert.ok(html.includes('<h4>Peringatan bila ReadSW tidak bisa mengirim reaksi emoji</h4>'), 'the fallback title must match the JSON title');
-  assert.ok(html.includes('Selasa, 17 Nov 2026 · 14.55 WIB'), 'the fallback meta must match the JSON day and time');
+  assert.ok(html.includes('Selasa, 17 Nov 2026</span><span class=\"info-update-meta-time\">14.55 WIB'), 'the fallback meta must match the JSON day and time');
 
   // Entri kartu pengingat member sebelumnya kini di posisi kedua puluh satu empat beserta fallback-nya.
   const memberNotice = data.updates[167];
@@ -152,7 +152,7 @@ test('info update newest entry and positions match the JSON and fallback', async
   assert.equal(memberNotice.tag, 'Fitur baru', 'the member notice entry must use the Bug display tag');
   assert.equal(memberNotice.time, '14.35 WIB', 'the member notice entry time must match');
   assert.ok(html.includes('<h4>Member yang belum tertaut kini diarahkan ke Pairing dari Fitur Bot</h4>'), 'the fallback title must match the JSON title');
-  assert.ok(html.includes('Selasa, 17 Nov 2026 · 14.35 WIB'), 'the fallback meta must match the JSON day and time');
+  assert.ok(html.includes('Selasa, 17 Nov 2026</span><span class=\"info-update-meta-time\">14.35 WIB'), 'the fallback meta must match the JSON day and time');
 
   // Entri pratinjau tautan sebelumnya kini di posisi kedua puluh satu lima beserta fallback-nya.
   const ogPreview = data.updates[168];
@@ -161,7 +161,7 @@ test('info update newest entry and positions match the JSON and fallback', async
   assert.equal(ogPreview.time, '14.15 WIB', 'the link preview entry time must match');
   assert.ok(html.includes('<li class="info-update-item" data-tag="tampilan">'), 'the fallback must carry the tampilan slug for the link preview entry');
   assert.ok(html.includes('<h4>Tautan panel kini menampilkan pratinjau bergambar saat dibagikan</h4>'), 'the fallback title must match the JSON title');
-  assert.ok(html.includes('Selasa, 17 Nov 2026 · 14.15 WIB'), 'the fallback meta must match the JSON day and time');
+  assert.ok(html.includes('Selasa, 17 Nov 2026</span><span class=\"info-update-meta-time\">14.15 WIB'), 'the fallback meta must match the JSON day and time');
 
   // Entri Kontrol Bot sebelumnya kini di posisi kedua puluh satu enam beserta fallback-nya.
   const kontrolBot = data.updates[169];
@@ -170,7 +170,7 @@ test('info update newest entry and positions match the JSON and fallback', async
   assert.equal(kontrolBot.time, '13.30 WIB', 'the Kontrol Bot entry time must match');
   assert.ok(html.includes('<li class="info-update-item" data-tag="fitur-baru">'), 'the fallback must carry the fitur-baru slug for the Kontrol Bot entry');
   assert.ok(html.includes('<h4>Halaman Kontrol Bot untuk admin</h4>'), 'the fallback title must match the JSON title');
-  assert.ok(html.includes('Selasa, 17 Nov 2026 · 13.30 WIB'), 'the fallback meta must match the JSON day and time');
+  assert.ok(html.includes('Selasa, 17 Nov 2026</span><span class=\"info-update-meta-time\">13.30 WIB'), 'the fallback meta must match the JSON day and time');
 
   // Entri presence sebelumnya kini di posisi kedua puluh satu tujuh beserta fallback-nya.
   const presence = data.updates[170];
@@ -183,7 +183,7 @@ test('info update newest entry and positions match the JSON and fallback', async
   assert.ok(presence.description.includes('tanpa muat ulang'), 'the description must promise no reload');
   assert.ok(html.includes('<li class="info-update-item" data-tag="perbaikan">'), 'the fallback must carry the perbaikan slug for the presence entry');
   assert.ok(html.includes('<h4>Status Pemilik kini pulih seketika saat kembali ke tab</h4>'), 'the fallback title must match the JSON title');
-  assert.ok(html.includes('Selasa, 17 Nov 2026 · 12.50 WIB'), 'the fallback meta must match the JSON day and time');
+  assert.ok(html.includes('Selasa, 17 Nov 2026</span><span class=\"info-update-meta-time\">12.50 WIB'), 'the fallback meta must match the JSON day and time');
 
   // Entri carousel sebelumnya tetap ada di posisi kedua puluh satu enam beserta fallback-nya.
   assert.equal(data.updates[171].title, 'Kartu mode Fitur Bot bisa digeser ke samping dan dicari di HP', 'the carousel entry must stay thirty-fourth');

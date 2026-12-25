@@ -35,7 +35,7 @@ test('menu Backup dan Kontrol Bot yang terkunci menampilkan notifikasi di tengah
   // di-cache immutable setahun, jadi tanpa bump ini HP yang pernah buka panel
   // tetap menjalankan kode lama (toast) walau server sudah menyajikan kode baru.
   const html = await read('public/index.html');
-  assert.ok(html.includes('/app.js?v=add-admin-rank-20261225'), 'index.html harus memuat app.js dengan versi realtime-20261118');
+  assert.ok(html.includes('/app.js?v=pembaruan-grid-mal-20261225'), 'index.html harus memuat app.js dengan versi realtime-20261118');
   assert.ok(!html.includes('/app.js?v=lockednotice-20261118'), 'versi app.js lama tidak boleh lagi dipakai');
 });
 
@@ -69,7 +69,7 @@ test('entri Info Update notifikasi menu terkunci kini di posisi kedua puluh empa
   assert.match(locked.description, /Admin Utama dan admin biasa tidak melihat/, 'deskripsi harus menjelaskan admin tidak melihat notifikasi ini');
   assert.match(locked.description, /Menunya tetap terbuka setelah notifikasi ditutup/, 'deskripsi harus menyebut menu tetap terbuka');
   assert.ok(html.includes('<h4>Member yang mengetuk menu terkunci kini melihat notifikasi di layar</h4>'), 'fallback harus memuat judul entri notifikasi menu terkunci');
-  assert.ok(html.includes('Rabu, 18 Nov 2026 · 07.25 WIB'), 'fallback meta harus cocok dengan hari dan waktu entri notifikasi menu terkunci');
+  assert.ok(html.includes('Rabu, 18 Nov 2026</span><span class=\"info-update-meta-time\">07.25 WIB'), 'fallback meta harus cocok dengan hari dan waktu entri notifikasi menu terkunci');
 
   // Entri kartu Member ringkas sebelumnya kini di posisi kedua puluh lima beserta fallback-nya.
   const compact = data.updates[160];

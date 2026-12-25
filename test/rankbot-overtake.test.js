@@ -266,7 +266,7 @@ test('entri Info Update notifikasi salip Rank Bot kini di posisi kedua puluh', (
   assert.ok(newest.description.includes('Wush!'), 'entri terbaru harus menyebut kata kocak kartu salip');
   assert.ok(newest.description.includes('lencana Kamu'), 'entri terbaru harus menjelaskan lencana Kamu di baris akun sendiri');
   assert.ok(html.includes('<h4>Rank Bot kini memberi tahu saat ada yang menyalip</h4>'), 'fallback harus memuat judul entri salip');
-  assert.ok(html.includes('Rabu, 18 Nov 2026 · 13.10 WIB'), 'fallback meta harus cocok dengan hari dan waktu entri salip');
+  assert.ok(html.includes('Rabu, 18 Nov 2026</span><span class=\"info-update-meta-time\">13.10 WIB'), 'fallback meta harus cocok dengan hari dan waktu entri salip');
   assert.ok(html.includes('kartu notifikasi di tengah layar'), 'fallback harus memuat penjelasan kartu notifikasi salip');
 });
 
