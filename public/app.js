@@ -2112,6 +2112,10 @@ async function loadAdminUsers() {
         handle.textContent = `@${username}`;
         identityText.append(name, handle);
         identity.append(avatarWrap, identityText);
+        // Ketuk foto/nama: popup Chat Private (+ tombol role khusus Admin
+        // Utama). "Lihat detail" dan sisa baris tetap membuka detail.
+        attachUserPopup(avatarWrap, user);
+        attachUserPopup(identityText, user);
         const control = document.createElement('span');
         control.className = 'member-account-control';
         const controlLabel = document.createElement('span');
@@ -3200,6 +3204,9 @@ function renderAccountActivity() {
     const name = document.createElement('strong');
     name.className = 'accountactivity-name';
     name.textContent = displayName;
+    // Ketuk foto/nama: popup Chat Private (+ tombol role khusus Admin Utama).
+    attachUserPopup(avatarWrap, user);
+    attachUserPopup(name, user);
     const roleLabel = user.isMainAdmin ? 'Admin Utama' : user.role === 'admin' ? 'Admin' : 'Member';
     const roleChip = document.createElement('span');
     roleChip.className = `accountactivity-role${user.isMainAdmin ? ' is-main-admin' : user.role === 'admin' ? ' is-admin' : ''}`;
@@ -4827,11 +4834,93 @@ let loginHistoryTimer = null;
 let adminUsersTimer = null;
 let presenceHeartbeatTimer = null;
 
+// Notifikasi perubahan role di layar akun target: kartu modal rapi dengan
+// ikon SVG, tampil realtime lewat heartbeat atau saat berikutnya membuka
+// panel, sekali saja — ditutup berarti tercatat dibaca di server.
+let roleNoticeShownAt = null;
+function showRoleNotice(notice) {
+  if (!notice?.at || roleNoticeShownAt === notice.at) return;
+  if (document.querySelector('.role-notice-overlay')) return;
+  roleNoticeShownAt = notice.at;
+  const promote = notice.role === 'admin';
+  const overlay = document.createElement('div');
+  overlay.className = 'role-notice-overlay';
+  const card = document.createElement('div');
+  card.className = `role-notice-card ${promote ? 'is-promote' : 'is-demote'}`;
+  card.setAttribute('role', 'alertdialog');
+  card.setAttribute('aria-modal', 'true');
+  const icon = document.createElement('span');
+  icon.className = 'role-notice-icon';
+  icon.innerHTML = promote
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 11.5 2 2 4-4.5"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>';
+  const eyebrow = document.createElement('span');
+  eyebrow.className = 'role-notice-eyebrow';
+  eyebrow.textContent = promote ? 'PERAN BARU' : 'PERUBAHAN PERAN';
+  const title = document.createElement('h3');
+  title.className = 'role-notice-title';
+  title.textContent = promote ? 'Kamu sekarang Admin' : 'Kamu sekarang Member biasa';
+  const text = document.createElement('p');
+  text.className = 'role-notice-text';
+  text.textContent = promote
+    ? `${notice.byName || 'Admin Utama'} menjadikanmu Admin. Menu dan ruang admin langsung bisa kamu buka, tanpa perlu login ulang.`
+    : `${notice.byName || 'Admin Utama'} menurunkan peranmu jadi Member biasa. Hak adminmu sudah tidak berlaku, akun dan botmu tetap jalan seperti biasa.`;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'role-notice-button';
+  button.textContent = promote ? 'Siap' : 'Mengerti';
+  const close = () => {
+    document.removeEventListener('keydown', onKeyDown, true);
+    overlay.remove();
+    void api('/api/me/role-notice/ack', { method: 'POST', body: JSON.stringify({ at: notice.at }) }).catch(() => {});
+  };
+  const onKeyDown = (event) => { if (event.key === 'Escape') close(); };
+  button.addEventListener('click', close);
+  overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
+  document.addEventListener('keydown', onKeyDown, true);
+  card.append(icon, eyebrow, title, text, button);
+  overlay.append(card);
+  document.body.append(overlay);
+  button.focus();
+}
+
+// Role akun ini berubah oleh Admin Utama (Jadikan Admin / Turunkan jadi
+// Member): terapkan langsung tanpa login ulang — label peran, warna nama,
+// kunci menu admin, dan halaman admin yang sedang terbuka.
+function applyOwnRoleChange(role, isMainAdmin) {
+  if (!currentUser || !role || currentUser.role === role) return;
+  currentUser = { ...currentUser, role, isMainAdmin: Boolean(isMainAdmin) };
+  const isAdmin = role === 'admin';
+  for (const [navSelector, pageSelector] of [['#backup-nav', '#backup'], ['#data-akun-nav', '#data-akun'], ['#botcontrol-nav', '#botcontrol']]) {
+    const nav = document.querySelector(navSelector);
+    nav?.classList.toggle('nav-item-locked', !isAdmin);
+    nav?.setAttribute('aria-disabled', String(!isAdmin));
+    document.querySelector(pageSelector)?.classList.toggle('hidden', !isAdmin);
+  }
+  const sidebarRole = document.querySelector('#sidebar-account-role');
+  if (sidebarRole) sidebarRole.textContent = isAdmin ? 'ADMIN' : 'MEMBER';
+  const accountRole = document.querySelector('#account-role');
+  if (accountRole) accountRole.textContent = isAdmin ? 'Administrator' : 'Pengguna';
+  const ownNameColor = chatRoleNameColor(currentUser);
+  for (const selector of ['#welcome-name', '#top-user-name', '#profile-display-title', '#sidebar-account-username', '#profile-name']) {
+    const el = document.querySelector(selector);
+    if (el) el.style.color = ownNameColor;
+  }
+  chatLastRenderedSignature = '';
+  void loadChatMessages();
+  void loadAdminUsers();
+  if (!isAdmin && ['backup', 'data-akun', 'botcontrol'].includes(activeWorkspacePage)) {
+    setWorkspacePage('profile');
+  }
+}
+
 async function sendPresenceHeartbeat() {
   if (!currentUser || document.visibilityState !== 'visible' || appView.classList.contains('hidden')) return;
   try {
     const result = await api('/api/me/heartbeat', { method: 'POST', body: '{}' });
     syncAccountActivityLoginBadge(result?.latestLoginAt);
+    applyOwnRoleChange(result?.role, result?.isMainAdmin);
+    showRoleNotice(result?.roleNotice);
     // Daftar member langsung dimuat ulang begitu heartbeat berhasil, jadi
     // status Pemilik milik sendiri mengikuti heartbeat tanpa menunggu
     // giliran polling 15 detik berikutnya.
@@ -6853,6 +6942,8 @@ const CHAT_ROOM_PUBLIC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="curr
 const CHAT_ROOM_ADMIN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
 const CHAT_ROOM_LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
 const CHAT_PRIVATE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+const CHAT_ROLE_PROMOTE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v6"/><path d="M9 11h6"/></svg>';
+const CHAT_ROLE_DEMOTE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 11h6"/></svg>';
 function renderChatRooms() {
   const list = document.querySelector('#chat-rooms-list');
   if (!list) return;
@@ -7023,11 +7114,58 @@ function renderChatRooms() {
   }
   list.append(section);
 }
+// Jadikan Admin / Turunkan jadi Member dari popup foto/nama Obrolan —
+// tombolnya hanya tampil untuk Admin Utama (server juga menolak selain
+// Admin Utama). Ada konfirmasi berisi nama target + jadi apa, lalu role
+// berubah realtime dan tercatat di akun target.
+async function changeChatUserRole(message) {
+  const targetName = message.displayName || message.username;
+  const promote = message.role !== 'admin';
+  const approved = await showConfirm(promote
+    ? {
+      title: `Jadikan ${targetName} Admin?`,
+      message: `${targetName} (@${message.username}) akan menjadi Admin dan langsung bisa membuka halaman serta ruang admin, tanpa perlu login ulang.`,
+      confirmLabel: 'Jadikan Admin',
+    }
+    : {
+      title: `Turunkan ${targetName} jadi Member?`,
+      message: `${targetName} (@${message.username}) akan menjadi Member biasa dan hak adminnya langsung hilang.`,
+      confirmLabel: 'Turunkan jadi Member',
+      danger: true,
+    });
+  if (!approved) return;
+  try {
+    const result = await api('/api/admin/users/role', {
+      method: 'POST',
+      body: JSON.stringify({ userId: message.userId, role: promote ? 'admin' : 'member', confirm: true }),
+    });
+    showToast(promote
+      ? `${result.user.displayName || result.user.username} sekarang Admin.`
+      : `${result.user.displayName || result.user.username} sekarang Member biasa.`);
+    chatLastRenderedSignature = '';
+    void loadChatMessages();
+    void loadAdminUsers();
+    // Badge/kategori Aktivitas Akun langsung berubah tanpa reload dan
+    // tanpa memajukan penanda login (loadAccountActivity hanya saat
+    // halamannya memang sedang dibuka).
+    accountActivityUsers = accountActivityUsers.map((item) => (
+      item.id === message.userId ? { ...item, role: result.user.role } : item
+    ));
+    renderAccountActivity();
+    if (activeWorkspacePage === 'accountactivity') void loadAccountActivity();
+  } catch (error) {
+    showToast(error.message || 'Peran belum diubah.');
+  }
+}
 // Ketuk avatar seseorang di ruang grup: muncul menu kecil dengan tombol
-// Chat Private; ketuk tombolnya langsung membuka chat berdua.
+// Chat Private; ketuk tombolnya langsung membuka chat berdua. Khusus
+// Admin Utama ada tombol tambahan Jadikan Admin / Turunkan jadi Member.
 function toggleChatAvatarMenu(message, anchor) {
   const menu = document.querySelector('#chat-avatar-menu');
   if (!menu) return;
+  // Popup juga dipakai Aktivitas Akun + List Pengguna: pindahkan ke body
+  // supaya tidak ikut tersembunyi bersama section Obrolan.
+  if (menu.parentElement !== document.body) document.body.append(menu);
   if (chatAvatarMenuFor === message.userId) {
     closeChatAvatarMenu();
     return;
@@ -7051,16 +7189,55 @@ function toggleChatAvatarMenu(message, anchor) {
       role: message.role,
       isMainAdmin: Boolean(message.isMainAdmin),
     });
+    // Dari Aktivitas Akun / List Pengguna: pindah ke halaman Obrolan dulu,
+    // baru buka ruang berduanya.
+    if (activeWorkspacePage !== 'chat') setWorkspacePage('chat');
     openChatRoom(`private:${message.userId}`);
   });
   menu.append(name, button);
+  // Khusus Admin Utama, dan bukan untuk diri sendiri / Admin Utama lain:
+  // tombol ubah role di bawah Chat Private.
+  const canChangeRole = currentUser?.isMainAdmin === true
+    && message.userId !== currentUser.id
+    && message.isMainAdmin !== true;
+  if (canChangeRole) {
+    const promote = message.role !== 'admin';
+    const roleButton = document.createElement('button');
+    roleButton.type = 'button';
+    roleButton.className = `chat-avatar-menu-role ${promote ? 'is-promote' : 'is-demote'}`;
+    roleButton.innerHTML = `${promote ? CHAT_ROLE_PROMOTE_ICON : CHAT_ROLE_DEMOTE_ICON}<span>${promote ? 'Jadikan Admin' : 'Turunkan jadi Member'}</span>`;
+    roleButton.addEventListener('click', () => {
+      closeChatAvatarMenu();
+      void changeChatUserRole(message);
+    });
+    menu.append(roleButton);
+  }
   menu.hidden = false;
-  // Menu menempel di dekat avatar, tetap di dalam daftar pesan.
+  // Menu menempel di dekat foto/nama yang diketuk, tetap di dalam layar
+  // (Obrolan, Aktivitas Akun, maupun List Pengguna).
   const rect = anchor.getBoundingClientRect();
-  const list = document.querySelector('#chat-messages');
-  const listRect = list?.getBoundingClientRect();
-  menu.style.left = `${Math.max(8, Math.min(rect.left, (listRect?.right || window.innerWidth) - 200))}px`;
-  menu.style.top = `${Math.min(rect.bottom + 6, (listRect?.bottom || window.innerHeight) - 110)}px`;
+  menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 212))}px`;
+  menu.style.top = `${Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - (canChangeRole ? 158 : 110)))}px`;
+}
+// Pasang popup user (Chat Private + khusus Admin Utama tombol role) ke
+// foto/nama baris user di Aktivitas Akun dan List Pengguna. Baris akun
+// sendiri tidak diberi popup.
+function attachUserPopup(element, user) {
+  if (!element || !user?.id || String(user.id) === String(currentUser?.id)) return;
+  element.classList.add('user-popup-tappable');
+  element.title = `Menu ${user.displayName || user.username}`;
+  element.addEventListener('click', (event) => {
+    event.stopPropagation();
+    event.preventDefault();
+    toggleChatAvatarMenu({
+      userId: user.id,
+      username: user.username,
+      displayName: user.displayName || user.username,
+      avatar: user.avatar,
+      role: user.role,
+      isMainAdmin: Boolean(user.isMainAdmin),
+    }, element);
+  });
 }
 function closeChatAvatarMenu() {
   chatAvatarMenuFor = null;
@@ -7268,6 +7445,18 @@ function buildChatMessageRow(message, isFirstInGroup = true) {
     name.className = 'chat-bubble-name';
     name.textContent = message.displayName || message.username;
     name.style.color = chatNameColor(message.displayName || message.username, message);
+    // Ketuk nama membuka popup yang sama dengan ketuk foto (Chat Private,
+    // dan khusus Admin Utama tombol Jadikan Admin / Turunkan jadi Member).
+    if (chatActiveRoom === 'public' || chatActiveRoom === 'admin') {
+      name.classList.add('is-tappable');
+      name.setAttribute('role', 'button');
+      name.setAttribute('tabindex', '0');
+      name.setAttribute('aria-label', `Menu ${message.displayName || message.username}`);
+      name.addEventListener('click', (event) => { event.stopPropagation(); toggleChatAvatarMenu(message, name); });
+      name.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleChatAvatarMenu(message, name); }
+      });
+    }
     // Lencana peran di samping nama — tampil untuk semua peran, di ruang
     // grup maupun di chat private, seperti di Obrolan Public.
     head.append(name, chatRoleChipFor(message));
@@ -7838,6 +8027,9 @@ async function showDashboard(user) {
   // ulang di poll berikutnya dengan mengosongkan tanda render terakhir.
   chatLastRenderedSignature = '';
   applySnowSetting(user.snowEnabled !== false);
+  // Notifikasi role yang terjadi saat panel tidak dibuka: tampil sekali
+  // saat berikutnya membuka panel.
+  showRoleNotice(user.roleNotice);
   const isAdmin = user.role === 'admin';
   document.querySelector('#admin-nav')?.classList.remove('hidden');
   document.querySelector('#admin')?.classList.remove('hidden');
@@ -10835,7 +11027,7 @@ document.querySelector('#chat-wa-back')?.addEventListener('click', () => {
 document.addEventListener('click', (event) => {
   if (!chatAvatarMenuFor) return;
   const menu = document.querySelector('#chat-avatar-menu');
-  if (menu && !menu.contains(event.target) && !event.target.closest?.('.chat-avatar.is-tappable')) closeChatAvatarMenu();
+  if (menu && !menu.contains(event.target) && !event.target.closest?.('.chat-avatar.is-tappable, .chat-bubble-name.is-tappable, .user-popup-tappable')) closeChatAvatarMenu();
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && chatAvatarMenuFor) closeChatAvatarMenu();

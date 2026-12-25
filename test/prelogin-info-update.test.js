@@ -48,5 +48,5 @@ test('info update sebelum login: kartu lebar penuh dan tab keenam tertata rapih'
   assert.match(styleCss, /#auth-view\.hide-art \.mobile-info-tabs:not\(\[hidden\]\) \{ display: grid; grid-template-columns: auto repeat\(5, minmax\(0, 1fr\)\);/);
   assert.match(styleCss, /\.mobile-info-menu-card--wide \{ display: flex; align-items: center; gap: 12px; grid-column: 1 \/ -1; min-height: 64px; \}/);
   assert.match(styleCss, /#auth-view\.hide-art \.mobile-info-menu-card--wide \{ display: flex; align-items: center; gap: 12px; grid-column: 1 \/ -1; min-height: 64px; \}/);
-  assert.match(styleCss, /\.mobile-info-update-list\{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px\}/);
+  assert.match(styleCss, /\.info-update-list, \.mobile-info-update-list\{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px;grid-template-columns:repeat\(auto-fill,minmax\(min\(360px,100%\),1fr\)\)/);
 });

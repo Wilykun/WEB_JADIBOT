@@ -1,6 +1,20 @@
 {
-  "updatedAt": "2026-12-25T16.30:00+07:00",
+  "updatedAt": "2026-12-25T17.04:00+07:00",
   "updates": [
+    {
+      "day": "Jumat, 25 Des 2026",
+      "time": "17.04 WIB",
+      "title": "Pembaruan kini tampil sebagai grid kartu",
+      "tag": "Tampilan",
+      "description": "Halaman Pembaruan kini tampil sebagai grid kartu berjajar — beberapa kolom di desktop dan satu kolom rapi di HP. Tiap kartu berisi ubin simbol di kiri, judul di atas, tanggal, deskripsi yang bisa di-scroll di dalam kartu bila panjang, dan label kategori di bagian bawah kartu. Isi entri, urutan terbaru dulu, pencarian, dan filter kategori tetap sama persis seperti sebelumnya, hanya tampilannya yang lebih rapi."
+    },
+    {
+      "day": "Jumat, 25 Des 2026",
+      "time": "17.03 WIB",
+      "title": "Admin Utama bisa menjadikan member Admin dari popup user",
+      "tag": "Fitur baru",
+      "description": "Mengetuk foto atau nama user di Obrolan, Aktivitas Akun, dan List Pengguna kini membuka popup berisi tombol Chat Private untuk semua akun. Khusus Admin Utama ada tombol tambahan Jadikan Admin untuk member biasa dan Turunkan jadi Member untuk admin biasa, lengkap dengan konfirmasi nama target. Perubahan peran tercatat di akun target dan langsung berlaku realtime tanpa login ulang — badge, kategori, menu, dan ruang admin langsung mengikuti, folder data akun ikut pindah peran supaya sesi WhatsApp tidak hilang. User yang perannya berubah menerima notifikasi di layarnya, realtime saat panel terbuka atau saat berikutnya membuka panel, sekali saja sesudah ditutup."
+    },
     {
       "day": "Jumat, 25 Des 2026",
       "time": "16.30 WIB",

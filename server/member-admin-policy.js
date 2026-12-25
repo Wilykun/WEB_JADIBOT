@@ -21,6 +21,29 @@ export function memberAdminPolicyError(actor, target, bootstrapUsername) {
   return null;
 }
 
+// Aturan ubah role dari Obrolan (Jadikan Admin / Turunkan jadi Member):
+// KHUSUS Admin Utama. Admin biasa dan member ditolak server, Admin Utama
+// tidak bisa diubah, dan tidak bisa mengubah diri sendiri.
+export function roleChangePolicyError(actor, target, bootstrapUsername, nextRole) {
+  if (!actor) return { status: 401, message: 'Silakan masuk kembali.' };
+  if (!isMainAdminUser(actor, bootstrapUsername)) {
+    return { status: 403, message: 'Hanya Admin Utama yang bisa mengubah peran akun.' };
+  }
+  if (!target) return { status: 404, message: 'Akun tidak ditemukan.' };
+  if (target.id === actor.id) return { status: 400, message: 'Tidak dapat mengubah peran akun sendiri.' };
+  if (isMainAdminUser(target, bootstrapUsername)) {
+    return { status: 400, message: 'Akun Admin Utama tidak dapat diubah.' };
+  }
+  if (!['admin', 'member'].includes(nextRole)) {
+    return { status: 400, message: 'Pilih peran Admin atau Member.' };
+  }
+  const currentRole = target.role === 'admin' ? 'admin' : 'member';
+  if (currentRole === nextRole) {
+    return { status: 409, message: nextRole === 'admin' ? 'Akun itu sudah Admin.' : 'Akun itu sudah Member.' };
+  }
+  return null;
+}
+
 // Aturan KHUSUS kontrol bot (start/stop/restart/hapus sesi/atur
 // pengaturan): Admin Utama boleh mengelola siapa pun termasuk dirinya
 // sendiri; admin biasa boleh mengelola member dan sesama admin biasa,

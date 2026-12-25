@@ -9,7 +9,7 @@ import { promisify } from 'node:util';
 import { createPairingManager, maskedEmail, normalizePairingInput, PairingError } from './pairing-manager.js';
 import { sanitizeStoryLogDetails } from './story-log.js';
 import { readAvatarUpload } from './avatar-upload.js';
-import { BANNED_LOGIN_NOTICE, DELETED_LOGIN_NOTICE, botControlPolicyError, isBannedAccount, isMainAdminUser, memberAdminPolicyError, normalizeBanReason, withMemberLifecycleLock } from './member-admin-policy.js';
+import { BANNED_LOGIN_NOTICE, DELETED_LOGIN_NOTICE, botControlPolicyError, isBannedAccount, isMainAdminUser, memberAdminPolicyError, normalizeBanReason, roleChangePolicyError, withMemberLifecycleLock } from './member-admin-policy.js';
 import { BackupArchiveError, createEncryptedBackup, createPlainBackupZip, decryptEncryptedBackup, MAX_ARCHIVE_BYTES, MAX_PLAINTEXT_BYTES } from './admin-backup.js';
 import { createDefaultBotRecord } from './default-bot.js';
 import { normalizeEmojiMode } from './emoji-mode.js';
@@ -465,6 +465,10 @@ function publicUser(user) {
     // Animasi salju Natal: default NYALA; hanya mati bila akun ini sendiri
     // pernah mematikannya (snowEnabled === false tersimpan di record akun).
     snowEnabled: user.snowEnabled !== false,
+    // Notifikasi perubahan role yang belum dibaca akun ini (sekali tampil).
+    roleNotice: user.roleNotice && typeof user.roleNotice === 'object'
+      ? { role: user.roleNotice.role, at: user.roleNotice.at, byName: user.roleNotice.byName || null }
+      : null,
     isMainAdmin: isMainAdmin(user),
     mustChangePassword: Boolean(user.mustChangePassword),
     passwordChangedAt: user.passwordChangedAt || null,
@@ -708,6 +712,45 @@ function canonicalAccountFolder(user) {
   const name = String(user.username || '').toLowerCase();
   if (!/^[a-z0-9][a-z0-9._-]{2,23}$/.test(name)) return null;
   return path.join(user.role === 'admin' ? ADMIN_ACCOUNT_DIR : MEMBER_ACCOUNT_DIR, name);
+}
+
+// Pindah folder akun saat role berubah (MEMBER <-> ADMIN) supaya sesi
+// WhatsApp, bot.json, avatar, dan penanda per akun ikut — tanpa ini folder
+// kanonis peran baru kosong dan sesi akun itu seperti hilang. Folder tujuan
+// yang sudah ada (cermin basi) digabung tanpa menimpa file dari folder asal.
+// Mengembalikan fungsi pengembali bila perubahan role batal di tengah jalan.
+async function moveAccountFolderForRole(user, nextRole) {
+  const name = String(user.username || '').toLowerCase();
+  if (!/^[a-z0-9][a-z0-9._-]{2,23}$/.test(name)) return async () => {};
+  const source = accountFolder(user.username, user.role);
+  const destination = path.join(nextRole === 'admin' ? ADMIN_ACCOUNT_DIR : MEMBER_ACCOUNT_DIR, name);
+  if (!source || source === destination || !fsSync.existsSync(source)) return async () => {};
+  await fs.mkdir(path.dirname(destination), { recursive: true });
+  let backup = null;
+  if (fsSync.existsSync(destination)) {
+    backup = `${destination}.role-move-${process.pid}-${randomBytes(4).toString('hex')}`;
+    await fs.rename(destination, backup);
+  }
+  try {
+    await fs.rename(source, destination);
+  } catch (error) {
+    if (backup) await fs.rename(backup, destination).catch(() => {});
+    throw error;
+  }
+  if (backup) {
+    for (const entry of await fs.readdir(backup).catch(() => [])) {
+      const from = path.join(backup, entry);
+      const to = path.join(destination, entry);
+      if (!fsSync.existsSync(to)) await fs.rename(from, to).catch(() => {});
+    }
+    await fs.rm(backup, { recursive: true, force: true }).catch(() => {});
+  }
+  return async () => {
+    if (fsSync.existsSync(destination) && !fsSync.existsSync(source)) {
+      await fs.mkdir(path.dirname(source), { recursive: true }).catch(() => {});
+      await fs.rename(destination, source).catch(() => {});
+    }
+  };
 }
 
 const INFO_UPDATE_SEEN_FILE = 'info-update-seen.json';
@@ -3377,7 +3420,25 @@ async function handleApi(req, res, url) {
     const latestLoginAt = (store.loginHistory || [])
       .filter((entry) => entry.userId !== user.id)
       .reduce((max, entry) => (!max || String(entry.createdAt || '') > max ? String(entry.createdAt) : max), null);
-    return sendJson(res, 200, { ok: true, latestLoginAt });
+    // Role ikut dikirim supaya perubahan Admin/Member oleh Admin Utama
+    // langsung berlaku di tab akun itu tanpa login ulang.
+    const fresh = store.users.find((item) => item.id === user.id) || user;
+    return sendJson(res, 200, {
+      ok: true, latestLoginAt, role: fresh.role, isMainAdmin: isMainAdmin(fresh),
+      roleNotice: fresh.roleNotice && typeof fresh.roleNotice === 'object'
+        ? { role: fresh.roleNotice.role, at: fresh.roleNotice.at, byName: fresh.roleNotice.byName || null }
+        : null,
+    });
+  }
+  if (route === 'POST /api/me/role-notice/ack') {
+    if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
+    const body = await readJson(req);
+    const at = String(body.at || '');
+    await mutate((next) => {
+      const member = (next.users || []).find((item) => item.id === user.id);
+      if (member?.roleNotice?.at === at) delete member.roleNotice;
+    });
+    return sendJson(res, 200, { ok: true });
   }
   if (route === 'GET /api/pairing/status') {
     if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
@@ -4058,6 +4119,61 @@ async function handleApi(req, res, url) {
       if (bot.error) return sendError(res, 400, bot.error);
       const pairing = await pairingManager.setOnline24(targetId, input.online24);
       return sendJson(res, 200, { ok: true, bot, pairing });
+    });
+  }
+
+  // Jadikan Admin / Turunkan jadi Member dari popup Obrolan — KHUSUS
+  // Admin Utama (dicek server lewat roleChangePolicyError). Role tercatat
+  // di record akun target, folder DATA_AKUN ikut pindah peran, dan berlaku
+  // realtime: sesi target tidak diputus, tab-nya menerima role baru lewat
+  // heartbeat.
+  if (route === 'POST /api/admin/users/role') {
+    if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
+    const body = await readJson(req);
+    const targetId = String(body.userId || '').slice(0, 128);
+    const nextRole = String(body.role || '');
+    const target = store.users.find((item) => item.id === targetId);
+    const permissionError = roleChangePolicyError(user, target, process.env.BOOTSTRAP_ADMIN_USERNAME, nextRole);
+    if (permissionError) return sendError(res, permissionError.status, permissionError.message);
+    if (body.confirm !== true) return sendError(res, 400, 'Konfirmasikan perubahan peran akun ini.');
+    return await withMemberLifecycleLock(targetId, async () => {
+      const freshTarget = store.users.find((item) => item.id === targetId);
+      const currentPermissionError = roleChangePolicyError(user, freshTarget, process.env.BOOTSTRAP_ADMIN_USERNAME, nextRole);
+      if (currentPermissionError) return sendError(res, currentPermissionError.status, currentPermissionError.message);
+      const now = new Date().toISOString();
+      let undoFolderMove = async () => {};
+      try {
+        undoFolderMove = await moveAccountFolderForRole(freshTarget, nextRole);
+      } catch {
+        return sendError(res, 500, 'Folder data akun belum dapat dipindahkan. Peran belum diubah.');
+      }
+      const updated = await mutate((next) => {
+        const member = (next.users || []).find((item) => item.id === targetId);
+        if (!member) return false;
+        // Lapisan kedua di balik roleChangePolicyError.
+        if (roleChangePolicyError(user, member, process.env.BOOTSTRAP_ADMIN_USERNAME, nextRole)) return false;
+        member.role = nextRole === 'admin' ? 'admin' : 'member';
+        delete member.needsAccessCode;
+        member.roleChangedAt = now;
+        member.roleChangedBy = user.id;
+        // Notifikasi di layar target: tampil realtime lewat heartbeat, atau
+        // saat berikutnya membuka panel; sekali saja sesudah ditutup.
+        member.roleNotice = { role: member.role, at: now, byName: user.displayName || user.username };
+        if (!Array.isArray(next.adminAudit)) next.adminAudit = [];
+        next.adminAudit.push({ id: randomUUID(), actorId: user.id, targetId, action: nextRole === 'admin' ? 'role_admin' : 'role_member', createdAt: now });
+        if (next.adminAudit.length > 500) next.adminAudit.splice(0, next.adminAudit.length - 500);
+        return true;
+      }).catch(() => false);
+      if (!updated) {
+        await undoFolderMove();
+        return sendError(res, 409, 'Status akun berubah. Muat ulang Obrolan lalu coba lagi.');
+      }
+      const saved = store.users.find((item) => item.id === targetId);
+      return sendJson(res, 200, {
+        ok: true,
+        user: { id: saved.id, username: saved.username, displayName: saved.displayName, role: saved.role, isMainAdmin: isMainAdmin(saved) },
+        roleChangedAt: now,
+      });
     });
   }
 

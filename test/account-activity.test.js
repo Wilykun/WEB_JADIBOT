@@ -209,7 +209,7 @@ test('menu Aktivitas Akun mendapat titik merah realtime bila ada login yang belu
   assert.ok(appJs.includes("dot.className = 'accountactivity-dot';"), 'titik merah harus memakai kelas sendiri');
   assert.match(serverJs, /lastLoginAt: last\?\.createdAt \|\| null,/, '/api/members harus mengembalikan lastLoginAt untuk penanda titik merah');
   assert.ok(serverJs.includes('.filter((entry) => entry.userId !== user.id)'), 'heartbeat harus mengembalikan login terbaru akun lain, bukan diri sendiri');
-  assert.ok(serverJs.includes('latestLoginAt });'), 'heartbeat harus mengembalikan latestLoginAt');
+  assert.ok(serverJs.includes('latestLoginAt, role: fresh.role'), 'heartbeat harus mengembalikan latestLoginAt');
   assert.ok(css.includes('.accountactivity-dot{'), 'titik merah harus punya gaya sendiri');
   assert.ok(css.includes('.accountactivity-dot{margin-left:auto;flex:none;width:8px;height:8px;border-radius:50%;background:#ff5a5a;'), 'titik merah harus berupa bulatan merah kecil di ujung menu');
   assert.ok(css.includes('@media(max-width:820px){.sidebar:not(.is-open) .accountactivity-dot{position:absolute;top:5px;right:5px;margin-left:0}}'), 'titik merah harus tetap terlihat saat sidebar menciut di HP');
@@ -243,20 +243,20 @@ test('server: /api/members mengembalikan waktu login terakhir tiap akun', () => 
 });
 
 test('versi aset baru terpasang supaya kedua halaman benar-benar sampai ke HP', () => {
-  assert.ok(html.includes('/app.js?v=salju-natal4-20261225'), 'app.js harus memakai ?v=emoji-edit-20261211');
-  assert.ok(html.includes('/style.css?v=salju-natal4-20261225'), 'style.css harus memakai ?v=emoji-edit-20261211');
+  assert.ok(html.includes('/app.js?v=add-admin-grid-20261225'), 'app.js harus memakai ?v=emoji-edit-20261211');
+  assert.ok(html.includes('/style.css?v=add-admin-grid-20261225'), 'style.css harus memakai ?v=emoji-edit-20261211');
 });
 
 test('entri Info Update status Rank Bot dan halaman Aktivitas Akun kini di posisi kedua puluh', () => {
   const data = JSON.parse(read('public/info-updates.json'));
-  assert.equal(data.updatedAt, '2026-12-25T16.30:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
-  assert.equal(data.updates.length, 219, 'daftar harus bertambah lima entri');
+  assert.equal(data.updatedAt, '2026-12-25T17.04:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
+  assert.equal(data.updates.length, 221, 'daftar harus bertambah lima entri');
   const newest = data.updates[0];
-  assert.equal(newest.title, 'Animasi salju Natal kini turun di panel', 'entri terbaru harus soal batas 10 detik indikator mengetik');
-  assert.equal(newest.tag, 'Fitur baru', 'entri terbaru harus bertag Fitur baru');
+  assert.equal(newest.title, 'Pembaruan kini tampil sebagai grid kartu', 'entri terbaru harus soal batas 10 detik indikator mengetik');
+  assert.equal(newest.tag, 'Tampilan', 'entri terbaru harus bertag Fitur baru');
   assert.equal(newest.day, 'Jumat, 25 Des 2026', 'hari entri terbaru harus cocok');
-  assert.equal(newest.time, '16.30 WIB', 'waktu entri terbaru harus cocok');
-  const status = data.updates[152];
+  assert.equal(newest.time, '17.04 WIB', 'waktu entri terbaru harus cocok');
+  const status = data.updates[154];
   assert.equal(status.title, 'Status pemilik & bot di Rank Bot, plus halaman Aktivitas Akun', 'entri status Rank Bot kini di posisi kedua puluh');
   assert.equal(status.tag, 'Fitur baru', 'entri status Rank Bot harus bertag Bug');
   assert.equal(status.time, '19.46 WIB', 'waktu entri status Rank Bot harus cocok');

@@ -3130,7 +3130,12 @@ html[data-theme="light"] .sidebar-account-status{border-color:rgba(39,137,78,.2)
 html[data-theme="light"] .sidebar-account-status-copy strong{color:#173a26;}
 html[data-theme="light"] .sidebar-account-status-copy em{color:#557060;}
 @media(max-width:560px){.sidebar-account-status{margin-bottom:12px;padding:9px 10px;}.sidebar-account-status-icon{width:29px;height:29px;font-size:18px;}.sidebar-account-status-copy strong{font-size:11px;}}
-.info-update-list, .mobile-info-update-list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}
+/* Pembaruan grid kartu ala halaman season: kartu berjajar beberapa kolom
+   di desktop, 1 kolom rapi di HP. Poster simbol di kiri, judul di atas,
+   meta tanggal, deskripsi bisa di-scroll di dalam kartu, tag jadi footer. */
+.info-update-list, .mobile-info-update-list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));align-items:stretch}
+@media(max-width:760px){.info-update-list, .mobile-info-update-list{grid-template-columns:minmax(0,1fr)}}
+#infoupdate .developer-grid{grid-template-columns:minmax(0,1fr)}
 .mobile-info-update-loading{color:#9db4a5;font-size:12px}
 .info-update-item{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:stretch;padding:12px 13px;border:1px solid rgba(169,222,187,.12);border-radius:13px;background:rgba(11,31,19,.5);text-align:left}
 .info-update-poster{display:grid;place-items:center;min-height:128px;border-radius:11px;background:linear-gradient(160deg,#3ee69a,#1d9e63);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
@@ -3143,10 +3148,11 @@ html[data-theme="light"] .sidebar-account-status-copy em{color:#557060;}
 .info-update-item[data-tag="fitur-dihapus"] .info-update-poster{background:linear-gradient(160deg,#f87171,#dc2626)}
 .info-update-item[data-tag="tampilan"] .info-update-poster{background:linear-gradient(160deg,#a78bfa,#7c3aed)}
 .info-update-item[data-tag="fitur-bot"] .info-update-poster{background:linear-gradient(160deg,#2dd4bf,#0d9488)}
-.info-update-body{display:flex;flex-direction:column;gap:5px;min-width:0}
-.info-update-item h4{margin:0;color:#e8f4eb;font-size:13px;letter-spacing:-.2px}
-.info-update-meta{margin:0!important;color:#7f9b8c;font-size:10px;font-weight:600}
-.info-update-tag{align-self:flex-start;padding:3px 9px;border-radius:999px;background:rgba(49,213,139,.14);color:#7fe6ab;font-size:10px;font-weight:700}
+.info-update-body{display:flex;flex-direction:column;gap:5px;min-width:0;min-height:0}
+.info-update-item h4{margin:0;color:#e8f4eb;font-size:13.5px;line-height:1.35;letter-spacing:-.2px}
+.info-update-meta{margin:0!important;color:#7f9b8c;font-size:10.5px;font-weight:600}
+.info-update-tag{align-self:flex-start;order:4;margin-top:auto;padding:3px 9px;border-radius:999px;background:rgba(49,213,139,.14);color:#7fe6ab;font-size:10px;font-weight:700}
+.info-update-desc{order:3}
 .info-update-item[data-tag="perubahan"] .info-update-tag{background:rgba(251,191,36,.14);color:#fcd34d}
 .info-update-item[data-tag="perbaikan"] .info-update-tag{background:rgba(110,184,255,.14);color:#8ec4ff}
 .info-update-item[data-tag="bug"] .info-update-tag{background:rgba(251,113,133,.14);color:#fda4af}
@@ -3538,6 +3544,25 @@ html[data-theme="light"] [data-accountactivity-filters] .filter-pill[data-accoun
 .chat-avatar-menu-name{font-size:12px;color:#e9edef;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chat-avatar-menu-private{display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border:0;border-radius:9px;background:#00a884;color:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
 .chat-avatar-menu-private svg{width:15px;height:15px;flex:none}
+.chat-bubble-name.is-tappable{cursor:pointer}
+.user-popup-tappable{cursor:pointer}
+.role-notice-overlay{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(3,10,7,.66);backdrop-filter:blur(3px)}
+.role-notice-card{width:min(380px,100%);display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:26px 22px 22px;border-radius:20px;background:#0d1f16;border:1px solid rgba(62,230,154,.4);box-shadow:0 24px 60px rgba(0,0,0,.55);color:#e9edef}
+.role-notice-card.is-demote{border-color:rgba(255,154,154,.4)}
+.role-notice-icon{display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:rgba(62,230,154,.15);color:#3ee69a}
+.role-notice-card.is-demote .role-notice-icon{background:rgba(255,154,154,.14);color:#ff9a9a}
+.role-notice-icon svg{width:32px;height:32px}
+.role-notice-eyebrow{font-size:11px;font-weight:800;letter-spacing:.14em;color:#3ee69a}
+.role-notice-card.is-demote .role-notice-eyebrow{color:#ff9a9a}
+.role-notice-title{margin:0;font-size:21px;line-height:1.25}
+.role-notice-text{margin:0;font-size:14px;line-height:1.55;color:#b9cdc2}
+.role-notice-button{margin-top:10px;width:100%;min-height:46px;border:0;border-radius:12px;background:#22bd78;color:#04170d;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit}
+.role-notice-card.is-demote .role-notice-button{background:#e8eef0;color:#10201a}
+html[data-theme="light"] .role-notice-card{background:#ffffff;color:#10201a}
+html[data-theme="light"] .role-notice-text{color:#42564b}
+.chat-avatar-menu-role{display:flex;align-items:center;justify-content:center;gap:6px;min-height:38px;border:1px solid rgba(62,230,154,.45);border-radius:9px;background:rgba(62,230,154,.14);color:#3ee69a;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit}
+.chat-avatar-menu-role.is-demote{border-color:rgba(255,154,154,.45);background:rgba(255,107,107,.13);color:#ff9a9a}
+.chat-avatar-menu-role svg{width:15px;height:15px;flex:none}
 @media(max-width:560px){.chat-rooms{padding:10px}.chat-room-card,.chat-private-row{border-radius:12px}.chat-private-avatar-wrap,.chat-private-avatar{width:40px;height:40px}}
 .chat-reply-quote{display:block;width:100%;margin:0 0 4px;padding:4px 8px;border:0;border-left:4px solid var(--green);border-radius:6px;background:rgba(255,255,255,.06);font:inherit;font-size:12px;line-height:1.4;color:inherit;text-align:left;cursor:pointer}
 .chat-reply-quote:hover{background:rgba(255,255,255,.1)}
