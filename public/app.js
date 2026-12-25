@@ -2992,6 +2992,10 @@ function renderRankBot() {
     levelBadge.className = `rankbot-level ${level.className}`;
     levelBadge.textContent = level.label;
     side.append(scoreBlock, levelBadge);
+    // Ketuk foto/nama membuka popup user yang sama seperti Obrolan:
+    // Chat Private untuk semua, tombol role khusus Admin Utama.
+    attachUserPopup(avatarImage, user);
+    attachUserPopup(name, user);
     article.append(positionBadge, avatarImage, identity, side);
     rankBotList.append(article);
   }
@@ -7153,6 +7157,12 @@ async function changeChatUserRole(message) {
     ));
     renderAccountActivity();
     if (activeWorkspacePage === 'accountactivity') void loadAccountActivity();
+    // Badge role Rank Bot langsung berubah; urutan rank dan angka
+    // aktivitas tidak disentuh (render ulang dari data yang sama).
+    rankBotUsers = rankBotUsers.map((item) => (
+      item.id === message.userId ? { ...item, role: result.user.role } : item
+    ));
+    renderRankBot();
   } catch (error) {
     showToast(error.message || 'Peran belum diubah.');
   }

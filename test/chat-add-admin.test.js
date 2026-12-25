@@ -62,6 +62,8 @@ test('popup Obrolan: tombol role hanya untuk Admin Utama di client', async () =>
   assert.ok(app.includes('attachUserPopup(avatarWrap, user)'), 'foto baris Aktivitas Akun/List Pengguna membuka popup yang sama');
   assert.ok(app.includes('attachUserPopup(name, user)'), 'nama baris Aktivitas Akun membuka popup');
   assert.ok(app.includes('attachUserPopup(identityText, user)'), 'nama baris List Pengguna membuka popup, Lihat detail tetap detail');
+  assert.ok(app.includes('attachUserPopup(avatarImage, user)'), 'foto baris Rank Bot membuka popup yang sama');
+  assert.ok(app.includes('rankBotUsers = rankBotUsers.map'), 'badge role Rank Bot berubah realtime sesudah promote/demote');
   assert.ok(app.includes("if (activeWorkspacePage !== 'chat') setWorkspacePage('chat')"), 'Chat Private dari halaman lain membuka Obrolan dulu');
   assert.ok(app.includes('showRoleNotice(result?.roleNotice)'), 'notifikasi role tampil realtime lewat heartbeat');
   assert.ok(app.includes('showRoleNotice(user.roleNotice)'), 'notifikasi role tampil saat berikutnya membuka panel');
