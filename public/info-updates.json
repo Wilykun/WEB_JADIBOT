@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-25T17.34:00+07:00",
+  "updatedAt": "2026-12-25T17.43:00+07:00",
   "updates": [
+    {
+      "day": "Jumat, 25 Des 2026",
+      "time": "17.43 WIB",
+      "title": "Tes notifikasi Pembaruan realtime",
+      "tag": "Perbaikan",
+      "description": "Entri ini diterbitkan untuk menguji modal notifikasi Pembaruan: kalau panelmu sedang terbuka, notifikasi entri ini harus muncul realtime di layarmu tanpa refresh manual, lalu memuat ulang ke tampilan terbaru. Kalau kamu membaca entri ini dari modal yang baru muncul, berarti notifikasi realtime-nya bekerja."
+    },
     {
       "day": "Jumat, 25 Des 2026",
       "time": "17.34 WIB",
