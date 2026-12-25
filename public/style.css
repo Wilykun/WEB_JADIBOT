@@ -4320,3 +4320,21 @@ html[data-theme="light"] .apk-latest-note{color:#476354}
   .apk-latest-copy strong{font-size:18px}
   .apk-download-button{min-height:58px;font-size:16px}
 }
+
+/* Animasi salju Natal (25 Des 2026): canvas tunggal di atas isi panel tapi
+   di bawah drawer/modal, tidak pernah menangkap klik/scroll. Saklar kecil
+   di pojok header dekat nama akun. */
+.snow-canvas{display:block;position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:24}
+.snow-toggle{display:inline-grid;place-items:center;width:38px;height:38px;flex:none;padding:0;border:1px solid rgba(151,203,165,.22);border-radius:50%;background:rgba(231,250,238,.04);color:#8fa89a;cursor:pointer;transition:border-color .16s ease,background .16s ease,color .16s ease,opacity .16s ease}
+.snow-toggle svg{display:block;width:19px;height:19px}
+.snow-toggle:hover{border-color:rgba(160,220,255,.55);color:#cfeaff}
+.snow-toggle.is-on{border-color:rgba(160,220,255,.6);background:rgba(120,190,255,.14);color:#dff3ff;box-shadow:0 0 10px rgba(140,200,255,.25)}
+.snow-toggle:not(.is-on){opacity:.55}
+.snow-toggle:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+html[data-theme="light"] .snow-toggle{border-color:#c3d4c9;background:rgba(255,255,255,.55);color:#7d9484}
+html[data-theme="light"] .snow-toggle.is-on{border-color:#7db8dd;background:rgba(150,205,245,.28);color:#1d6ea8;box-shadow:0 0 10px rgba(120,185,235,.35)}
+@media(max-width:640px){
+  .topbar-right{gap:7px}
+  .snow-toggle{width:36px;height:36px}
+  .snow-toggle svg{width:18px;height:18px}
+}

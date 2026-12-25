@@ -61,8 +61,233 @@ try { savedAppearanceTheme = window.localStorage.getItem(APPEARANCE_STORAGE_KEY)
 applyAppearanceTheme(savedAppearanceTheme);
 document.addEventListener('change', (event) => {
   const themeInput = event.target.closest?.('input[name="appearance-theme"]');
-  if (themeInput && ['dark', 'light'].includes(themeInput.value)) applyAppearanceTheme(themeInput.value, true);
+  if (themeInput && ['dark', 'light'].includes(themeInput.value)) {
+    applyAppearanceTheme(themeInput.value, true);
+    // Warna keping salju menyesuaikan tema supaya tetap terlihat.
+    if (snowEnabled && currentUser) startSnow();
+  }
 });
+
+// Animasi salju Natal: canvas tunggal ringan mengikuti pola terbukti
+// (requestAnimationFrame, keping dibatasi menurut luas layar, jeda saat tab
+// tersembunyi, sprite digambar sekali lalu dipakai ulang, DPR dibatasi).
+// Default NYALA; saklar di pojok header tersimpan per akun di server
+// (snowEnabled), jadi tiap member nyala/matinya sendiri-sendiri.
+const snowToggle = document.querySelector('#snow-toggle');
+const snowReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let snowEnabled = true;
+let snowCanvas = null;
+let snowCtx = null;
+let snowFlakes = [];
+let snowRaf = 0;
+let snowLastTime = 0;
+let snowSprite = null;
+let snowFlakeSprite = null;
+let snowResizeTimer = 0;
+
+function makeSnowSprite(flakeShape) {
+  const size = 48;
+  const sprite = document.createElement('canvas');
+  sprite.width = size;
+  sprite.height = size;
+  const ctx = sprite.getContext('2d');
+  const light = document.documentElement.dataset.theme === 'light';
+  const core = light ? 'rgba(90,150,195,0.95)' : 'rgba(255,255,255,0.98)';
+  if (flakeShape) {
+    ctx.strokeStyle = core;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.translate(size / 2, size / 2);
+    for (let arm = 0; arm < 6; arm += 1) {
+      ctx.save();
+      ctx.rotate((arm * Math.PI) / 3);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -20);
+      ctx.moveTo(0, -13);
+      ctx.lineTo(-5.5, -18);
+      ctx.moveTo(0, -13);
+      ctx.lineTo(5.5, -18);
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else {
+    const glow = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    glow.addColorStop(0, core);
+    glow.addColorStop(0.35, light ? 'rgba(130,185,225,0.55)' : 'rgba(235,248,255,0.6)');
+    glow.addColorStop(1, 'rgba(235,248,255,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, size, size);
+  }
+  return sprite;
+}
+
+function snowFlakeCount(width, height) {
+  // Keping terbatas: HP sekitar 40, desktop maksimal 100.
+  return Math.max(36, Math.min(72, Math.round((width * height) / 16000)));
+}
+
+let snowRespawnColumn = 0;
+
+function seedSnowFlakes(width, height) {
+  // Sebaran MERATA: keping ditempatkan per petak grid (jitter di dalam
+  // petaknya), bukan acak murni yang menumpuk di satu area dan kosong di
+  // area lain. Seluruh lebar + tinggi layar terisi seimbang, termasuk
+  // area sidebar.
+  const gentle = snowReducedMotion.matches;
+  const count = gentle ? Math.ceil(snowFlakeCount(width, height) / 2.5) : snowFlakeCount(width, height);
+  const cols = Math.max(4, Math.round(Math.sqrt(count * (width / Math.max(height, 1)))));
+  const rows = Math.ceil(count / cols);
+  snowFlakes = Array.from({ length: count }, (_, index) => {
+    const depth = Math.random();
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    return {
+      x: ((col + 0.15 + Math.random() * 0.7) / cols) * width,
+      y: ((row + Math.random()) / rows) * height,
+      radius: 1.5 + depth * 3.1,
+      speed: (24 + depth * 38) * (gentle ? 0.55 : 1),
+      sway: 6 + Math.random() * 13,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.45 + depth * 0.55,
+      shape: index % 6 === 0,
+      angle: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 0.5,
+    };
+  });
+}
+
+function resizeSnow() {
+  if (!snowCanvas || !snowCtx) return;
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const dpr = 1;
+  snowCanvas.width = Math.round(width * dpr);
+  snowCanvas.height = Math.round(height * dpr);
+  snowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const target = snowReducedMotion.matches
+    ? Math.ceil(snowFlakeCount(width, height) / 2.5)
+    : snowFlakeCount(width, height);
+  if (snowFlakes.length !== target) seedSnowFlakes(width, height);
+}
+
+function drawSnowFrame(time) {
+  snowRaf = 0;
+  if (!snowEnabled || document.hidden || !snowCtx) return;
+  // Maksimal ~30 frame/detik: tetap smooth, jauh lebih ringan dari 60.
+  if (snowLastTime && time - snowLastTime < 32) {
+    snowRaf = window.requestAnimationFrame(drawSnowFrame);
+    return;
+  }
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const delta = Math.min(0.05, snowLastTime ? (time - snowLastTime) / 1000 : 0.016);
+  snowLastTime = time;
+  snowCtx.clearRect(0, 0, width, height);
+  for (const flake of snowFlakes) {
+    flake.y += flake.speed * delta;
+    flake.phase += delta * 0.9;
+    flake.angle += flake.spin * delta;
+    if (flake.y > height + 12) {
+      flake.y = -12;
+      // Respawn bergiliran per kolom lebar layar supaya sebaran tetap
+      // merata, tidak menumpuk di satu sisi.
+      const cols = 12;
+      snowRespawnColumn = (snowRespawnColumn + 1) % cols;
+      flake.x = ((snowRespawnColumn + Math.random()) / cols) * width;
+    }
+    const x = flake.x + Math.sin(flake.phase) * flake.sway * 0.35;
+    const size = flake.shape ? flake.radius * 7 : flake.radius * 5;
+    snowCtx.globalAlpha = flake.alpha;
+    if (flake.shape) {
+      snowCtx.drawImage(snowFlakeSprite, x - size / 2, flake.y - size / 2, size, size);
+    } else {
+      snowCtx.drawImage(snowSprite, x - size / 2, flake.y - size / 2, size, size);
+    }
+  }
+  snowCtx.globalAlpha = 1;
+  snowRaf = window.requestAnimationFrame(drawSnowFrame);
+}
+
+function startSnow() {
+  if (!snowEnabled || document.hidden) return;
+  if (!snowCanvas) {
+    snowCanvas = document.createElement('canvas');
+    snowCanvas.className = 'snow-canvas';
+    snowCanvas.setAttribute('aria-hidden', 'true');
+    document.body.append(snowCanvas);
+    snowCtx = snowCanvas.getContext('2d');
+    if (!snowCtx) return;
+  }
+  snowSprite = makeSnowSprite(false);
+  snowFlakeSprite = makeSnowSprite(true);
+  snowCanvas.style.display = '';
+  resizeSnow();
+  if (!snowRaf) {
+    snowLastTime = 0;
+    snowRaf = window.requestAnimationFrame(drawSnowFrame);
+  }
+}
+
+function stopSnow() {
+  if (snowRaf) window.cancelAnimationFrame(snowRaf);
+  snowRaf = 0;
+  snowLastTime = 0;
+  if (snowCanvas) snowCanvas.style.display = 'none';
+}
+
+function applySnowSetting(enabled) {
+  snowEnabled = enabled !== false;
+  if (snowToggle) {
+    snowToggle.classList.toggle('is-on', snowEnabled);
+    snowToggle.setAttribute('aria-pressed', String(snowEnabled));
+    const label = snowEnabled ? 'Salju Natal: nyala' : 'Salju Natal: mati';
+    snowToggle.title = label;
+    snowToggle.setAttribute('aria-label', label);
+  }
+  if (snowEnabled && currentUser) startSnow();
+  else stopSnow();
+}
+
+let snowSaveSequence = 0;
+snowToggle?.addEventListener('click', () => {
+  if (!currentUser) return;
+  const next = !snowEnabled;
+  // Tampilan berubah SEKETIKA; simpan ke server jalan di latar tanpa
+  // menahan tombol, jadi ketukan bolak-balik tidak pernah macet/delay.
+  applySnowSetting(next);
+  showToast(next ? 'Salju Natal dinyalakan — tersimpan untuk akunmu.' : 'Salju Natal dimatikan — tersimpan untuk akunmu.');
+  const sequence = ++snowSaveSequence;
+  const userId = currentUser.id;
+  api('/api/me', { method: 'PATCH', body: JSON.stringify({ snowEnabled: next }) })
+    .then((result) => {
+      if (sequence !== snowSaveSequence || currentUser?.id !== userId) return;
+      currentUser = { ...currentUser, snowEnabled: result.user.snowEnabled !== false };
+      if ((result.user.snowEnabled !== false) !== snowEnabled) applySnowSetting(result.user.snowEnabled !== false);
+    })
+    .catch((error) => {
+      if (sequence !== snowSaveSequence || currentUser?.id !== userId) return;
+      applySnowSetting(!next);
+      showToast(error.message || 'Pengaturan salju belum tersimpan. Coba lagi.');
+    });
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopSnow();
+  else if (snowEnabled && currentUser) startSnow();
+});
+window.addEventListener('resize', () => {
+  if (!snowEnabled || !currentUser) return;
+  window.clearTimeout(snowResizeTimer);
+  snowResizeTimer = window.setTimeout(resizeSnow, 150);
+});
+snowReducedMotion.addEventListener?.('change', () => {
+  // Berubah ke mode lembut/penuh, salju tetap tampil selama saklar nyala.
+  snowFlakes = [];
+  if (snowEnabled && currentUser) startSnow();
+});
+window.addEventListener('pageshow', () => { if (snowEnabled && currentUser) startSnow(); });
+window.addEventListener('focus', () => { if (snowEnabled && currentUser) startSnow(); });
 
 // Menu hamburger: sidebar jadi panel dropdown (port dari preview v11).
 const menuToggle = document.querySelector('#menu-toggle');
@@ -7612,6 +7837,7 @@ async function showDashboard(user) {
   // sudah tidak berlaku (pesan sendiri harus pindah ke kanan) — paksa render
   // ulang di poll berikutnya dengan mengosongkan tanda render terakhir.
   chatLastRenderedSignature = '';
+  applySnowSetting(user.snowEnabled !== false);
   const isAdmin = user.role === 'admin';
   document.querySelector('#admin-nav')?.classList.remove('hidden');
   document.querySelector('#admin')?.classList.remove('hidden');
@@ -7798,6 +8024,8 @@ function showAuth(mode = 'login') {
   document.querySelector('#pairing-code')?.replaceChildren();
   document.querySelector('#pairing-code-card')?.classList.add('hidden');
   currentUser = null;
+  // Halaman Masuk tanpa salju; pengaturan akun tetap tersimpan di server.
+  stopSnow();
   activeWorkspacePage = null;
   try { window.sessionStorage.removeItem(LAST_PAGE_STORAGE_KEY); } catch { /* Halaman terakhir tetap terhapus dari memori halaman. */ }
   document.querySelectorAll('[data-page-view]').forEach((view) => view.classList.remove('view-hidden'));

@@ -462,6 +462,9 @@ function publicUser(user) {
     avatarUpdatedAt: user.avatarUpdatedAt || null,
     avatarMime: user.avatar === 'uploaded' ? (user.avatarMime || null) : null,
     role: user.role,
+    // Animasi salju Natal: default NYALA; hanya mati bila akun ini sendiri
+    // pernah mematikannya (snowEnabled === false tersimpan di record akun).
+    snowEnabled: user.snowEnabled !== false,
     isMainAdmin: isMainAdmin(user),
     mustChangePassword: Boolean(user.mustChangePassword),
     passwordChangedAt: user.passwordChangedAt || null,
@@ -3823,13 +3826,17 @@ async function handleApi(req, res, url) {
     if (displayName.length < 2 || displayName.length > 40) return sendError(res, 400, 'Nama tampilan harus 2–40 karakter.');
     const avatar = body.avatar === undefined ? (user.avatar || 'avatar-01') : String(body.avatar);
     if (body.avatar !== undefined && avatar !== 'none' && !AVATAR_PRESETS.has(avatar)) return sendError(res, 400, 'Pilih salah satu avatar bawaan yang tersedia.');
+    // Saklar salju Natal tersimpan per akun: hanya boolean yang diterima,
+    // akun lain tidak ikut berubah.
+    if (body.snowEnabled !== undefined && typeof body.snowEnabled !== 'boolean') return sendError(res, 400, 'Pengaturan salju harus nyala atau mati.');
     const updated = await mutate((next) => {
       const record = next.users.find((item) => item.id === user.id);
       if (!record) return null;
       record.displayName = displayName;
       record.avatar = avatar;
       if (body.avatar !== undefined) delete record.avatarMime;
-      record.avatarUpdatedAt = new Date().toISOString();
+      if (body.snowEnabled !== undefined) record.snowEnabled = body.snowEnabled;
+      if (body.displayName !== undefined || body.avatar !== undefined) record.avatarUpdatedAt = new Date().toISOString();
       return publicUser(record);
     }, { requireAccountSync: body.avatar !== undefined });
     if (!updated) return sendError(res, 401, 'Silakan masuk kembali.');
