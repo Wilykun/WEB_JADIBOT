@@ -1,6 +1,20 @@
 {
-  "updatedAt": "2026-12-25T17.04:00+07:00",
+  "updatedAt": "2026-12-25T17.34:00+07:00",
   "updates": [
+    {
+      "day": "Jumat, 25 Des 2026",
+      "time": "17.34 WIB",
+      "title": "Sesi login tidak lagi terpental dan modal Pembaruan rapi",
+      "tag": "Perbaikan",
+      "description": "Refresh halaman saat panel sedang dimulai ulang sempat melempar pengguna ke halaman Masuk padahal sesi loginnya masih berlaku. Sekarang halaman menunggu server menjawab dengan layar memuat dan sesinya tetap aman — hanya yang benar-benar belum masuk yang melihat halaman Masuk, dan logout tetap benar-benar keluar. Modal Pembaruan baru juga dirapikan mengikuti pola kartu grid: judul terbaca penuh, daftar entri bisa di-scroll di dalam modal, tombol selalu terlihat di desktop dan HP, hitung mundur jeda saat kamu sedang membaca dan muat ulang tidak lagi tertahan di 0 detik."
+    },
+    {
+      "day": "Jumat, 25 Des 2026",
+      "time": "17.29 WIB",
+      "title": "Notifikasi Pembaruan kini muncul realtime lagi",
+      "tag": "Perbaikan",
+      "description": "Modal Pembaruan baru sempat tidak muncul di tab yang sedang terbuka sesudah entri sebelumnya dibaca atau ditutup, sehingga tampilan lama tertinggal sampai refresh manual. Sekarang panel memeriksa entri dan versi panel terbaru tiap 15 detik: entri baru, entri yang isinya diamandemen, maupun versi panel baru langsung memunculkan notifikasi di layar halaman mana pun dan memuat ulang ke tampilan terbaru, tanpa refresh manual. Badge tetap akurat dan modal tidak muncul berulang untuk entri yang sama sesudah ditutup."
+    },
     {
       "day": "Jumat, 25 Des 2026",
       "time": "17.04 WIB",

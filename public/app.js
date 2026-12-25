@@ -739,6 +739,9 @@ document.querySelector('#emoji-notice-overlay')?.addEventListener('click', (even
     }
   }
 });
+for (const eventName of ['pointerdown', 'wheel', 'touchstart', 'keydown']) {
+  document.querySelector('#info-update-notice-overlay')?.addEventListener(eventName, pauseInfoUpdateNoticeForInteraction, { passive: true });
+}
 document.querySelector('#info-update-notice-overlay')?.addEventListener('click', (event) => {
   // Ketuk latar (backdrop) TIDAK lagi menutup modal: ketukan tak sengaja di
   // luar kartu (apalagi di HP) membuat notif hilang sebelum sempat dibaca dan
@@ -10435,7 +10438,11 @@ function countUnreadInfoUpdates(updates, seen) {
   if (!seen || !seen.day || !seen.time || !seen.title) return updates.length;
   let unread = 0;
   for (const update of updates) {
-    if (update.day === seen.day && update.time === seen.time && update.title === seen.title) break;
+    if (update.day === seen.day && update.time === seen.time && update.title === seen.title) {
+      // Isi entri diamandemen sesudah dibaca (hash beda): hitung sekali.
+      if (seen.hash && infoUpdateContentHash(update) !== seen.hash) unread += 1;
+      break;
+    }
     unread += 1;
     // Entri yang diamandemen (hari dan judul sama, jam berubah) adalah entri
     // yang sudah dibaca itu sendiri: hitung sekali sebagai belum dibaca, lalu
@@ -10521,9 +10528,32 @@ async function refreshInfoUpdateBadge(prefetchedUpdates) {
 // yang sudah ada saat panel dibuka tidak memicu modal.
 let lastNotifiedInfoUpdateMarker = null;
 let infoUpdateNoticeTimer = null;
-function infoUpdateMarker(update) {
-  return update?.day && update?.time && update?.title ? `${update.day}|${update.time}|${update.title}` : null;
+function infoUpdateContentHash(update) {
+  if (!update) return '';
+  if (typeof update.hash === 'string' && update.hash) return update.hash;
+  const text = `${update.tag || ''}\n${update.description || ''}`;
+  let hash = 5381;
+  for (let i = 0; i < text.length; i += 1) hash = ((hash << 5) + hash + text.charCodeAt(i)) >>> 0;
+  return hash.toString(16);
 }
+function infoUpdateMarker(update) {
+  return update?.day && update?.time && update?.title ? `${update.day}|${update.time}|${update.title}|${infoUpdateContentHash(update)}` : null;
+}
+// Slug build yang sedang dimuat tab ini (dari src app.js). Tab lama yang
+// terbuka saat panel diperbarui membandingkan slug ini dengan slug live dari
+// /api/health: bila beda, modal Pembaruan baru muncul realtime dan halaman
+// dimuat ulang ke versi baru — tanpa menunggu pengguna refresh manual.
+// Tanpa ini, entri yang diamandemen (judul/jam sama) atau slug baru sesudah
+// modal pertama ditutup tidak pernah memicu notifikasi lagi dan tab terjebak
+// tampilan lama.
+const loadedPanelBuild = (() => {
+  try {
+    const src = document.querySelector('script[src*="/app.js?v="]')?.getAttribute('src') || '';
+    return new URL(src, location.href).searchParams.get('v') || null;
+  } catch { return null; }
+})();
+let infoUpdateNoticePendingBuild = null;
+let infoUpdateNoticeDismissedBuild = null;
 // Modal notifikasi Pembaruan baru: muncul realtime untuk semua akun saat ada
 // entri Info Update baru, menampilkan semua update yang belum dibaca (bukan
 // hanya yang terbaru) — jadi pengguna yang jarang membuka panel melihat
@@ -10549,10 +10579,23 @@ let infoUpdateNoticePreviousOverflow = '';
 const INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS = 5;
 let infoUpdateNoticeAutoReloadRemaining = INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS;
 let infoUpdateNoticeAutoReloadInterval = null;
+let infoUpdateNoticeInteractionPaused = false;
+let infoUpdateNoticeInteractionTimer = null;
+function pauseInfoUpdateNoticeForInteraction() {
+  infoUpdateNoticeInteractionPaused = true;
+  renderInfoUpdateNoticeTimer();
+  clearTimeout(infoUpdateNoticeInteractionTimer);
+  infoUpdateNoticeInteractionTimer = setTimeout(() => {
+    infoUpdateNoticeInteractionPaused = false;
+    renderInfoUpdateNoticeTimer();
+  }, 4000);
+}
 function renderInfoUpdateNoticeTimer() {
   const text = document.querySelector('#info-update-notice-timer-text');
   const fill = document.querySelector('#info-update-notice-timer-fill');
-  if (text) text.textContent = `Memuat ulang otomatis dalam ${infoUpdateNoticeAutoReloadRemaining} detik`;
+  if (text) text.textContent = infoUpdateNoticeInteractionPaused
+    ? 'Muat ulang otomatis dijeda — kamu sedang membaca. Tutup atau muat ulang manual bila siap.'
+    : `Memuat ulang otomatis dalam ${Math.max(0, infoUpdateNoticeAutoReloadRemaining)} detik`;
   if (fill) fill.style.width = `${(infoUpdateNoticeAutoReloadRemaining / INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS) * 100}%`;
 }
 function startInfoUpdateNoticeAutoReload() {
@@ -10560,7 +10603,7 @@ function startInfoUpdateNoticeAutoReload() {
   infoUpdateNoticeAutoReloadRemaining = INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS;
   renderInfoUpdateNoticeTimer();
   infoUpdateNoticeAutoReloadInterval = window.setInterval(() => {
-    if (document.visibilityState !== 'visible') return;
+    if (document.visibilityState !== 'visible' || infoUpdateNoticeInteractionPaused) return;
     infoUpdateNoticeAutoReloadRemaining -= 1;
     renderInfoUpdateNoticeTimer();
     if (infoUpdateNoticeAutoReloadRemaining <= 0) {
@@ -10579,25 +10622,33 @@ function stopInfoUpdateNoticeAutoReload() {
 // dulu penanda tutup supaya modal tidak muncul lagi untuk entri yang sama
 // setelah halaman dimuat ulang.
 async function reloadAfterInfoUpdateNotice() {
-  await markInfoUpdateNoticeDismissed();
+  // Penanda tutup disimpan dulu, tapi fetch yang menggantung (server sedang
+  // restart) tidak boleh menahan muat ulang sampai hitung mundur 0 detik
+  // dan modal tetap tampil: beri batas 1,5 detik lalu muat ulang juga.
+  await Promise.race([
+    markInfoUpdateNoticeDismissed(),
+    new Promise((resolve) => setTimeout(resolve, 1500)),
+  ]);
   location.reload();
 }
 function unseenInfoUpdates(updates, seen) {
   const count = countUnreadInfoUpdates(updates, seen);
   return count > 0 ? updates.slice(0, count) : [];
 }
-function showInfoUpdateNoticeModal(unseen) {
+function showInfoUpdateNoticeModal(unseen, { buildChanged = false } = {}) {
   const overlay = document.querySelector('#info-update-notice-overlay');
   const list = document.querySelector('#info-update-notice-list');
   const countEl = document.querySelector('#info-update-notice-count');
   if (!overlay || !list || !countEl || !Array.isArray(unseen) || !unseen.length) return;
-  const marker = infoUpdateMarker(unseen[0]);
+  const marker = infoUpdateMarker(unseen[0]) + (buildChanged && infoUpdateNoticePendingBuild ? `|build:${infoUpdateNoticePendingBuild}` : '');
   if (!marker || marker === infoUpdateNoticeShownMarker) return;
   infoUpdateNoticeUnseen = unseen;
   infoUpdateNoticeShownMarker = marker;
-  countEl.textContent = unseen.length === 1
-    ? '1 pembaruan baru belum dibaca.'
-    : `${unseen.length} pembaruan baru belum dibaca.`;
+  countEl.textContent = buildChanged
+    ? 'Versi panel baru tersedia — halaman dimuat ulang supaya tampilanmu ikut terbaru.'
+    : unseen.length === 1
+      ? '1 pembaruan baru belum dibaca.'
+      : `${unseen.length} pembaruan baru belum dibaca.`;
   list.replaceChildren();
   unseen.forEach((update) => list.append(createInfoUpdateItem(update)));
   // Kunci scroll halaman di belakang modal supaya scroll daftar tidak
@@ -10623,6 +10674,7 @@ function hideInfoUpdateNoticeModal() {
   if (!overlay || overlay.classList.contains('hidden')) return;
   infoUpdateNoticeDismissedMarker = infoUpdateNoticeShownMarker;
   infoUpdateNoticeShownMarker = null;
+  if (infoUpdateNoticePendingBuild) infoUpdateNoticeDismissedBuild = infoUpdateNoticePendingBuild;
   overlay.classList.add('hidden');
   document.body.style.overflow = infoUpdateNoticePreviousOverflow;
   void markInfoUpdateNoticeDismissed();
@@ -10639,7 +10691,7 @@ async function markInfoUpdateNoticeDismissed() {
     await fetch('/api/info-updates/seen', {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ dismissed: { day: newest.day, time: newest.time, title: newest.title } }),
+      body: JSON.stringify({ dismissed: { day: newest.day, time: newest.time, title: newest.title, hash: infoUpdateContentHash(newest) } }),
     });
   } catch { /* Penanda tutup gagal disimpan: modal tetap tertutup di sesi ini. */ }
 }
@@ -10649,6 +10701,7 @@ async function dismissAllInfoUpdateNotice() {
   infoUpdateNoticeUnseen = [];
   infoUpdateNoticeDismissedMarker = infoUpdateNoticeShownMarker;
   infoUpdateNoticeShownMarker = null;
+  if (infoUpdateNoticePendingBuild) infoUpdateNoticeDismissedBuild = infoUpdateNoticePendingBuild;
   document.querySelector('#info-update-notice-overlay')?.classList.add('hidden');
   document.body.style.overflow = infoUpdateNoticePreviousOverflow;
   if (Array.isArray(unseen) && unseen.length) {
@@ -10656,25 +10709,33 @@ async function dismissAllInfoUpdateNotice() {
     void refreshInfoUpdateBadge(unseen);
   }
 }
-function notifyNewInfoUpdate(updates, seen) {
+function notifyNewInfoUpdate(updates, seen, liveBuild = null) {
   const newest = Array.isArray(updates) ? updates[0] : null;
   const marker = infoUpdateMarker(newest);
   if (!marker) return;
   lastNotifiedInfoUpdateMarker = marker;
+  const buildChanged = Boolean(liveBuild && loadedPanelBuild && liveBuild !== loadedPanelBuild && liveBuild !== infoUpdateNoticeDismissedBuild);
+  if (buildChanged) infoUpdateNoticePendingBuild = liveBuild;
   const unseen = unseenInfoUpdates(updates, seen);
-  if (!unseen.length) return;
+  if (!unseen.length) {
+    // Entri sudah dibaca/ditutup tapi panelnya sendiri sudah versi baru:
+    // tetap beri tahu realtime supaya tab lama tidak terjebak tampilan lama.
+    if (buildChanged) showInfoUpdateNoticeModal([newest], { buildChanged: true });
+    return;
+  }
   // Modal hanya muncul sekali per entri terbaru: yang sudah ditutup dengan
   // "Tutup" tidak muncul lagi sampai ada update yang lebih baru — penanda
   // tutup tersimpan per akun di server (RONDE 46), jadi tahan refresh.
-  if (marker === infoUpdateNoticeDismissedMarker) return;
-  if (seen?.dismissed && marker === infoUpdateMarker(seen.dismissed)) return;
-  showInfoUpdateNoticeModal(unseen);
+  if (!buildChanged && marker === infoUpdateNoticeDismissedMarker) return;
+  if (!buildChanged && seen?.dismissed && marker === infoUpdateMarker(seen.dismissed)) return;
+  showInfoUpdateNoticeModal(unseen, { buildChanged });
 }
 async function checkInfoUpdateNotice() {
   try {
-    const [updatesResponse, seenResponse] = await Promise.all([
+    const [updatesResponse, seenResponse, healthResponse] = await Promise.all([
       fetch('/info-updates.json', { cache: 'no-store' }),
       fetch('/api/info-updates/seen', { credentials: 'same-origin' }),
+      fetch('/api/health', { cache: 'no-store' }).catch(() => null),
     ]);
     if (!updatesResponse.ok) return;
     const data = await updatesResponse.json();
@@ -10685,7 +10746,12 @@ async function checkInfoUpdateNotice() {
       const seenData = await seenResponse.json().catch(() => ({}));
       seen = seenData?.seen || null;
     }
-    notifyNewInfoUpdate(updates, seen);
+    let liveBuild = null;
+    if (healthResponse?.ok) {
+      const health = await healthResponse.json().catch(() => ({}));
+      liveBuild = typeof health?.build === 'string' && health.build ? health.build : null;
+    }
+    notifyNewInfoUpdate(updates, seen, liveBuild);
     void refreshInfoUpdateBadge(updates);
   } catch { /* Notifikasi gagal diperiksa: badge tetap diperbarui saat navigasi. */ }
 }
@@ -10717,7 +10783,7 @@ async function markInfoUpdatesSeen(updates) {
     const response = await fetch('/api/info-updates/seen', {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ day: newest.day, time: newest.time, title: newest.title }),
+      body: JSON.stringify({ day: newest.day, time: newest.time, title: newest.title, hash: infoUpdateContentHash(newest) }),
     });
     if (response.ok) renderInfoUpdateBadge(0);
   } catch { /* Penanda gagal disimpan: badge tetap tampil sampai berhasil. */ }
@@ -11105,15 +11171,38 @@ function isAuthSubViewOpen() {
     || !adminAccessForm?.classList.contains('hidden');
 }
 
+// Boot: hanya 401 yang berarti benar-benar belum masuk. Error jaringan/5xx
+// (panel sedang restart deploy, tunnel sesaat putus) BUKAN logout — cookie
+// sesi masih valid, jadi /api/me dicoba lagi berkala sampai server menjawab
+// (maks ~60 detik) dengan layar memuat, bukan terpental ke halaman Masuk.
+function showBootLoading() {
+  if (document.querySelector('#boot-loading')) return;
+  const el = document.createElement('div');
+  el.id = 'boot-loading';
+  el.setAttribute('role', 'status');
+  el.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;background:#07120c;color:#dff5e6;font:600 15px system-ui,sans-serif;text-align:center;padding:24px;z-index:9999';
+  el.textContent = 'Memuat panel… server sedang dimulai ulang, sesimu tetap aman.';
+  document.body.append(el);
+}
+function hideBootLoading() { document.querySelector('#boot-loading')?.remove(); }
 (async function boot() {
-  try {
-    const result = await api('/api/me');
-    if (isAuthSubViewOpen()) return;
-    await showDashboard(result.user);
-  } catch {
-    if (isAuthSubViewOpen()) return;
-    showAuth(savedAuthMode());
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    try {
+      const result = await api('/api/me');
+      hideBootLoading();
+      if (isAuthSubViewOpen()) return;
+      await showDashboard(result.user);
+      return;
+    } catch (error) {
+      if (error?.status === 401) break;
+      if (isAuthSubViewOpen()) return;
+      showBootLoading();
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
   }
+  hideBootLoading();
+  if (isAuthSubViewOpen()) return;
+  showAuth(savedAuthMode());
 })();
 
 // Statistik publik hanya menampilkan agregat dan diperbarui berkala tanpa data pribadi.

@@ -716,3 +716,12 @@ test('ronde 49: modal Ganti sandi hanya muncul kalau login pakai sandi sementara
   assert.ok(appJs.includes('if (result.user?.mustChangePassword && result.usedTempPassword) showChangePasswordModal();'), 'modal hanya boleh muncul kalau wajib ganti DAN login pakai sandi sementara');
   assert.ok(!appJs.includes("if (result.user?.mustChangePassword) showChangePasswordModal();"), 'pola lama (modal tanpa cek usedTempPassword) harus sudah tidak ada');
 });
+
+test('boot: error jaringan/5xx saat panel restart tidak terpental ke login, hanya 401', async () => {
+  const boot = appJs.match(/\(async function boot\(\) \{[\s\S]*?\n\}\)\(\);/);
+  assert.ok(boot, 'boot IIFE harus bisa diekstrak');
+  assert.ok(boot[0].includes("if (error?.status === 401) break;"), 'hanya 401 yang boleh langsung ke halaman Masuk');
+  assert.ok(boot[0].includes('showBootLoading();'), 'selama server restart tampil layar memuat, bukan login');
+  assert.ok(boot[0].includes('attempt < 30'), 'boot harus mencoba lagi berkala sampai server menjawab');
+  assert.ok(appJs.includes('sesimu tetap aman'), 'layar memuat harus menjelaskan sesi tetap aman');
+});

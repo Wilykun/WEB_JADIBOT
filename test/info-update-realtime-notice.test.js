@@ -44,10 +44,10 @@ test('satu entri Info Update baru hanya memunculkan modal sekali, dengan semua u
   const markerFn = pick(/function infoUpdateMarker\(update\) \{[\s\S]*?\n\}/, 'fungsi infoUpdateMarker harus bisa diekstrak');
   const countFn = pick(/function countUnreadInfoUpdates\(updates, seen\) \{[\s\S]*?\n\}/, 'fungsi countUnreadInfoUpdates harus bisa diekstrak');
   const unseenFn = pick(/function unseenInfoUpdates\(updates, seen\) \{[\s\S]*?\n\}/, 'fungsi unseenInfoUpdates harus bisa diekstrak');
-  const showFn = pick(/function showInfoUpdateNoticeModal\(unseen\) \{[\s\S]*?\n\}/, 'fungsi showInfoUpdateNoticeModal harus bisa diekstrak');
+  const showFn = pick(/function showInfoUpdateNoticeModal\(unseen, \{ buildChanged = false \} = \{\}\) \{[\s\S]*?\n\}/, 'fungsi showInfoUpdateNoticeModal harus bisa diekstrak');
   const hideFn = pick(/function hideInfoUpdateNoticeModal\(\) \{[\s\S]*?\n\}/, 'fungsi hideInfoUpdateNoticeModal harus bisa diekstrak');
   const dismissFn = pick(/async function markInfoUpdateNoticeDismissed\(\) \{[\s\S]*?\n\}/, 'fungsi markInfoUpdateNoticeDismissed harus bisa diekstrak');
-  const notifyFn = pick(/function notifyNewInfoUpdate\(updates, seen\) \{[\s\S]*?\n\}/, 'fungsi notifyNewInfoUpdate harus bisa diekstrak');
+  const notifyFn = pick(/function notifyNewInfoUpdate\(updates, seen, liveBuild = null\) \{[\s\S]*?\n\}/, 'fungsi notifyNewInfoUpdate harus bisa diekstrak');
   const program = `
     ${markerDecl}
     ${dismissedDecl}
@@ -84,6 +84,10 @@ test('satu entri Info Update baru hanya memunculkan modal sekali, dengan semua u
     async function fetch() { return { ok: true }; }
     // Timer hitung mundur di-stub: show memanggilnya, tapi interval asli
     // tidak dijalankan di eval ini (diuji terpisah lewat sim + tes timer).
+    const loadedPanelBuild = 'slug-lama';
+    let infoUpdateNoticePendingBuild = null;
+    let infoUpdateNoticeDismissedBuild = null;
+    function infoUpdateContentHash(update) { return update?.hash || ''; }
     function startInfoUpdateNoticeAutoReload() {}
     function stopInfoUpdateNoticeAutoReload() {}
     ${markerFn}
@@ -131,7 +135,7 @@ test('satu entri Info Update baru hanya memunculkan modal sekali, dengan semua u
   // hanya berjalan saat tab terlihat (lihat tes timer di bawah).
   assert.ok(js.includes('const INFO_UPDATE_NOTICE_AUTO_RELOAD_SECONDS = 5'), 'hitung mundur muat ulang otomatis harus 5 detik');
   assert.ok(js.includes('function startInfoUpdateNoticeAutoReload()'), 'modal harus memulai hitung mundur saat tampil');
-  assert.ok(js.includes("if (document.visibilityState !== 'visible') return;"), 'hitung mundur harus jeda saat tab di latar');
+  assert.ok(js.includes("document.visibilityState !== 'visible'"), 'hitung mundur harus jeda saat tab di latar');
 });
 
 test('badge Info Update bisa memakai daftar yang sudah diunduh pemeriksa notifikasi', async () => {
@@ -166,9 +170,9 @@ test('ronde 46: Tutup menyimpan penanda tutup ke server supaya modal tidak muncu
   const js = await read('public/app.js');
   const server = await read('server/index.js');
   assert.ok(js.includes('function markInfoUpdateNoticeDismissed()'), 'harus ada fungsi simpan penanda tutup');
-  assert.ok(js.includes("body: JSON.stringify({ dismissed: { day: newest.day, time: newest.time, title: newest.title } })"), 'penanda tutup harus dikirim sebagai dismissed');
+  assert.ok(js.includes("body: JSON.stringify({ dismissed: { day: newest.day, time: newest.time, title: newest.title, hash: infoUpdateContentHash(newest) } })"), 'penanda tutup harus dikirim sebagai dismissed');
   assert.ok(js.includes('void markInfoUpdateNoticeDismissed();'), 'Tutup harus menyimpan penanda tutup ke server');
-  assert.ok(js.includes("if (seen?.dismissed && marker === infoUpdateMarker(seen.dismissed)) return;"), 'pemeriksa harus menghormati penanda tutup dari server');
+  assert.ok(js.includes("if (!buildChanged && seen?.dismissed && marker === infoUpdateMarker(seen.dismissed)) return;"), 'pemeriksa harus menghormati penanda tutup dari server');
   assert.ok(server.includes('function writeInfoUpdateDismissed('), 'server harus bisa menyimpan penanda tutup');
   assert.ok(server.includes('dismissed: { ...dismissed, dismissedAt:'), 'penanda tutup harus disimpan dengan waktunya');
   assert.ok(server.includes("if (body?.dismissed && typeof body.dismissed === 'object')"), 'endpoint seen harus menerima penanda tutup');
@@ -189,8 +193,8 @@ test('ronde 46: penanda tutup dari server mencegah modal muncul lagi, entri baru
   const markerFn = pick(/function infoUpdateMarker\(update\) \{[\s\S]*?\n\}/, 'fungsi infoUpdateMarker harus bisa diekstrak');
   const countFn = pick(/function countUnreadInfoUpdates\(updates, seen\) \{[\s\S]*?\n\}/, 'fungsi countUnreadInfoUpdates harus bisa diekstrak');
   const unseenFn = pick(/function unseenInfoUpdates\(updates, seen\) \{[\s\S]*?\n\}/, 'fungsi unseenInfoUpdates harus bisa diekstrak');
-  const showFn = pick(/function showInfoUpdateNoticeModal\(unseen\) \{[\s\S]*?\n\}/, 'fungsi showInfoUpdateNoticeModal harus bisa diekstrak');
-  const notifyFn = pick(/function notifyNewInfoUpdate\(updates, seen\) \{[\s\S]*?\n\}/, 'fungsi notifyNewInfoUpdate harus bisa diekstrak');
+  const showFn = pick(/function showInfoUpdateNoticeModal\(unseen, \{ buildChanged = false \} = \{\}\) \{[\s\S]*?\n\}/, 'fungsi showInfoUpdateNoticeModal harus bisa diekstrak');
+  const notifyFn = pick(/function notifyNewInfoUpdate\(updates, seen, liveBuild = null\) \{[\s\S]*?\n\}/, 'fungsi notifyNewInfoUpdate harus bisa diekstrak');
   const program = `
     ${dismissedDecl}
     ${shownDecl}
@@ -221,6 +225,10 @@ test('ronde 46: penanda tutup dari server mencegah modal muncul lagi, entri baru
     const timerText = makeEl();
     const timerFill = makeEl();
     timerFill.style = {};
+    const loadedPanelBuild = 'slug-lama';
+    let infoUpdateNoticePendingBuild = null;
+    let infoUpdateNoticeDismissedBuild = null;
+    function infoUpdateContentHash(update) { return update?.hash || ''; }
     function startInfoUpdateNoticeAutoReload() {}
     function stopInfoUpdateNoticeAutoReload() {}
     let renders = 0;
@@ -268,7 +276,7 @@ test('modal Pembaruan punya hitung mundur 5 detik yang hanya jalan saat tab terl
   assert.ok(js.includes('function startInfoUpdateNoticeAutoReload()'), 'harus ada pemulai hitung mundur');
   assert.ok(js.includes('function stopInfoUpdateNoticeAutoReload()'), 'harus ada penghenti hitung mundur');
   assert.ok(js.includes('function renderInfoUpdateNoticeTimer()'), 'harus ada render teks + bilah hitung mundur');
-  assert.ok(js.includes("if (document.visibilityState !== 'visible') return;"), 'hitung mundur harus jeda saat tab tidak terlihat');
+  assert.ok(js.includes("document.visibilityState !== 'visible'"), 'hitung mundur harus jeda saat tab tidak terlihat');
   assert.ok(js.includes('infoUpdateNoticeAutoReloadRemaining -= 1;'), 'hitung mundur harus berkurang tiap detik saat tab terlihat');
   assert.ok(js.includes('void reloadAfterInfoUpdateNotice();'), 'sesudah hitung mundur habis halaman dimuat ulang otomatis');
   // Timer dimulai saat modal tampil dan dihentikan saat modal ditutup.
@@ -284,7 +292,8 @@ test('modal Pembaruan punya hitung mundur 5 detik yang hanya jalan saat tab terl
   assert.ok(js.includes('async function reloadAfterInfoUpdateNotice()'), 'fungsi muat ulang manual harus tetap ada');
   const reloadFn = js.match(/async function reloadAfterInfoUpdateNotice\(\) \{[\s\S]*?\n\}/);
   assert.ok(reloadFn, 'fungsi muat ulang manual harus bisa diekstrak');
-  assert.ok(reloadFn[0].includes('await markInfoUpdateNoticeDismissed();'), 'muat ulang manual harus simpan penanda tutup dulu');
+  assert.ok(reloadFn[0].includes('markInfoUpdateNoticeDismissed()'), 'muat ulang manual harus simpan penanda tutup dulu');
+  assert.ok(reloadFn[0].includes('Promise.race'), 'fetch penanda yang menggantung tidak boleh menahan muat ulang');
   assert.ok(reloadFn[0].includes('location.reload();'), 'muat ulang manual harus memuat ulang halaman');
 });
 
@@ -315,4 +324,32 @@ test('modal Pembaruan menempel: ketuk latar tidak menutup, fokus awal ke Tutup b
   // tidak boleh memuat ulang halaman dan menghilangkan modal.
   assert.ok(js.includes("overlay.querySelector('[data-info-update-notice-close]')?.focus();"), 'fokus awal modal harus ke tombol Tutup');
   assert.ok(!js.includes("overlay.querySelector('[data-info-update-notice-reload]')?.focus();"), 'fokus awal modal tidak boleh ke tombol Muat ulang');
+});
+
+test('tab lama mendeteksi slug build baru: modal muncul realtime walau entri sudah dibaca/ditutup', async () => {
+  const js = await read('public/app.js');
+  const server = await read('server/index.js');
+  assert.ok(server.includes('function panelBuildSlug()'), 'server harus membaca slug build live dari index.html');
+  assert.ok(server.includes('build: panelBuildSlug()'), 'health harus memuat slug build live');
+  assert.ok(js.includes('const loadedPanelBuild ='), 'klien harus tahu slug yang dimuat tab ini');
+  assert.ok(js.includes("fetch('/api/health', { cache: 'no-store' })"), 'pemeriksa harus membaca slug live tanpa cache');
+  assert.ok(js.includes('notifyNewInfoUpdate(updates, seen, liveBuild);'), 'slug live harus diteruskan ke penentu notifikasi');
+  assert.ok(js.includes('Versi panel baru tersedia'), 'modal versi baru harus menjelaskan muat ulang');
+  // Hash isi: entri diamandemen (judul/jam sama, deskripsi berubah) adalah
+  // penanda baru, jadi modal muncul lagi.
+  assert.ok(js.includes('function infoUpdateContentHash(update)'), 'penanda entri harus memakai hash isi');
+  assert.ok(js.includes('hash: infoUpdateContentHash(newest)'), 'penanda dibaca/tutup harus menyimpan hash isi');
+  assert.ok(server.includes("hash: String(body?.hash || '')"), 'server harus menyimpan hash penanda dibaca');
+});
+
+test('modal Pembaruan muat utuh: daftar scroll di dalam, tombol selalu terlihat, jeda saat interaksi', async () => {
+  const css = await read('public/style.css');
+  const js = await read('public/app.js');
+  assert.ok(css.includes('.info-update-notice-card{display:flex;flex-direction:column;overflow:hidden}'), 'kartu modal harus flex kolom muat layar');
+  assert.ok(css.includes('.info-update-notice-list{flex:1 1 auto;min-height:0}'), 'daftar entri harus scroll di dalam modal');
+  assert.ok(css.includes('.info-update-notice-actions{position:sticky;bottom:0'), 'tombol modal harus selalu terlihat di bawah');
+  assert.ok(css.includes('.info-update-notice-list .info-update-item h4{min-height:0;overflow-wrap:anywhere}'), 'judul entri modal tidak boleh kepotong');
+  assert.ok(js.includes('function pauseInfoUpdateNoticeForInteraction()'), 'interaksi user harus menjeda hitung mundur');
+  assert.ok(js.includes('infoUpdateNoticeInteractionPaused) return;'), 'hitung mundur harus berhenti saat user berinteraksi');
+  assert.ok(js.includes('Muat ulang otomatis dijeda'), 'jeda hitung mundur harus jujur tertulis');
 });

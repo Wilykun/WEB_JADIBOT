@@ -36,6 +36,22 @@ const PANEL_VERSION = (() => {
     return typeof pkg.version === 'string' && pkg.version ? pkg.version : null;
   } catch { return null; }
 })();
+// Slug build live (app.js?v=... di index.html): tab lama membandingkannya
+// dengan slug yang dimuatnya supaya notifikasi Pembaruan + muat ulang muncul
+// realtime saat panel diperbarui, walau entri Pembaruannya sudah dibaca.
+let panelBuildCache = { mtimeMs: 0, slug: null };
+function panelBuildSlug() {
+  try {
+    const indexPath = path.join(ROOT, 'public', 'index.html');
+    const stat = fsSync.statSync(indexPath);
+    if (stat.mtimeMs !== panelBuildCache.mtimeMs) {
+      const html = fsSync.readFileSync(indexPath, 'utf8');
+      const match = html.match(/\/app\.js\?v=([^"']+)/);
+      panelBuildCache = { mtimeMs: stat.mtimeMs, slug: match ? match[1] : null };
+    }
+    return panelBuildCache.slug;
+  } catch { return null; }
+}
 let apkLatestCache = null; // cache rilis APK terbaru (5 menit), URL asal hanya di server
 
 // Versi APK terbaru realtime: server mengambil data rilis APK (tag apk-v*)
@@ -770,6 +786,7 @@ async function readInfoUpdateSeen(user) {
       day: String(parsed.day || '').trim().slice(0, 60),
       time: String(parsed.time || '').trim().slice(0, 20),
       title: String(parsed.title || '').trim().slice(0, 200),
+      hash: String(parsed.hash || '').trim().slice(0, 32),
       dismissed: null,
     };
     const rawDismissed = parsed.dismissed;
@@ -778,6 +795,7 @@ async function readInfoUpdateSeen(user) {
         day: String(rawDismissed.day || '').trim().slice(0, 60),
         time: String(rawDismissed.time || '').trim().slice(0, 20),
         title: String(rawDismissed.title || '').trim().slice(0, 200),
+        hash: String(rawDismissed.hash || '').trim().slice(0, 32),
       };
       if (dismissed.day && dismissed.time && dismissed.title) seen.dismissed = dismissed;
     }
@@ -789,7 +807,7 @@ async function writeInfoUpdateSeen(user, seen) {
   const dir = canonicalAccountFolder(user);
   if (!dir) throw new Error('Folder akun tidak valid.');
   const current = await readInfoUpdateSeen(user);
-  if (current && current.day === seen.day && current.time === seen.time && current.title === seen.title) return current;
+  if (current && current.day === seen.day && current.time === seen.time && current.title === seen.title && (current.hash || '') === (seen.hash || '')) return current;
   await fs.mkdir(dir, { recursive: true });
   const record = { ...seen, seenAt: new Date().toISOString() };
   if (current?.dismissed) record.dismissed = current.dismissed;
@@ -803,7 +821,7 @@ async function writeInfoUpdateDismissed(user, dismissed) {
   const dir = canonicalAccountFolder(user);
   if (!dir) throw new Error('Folder akun tidak valid.');
   const current = await readInfoUpdateSeen(user);
-  if (current?.dismissed && current.dismissed.day === dismissed.day && current.dismissed.time === dismissed.time && current.dismissed.title === dismissed.title) return current;
+  if (current?.dismissed && current.dismissed.day === dismissed.day && current.dismissed.time === dismissed.time && current.dismissed.title === dismissed.title && (current.dismissed.hash || '') === (dismissed.hash || '')) return current;
   await fs.mkdir(dir, { recursive: true });
   const record = {
     day: current?.day || '',
@@ -2208,7 +2226,7 @@ async function handleApi(req, res, url) {
     return sendError(res, 409, 'Pemulihan backup lain sedang berjalan.');
   }
 
-  if (route === 'GET /api/health') return sendJson(res, 200, { ok: true, name: 'ReactionSw', version: PANEL_VERSION, pairing: 'enabled', botRunner: 'per_account' });
+  if (route === 'GET /api/health') return sendJson(res, 200, { ok: true, name: 'ReactionSw', version: PANEL_VERSION, build: panelBuildSlug(), pairing: 'enabled', botRunner: 'per_account' });
 
   // Kartu versi APK: respons ke klien tanpa URL asal unduhan.
   if (route === 'GET /api/apk/latest') {
@@ -2989,6 +3007,7 @@ async function handleApi(req, res, url) {
         day: String(body.dismissed.day || '').trim().slice(0, 60),
         time: String(body.dismissed.time || '').trim().slice(0, 20),
         title: String(body.dismissed.title || '').trim().slice(0, 200),
+        hash: String(body.dismissed.hash || '').trim().slice(0, 32),
       };
       if (!dismissed.day || !dismissed.time || !dismissed.title) return sendError(res, 400, 'Penanda tutup tidak lengkap.');
       const seen = await writeInfoUpdateDismissed(user, dismissed);
@@ -2998,6 +3017,7 @@ async function handleApi(req, res, url) {
       day: String(body?.day || '').trim().slice(0, 60),
       time: String(body?.time || '').trim().slice(0, 20),
       title: String(body?.title || '').trim().slice(0, 200),
+      hash: String(body?.hash || '').trim().slice(0, 32),
     };
     if (!seen.day || !seen.time || !seen.title) return sendError(res, 400, 'Penanda update tidak lengkap.');
     await writeInfoUpdateSeen(user, seen);
